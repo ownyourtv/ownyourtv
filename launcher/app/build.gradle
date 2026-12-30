@@ -36,7 +36,7 @@ android {
         targetSdk 34
         // OwnYourTV's own numbers. versionCode is one counter that only goes up, and the number committed here is
         // always the next one no TV has been given: bump it once a build with it was offered as a release.
-        versionCode 160
+        versionCode 161
         versionName '1.0.0'
         // OwnYourTV ads (the ad SDK), all off by default:
         //   -PoytvAdServer=http://192.168.1.50:8787   the ad server's base URL; requests go to {server}/ortb
