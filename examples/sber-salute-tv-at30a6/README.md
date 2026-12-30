@@ -1,5 +1,7 @@
 # Sber Salute TV 43" (StarOS on Android 13)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 CVTE board `TP.T962D4.PC756` (Amlogic T962D4, platform `t5w`, Mali-G31), 2 GB RAM, 8 GB eMMC with a 3 GB data
 partition, panel `LE43VA_V430DJ1_Q01`, codename `at30a6`, `ro.cvte.customer=SBER`. Firmware StarOS
 1.101.84-B28350 on Android 13, build `TP1A.220905.004.A2` from 15 February 2026. No Google services.
@@ -57,7 +59,7 @@ stayed 1 and HDMI and the remote kept working. Don't open the other `com.cvte.*`
 TV_HOST=<tv-ip> tools/disable.sh examples/sber-salute-tv-at30a6/debloat.txt
 TV_HOST=<tv-ip> STOCK_LAUNCHER=ru.sberdevices.starlauncher launcher/build-and-install.sh
 TV_HOST=<tv-ip> tools/theme.sh examples/sber-salute-tv-at30a6
-TV_HOST=<tv-ip> tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+TV_HOST=<tv-ip> tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
 ```
 
 The last line matters: while `screensaver_default_component` points at Sber's screensaver, StarOS re-enabled

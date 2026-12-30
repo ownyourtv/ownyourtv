@@ -46,8 +46,7 @@ Then create `res/xml/module_card.xml`:
   characters outside A-Z a-z 0-9 space . & + ' -`). The
   endorsement words refused in labels are refused here too. The
   name line under the tile is one line; label and caption together show about 26 characters on a
-  4 column grid, so keep the caption to a few words. `tests/test_addon_module_cards.py` holds every
-  card under `addons/` to these rules.
+  4 column grid, so keep the caption to a few words.
 - `accent`: optional `#RRGGBB`, the glow colour behind the card while it is focused in the dock.
 - Write the values as literal text. `@string` references are not resolved in spec 1.
 
@@ -59,7 +58,6 @@ be exported and enabled. Otherwise the card is dropped.
 The launcher targets TVs with 1 GB of RAM, and the owners trust what they put on their home screen.
 
 - No background services unless the feature needs one, and say so in your README.
-- No telemetry without an opt-in. No ads.
 - Do not bundle content you have no right to redistribute.
 - Use your own art. Do not use other companies' logos as your banner or icon.
 - Describe every permission you request in your README.
@@ -73,7 +71,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb shell input keyevent KEYCODE_HOME
 ```
 
-(This repo's `tools/tv.py` works where the `adb` binary is blocked; see the README.)
+(This repo's `tools/tv.py` works where the `adb` binary is blocked; see [Doing it by hand](by-hand.md#doing-it-by-hand).)
 
 Useful checks:
 
@@ -120,8 +118,8 @@ A launcher that wants other apps' Continue watching rows can read them, see
 
 An app can hand Home a short list of upcoming events, which the launcher shows in the F1 panel's place under the
 clock and rotates through, with the theme's F1 weekend as one more turn. The launcher only reads; it never writes
-to the app and never goes online, so the app does the fetching. The owner opts in by naming the app's package in
-the `game_day` key (`config.xml` or a theme); there is no card prompt for it.
+to the app and never fetches a schedule itself, so the app does the fetching. The owner opts in by naming the
+app's package in the `game_day` key (`config.xml` or a theme); there is no card prompt for it.
 
 1. Name a read-only content provider in a `meta-data` on your `<application>`:
 
@@ -147,4 +145,4 @@ the `game_day` key (`config.xml` or a theme); there is no card prompt for it.
 3. Call `notifyChange` on that URI when the rows change. The launcher queries when Home comes back, when Home is
    pressed on Home, right after a row ends, and on each change, and watches only while Home is on screen.
 
-The [Game Day](../addons/README.md) add-on implements this from calendar links the person adds.
+The Game Day app (`io.github.justinnewman.gameday`) implements this from calendar links the person adds.

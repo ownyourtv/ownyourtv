@@ -65,7 +65,8 @@ PAIR = re.compile(r"tools[/\\]restore\.sh\s+(\S+)\s+(\S+)")
 PACKAGE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+")
 # A token as a page wraps it: `code`, "quoted", and the punctuation that ends the sentence.
 WRAPPER = "`'\",;."
-# "restore.sh", "Restore", "when restoring"; not RESTORE_KEY_SERVICES, an installer setting.
+# "restore.sh", "Restore", "when restoring"; not RESTORE_KEY_SERVICES, a retired installer setting that old
+# command lines may still carry.
 RESTORING = re.compile(r"(?i)\brestor(?:e|ing)\b")
 STOCK_SETTING = re.compile(r"STOCK_LAUNCHER\b")
 INSTALLER = re.compile(r"build-and-install")
@@ -216,9 +217,8 @@ class RestoreReferencesTest(unittest.TestCase):
                          "these lines hand the owner a script inside a list folder that is not in the "
                          "repo, so the command fails before anything reaches the TV")
         self.assertEqual([], [name for _, name in read_script_references(ROOT)],
-                         "a list folder ships no script of its own (docs/workflows/tv-list.md step 6, "
-                         "AGENTS.md's hard rules, MAINTAINER.md's 'dropped on merge', and "
-                         "tests/test_list_folders_ship_lists_only.py), so no page or list header names one")
+                         "a list folder ships no script of its own (tests/test_list_folders_ship_lists_only.py), "
+                         "so no page or list header names one")
 
     def test_a_restore_that_names_the_launcher_names_the_list(self):
         # The CVTE T972 page sent an owner to `tools/restore.sh ... com.cvte.tv.launcher.highend`: the
@@ -319,7 +319,7 @@ class RestoreReferencesTest(unittest.TestCase):
         self.assertEqual([], references("tools/restore.sh examples/gone/debloat.txt", APPLY))
 
     def test_a_translated_placeholder_is_not_a_reference(self):
-        # README.it.md, README.ja.md and README.vi.md: README.md's examples/<your tv>/debloat.txt.
+        # Translated front pages wrote docs/by-hand.md's examples/<your tv>/debloat.txt this way.
         self.assertEqual([], references("TV_HOST=192.168.1.50 tools/restore.sh "
                                         "\"examples/il-tuo-modello/debloat.txt\" com.x.y"))
 

@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 # Build the launcher APK and install it on the TV as the default home screen.
+# APK=<file> installs that file instead of building one, for example a release rebuilt with tools/release/rebuild.py:
+#   APK=work/rebuilt/ownyourtv-160-rebuilt.apk TV_HOST=192.168.1.50 launcher/build-and-install.sh
 set -euo pipefail
+# Resolve the file named with APK= before the folder change below: a relative path starts in the folder this script is
+# called from. The variable is read here, once, and an empty APK= counts as not given; APK is set again further down, to
+# the file this run installs. Git Bash's pwd says /c/Users/..., which the Windows Python cannot open with
+# MSYS_NO_PATHCONV=1 set; pwd -W gives C:/Users/... (as in tools/disable.sh). Elsewhere pwd has no -W, and an absolute
+# path stays as it was given.
+GIVEN_APK=${APK:-}
+case "$GIVEN_APK" in
+  ""|[A-Za-z]:[\\/]*) ;;
+  /*) if APK_DIR=$(cd "$(dirname "$GIVEN_APK")" 2>/dev/null && pwd -W 2>/dev/null); then
+        GIVEN_APK=${APK_DIR%/}/$(basename "$GIVEN_APK")
+      fi ;;
+  *) GIVEN_APK=$(pwd -W 2>/dev/null || pwd)/$GIVEN_APK ;;
+esac
 cd "$(dirname "$0")"
 : "${TV_HOST:?set TV_HOST to the TV IP address, e.g. TV_HOST=192.168.1.50 $0}"
 TOOLS="$(cd ../tools && (pwd -W 2>/dev/null || pwd))"   # absolute (Windows form on Git Bash, for Windows Python), so the venv's Python doesn't warn about "../" in its prefix
@@ -21,8 +36,17 @@ if [ -n "$MIN_SDK" ] && [ -n "$TV_SDK" ] && [ "$TV_SDK" -lt "$MIN_SDK" ]; then
   echo "half would need your own build with a lower minSdk (docs/TROUBLESHOOTING.md)." >&2
   exit 1
 fi
+# A file given with APK= is installed as it is: nothing is built, whatever SKIP_BUILD says, so this computer needs no
+# JDK and no Android SDK for it. A path that names no file stops the script here, before anything on the TV changes.
+if [ -n "$GIVEN_APK" ]; then
+  if [ ! -f "$GIVEN_APK" ]; then
+    echo "ERROR: APK=$APK is not a file on this computer (looked for $GIVEN_APK)." >&2
+    echo "Nothing was built, installed or changed on the TV. Check the path and run this again; a relative path starts" >&2
+    echo "in the folder you run this script from." >&2
+    exit 1
+  fi
 # SKIP_BUILD=1 installs the APK already built (tools/docker-build.sh builds it in Docker, with no JDK here).
-if [ "${SKIP_BUILD:-}" != 1 ]; then
+elif [ "${SKIP_BUILD:-}" != 1 ]; then
 # macOS: java_home or Homebrew; Linux: the java on PATH.
 # `/usr/libexec/java_home -v 17` means "17 or newer", so on a Mac whose only JDK is newer it prints
 # that one and exits 0, and the Homebrew fallback below never runs. Gradle 8.9 then stops with
@@ -60,6 +84,16 @@ elif [ ! -f app/build/outputs/apk/release/app-release.apk ]; then
   echo "ERROR: SKIP_BUILD=1 but there is no app/build/outputs/apk/release/app-release.apk; build it first (tools/docker-build.sh)." >&2
   exit 1
 fi
+APK=app/build/outputs/apk/release/app-release.apk
+if [ -n "$GIVEN_APK" ]; then APK=$GIVEN_APK; fi
+# OwnYourTV: the application ID is the one written in the APK this script installs (tools/apk_package.py reads
+# it), whichever build made it, and Home's full component is built from it. The Java package stays
+# com.gathin.tvhome, so the short form <package>/.MainActivity would not resolve. An APK it cannot read stops
+# the script here, before anything is sent to the TV.
+LAUNCHER_PKG=$("$PY" -I ../tools/apk_package.py "$APK") || {
+  echo "ERROR: the application ID could not be read out of $APK (see above), so it is not clear which app this would" >&2
+  echo "install. Nothing was installed or changed on the TV: build the launcher again and run this again." >&2; exit 1; }
+LAUNCHER_HOME=$LAUNCHER_PKG/com.gathin.tvhome.MainActivity
 # Which app owns Home differs by build (com.google.android.tvlauncher on Android TV,
 # com.google.android.apps.tv.launcherx on newer Google TV), so ask the TV instead of guessing.
 # Only a launcher we recognise is accepted: the answer can also be Android's chooser ("android"),
@@ -77,7 +111,7 @@ if [ -z "${STOCK_LAUNCHER:-}" ]; then
   case " $KNOWN_STOCK_LAUNCHERS " in
     *" $HOME_PKG "*) STOCK_LAUNCHER=$HOME_PKG ;;
     *)
-      if [ "$HOME_PKG" = com.gathin.tvhome ]; then
+      if [ "$HOME_PKG" = "$LAUNCHER_PKG" ]; then
         STOCK_LAUNCHER=none; echo "Home already belongs to this launcher; nothing will be disabled."
       elif [ "$HOME_PKG" = android ]; then
         # Android's chooser: two or more launchers tie and no default is set, which is where a TV lands
@@ -98,17 +132,33 @@ if [ -z "${STOCK_LAUNCHER:-}" ]; then
       else
         echo "ERROR: Home currently resolves to '${HOME_PKG:-nothing}', which is not a stock launcher this script knows." >&2
         echo "  android                                  = Android's launcher chooser (two launchers tie); pick a default on the TV first" >&2
-        echo "  com.google.android.tungsten.setupwraith  = Google TV's setup wizard; see README, Troubleshooting" >&2
+        echo "  com.google.android.tungsten.setupwraith  = Google TV's setup wizard; see docs/TROUBLESHOOTING.md" >&2
         echo "  anything else                            = another launcher is the default" >&2
         echo "Run again with STOCK_LAUNCHER=<package to disable> or STOCK_LAUNCHER=none." >&2; exit 1
       fi ;;
   esac
 fi
 echo "Stock launcher: $STOCK_LAUNCHER"
+# TVs that were reported to lose Home at a cold boot with the stock launcher off (ro.product.device): the list of the
+# on-TV setup (StockLaunchers.REFUSED_DEVICES, which says why; tests/test_home_setup_module.py holds them equal).
+REFUSED_DEVICES="R4_GTV R3_GTV R3GS R10G"
+if [ "$STOCK_LAUNCHER" != none ]; then
+  if ! DEVICE=$("$PY" -I "$TOOLS/tv.py" 'getprop ro.product.device' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:lower:]' '[:upper:]') ||
+      [[ ! "$DEVICE" =~ ^[A-Z0-9_.-]+$ ]]; then
+    echo "ERROR: could not read ro.product.device. Nothing was installed or disabled." >&2
+    exit 1
+  fi
+  case " $REFUSED_DEVICES " in
+    *" $DEVICE "*)
+      echo "ERROR: this TV ($DEVICE) can show a black screen or restart over and over once its stock launcher is off." >&2
+      echo "Nothing was installed or disabled. Keep the stock launcher and the setup wizard enabled: docs/TROUBLESHOOTING.md," >&2
+      echo "'Home worked for days, then went black after a power cut'." >&2
+      exit 1 ;;
+  esac
+fi
 HOME_QUERY='cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME'
 if [ "$STOCK_LAUNCHER" = none ]; then DISABLE_STOCK="echo stock launcher left alone"
 else DISABLE_STOCK="pm disable-user --user 0 $STOCK_LAUNCHER"; fi
-APK=app/build/outputs/apk/release/app-release.apk
 "$PY" -I ../tools/b64push.py "$APK" /data/local/tmp/tvhome.apk
 # Install on its own: in the batch below a failed install (e.g. "not enough space" on a full /data)
 # would not stop the stock launcher from being disabled.
@@ -122,6 +172,11 @@ case "$OUT" in
     echo "ERROR: pm install refused the APK as too new for this set (INSTALL_FAILED_OLDER_SDK): the TV runs an older SDK than the launcher's minSdk ${MIN_SDK:-in app/build.gradle}." >&2
     echo "The stock launcher was left untouched. Read both numbers and see docs/TROUBLESHOOTING.md." >&2
     exit 1 ;;
+  *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
+    # OwnYourTV: Android installs an update only over a version signed with the same key.
+    echo "ERROR: pm install refused the APK: the launcher on this TV is signed with another key (INSTALL_FAILED_UPDATE_INCOMPATIBLE)." >&2
+    echo "The stock launcher was left untouched. A TV moves to another key only by uninstalling the launcher, which removes its data and this TV's local sign-in information. Before uninstalling, enable the stock launcher and make it Home, then connect an account or save your recovery code privately. With neither an account nor the code, you may lose access to your guest earnings." >&2
+    exit 1 ;;
   *) echo "ERROR: pm install failed; the stock launcher was left untouched." >&2; exit 1 ;;
 esac
 # Replacing the launcher while it is Home lets Android restart it mid-update, and on a TCL G03
@@ -129,32 +184,35 @@ esac
 # HDMI picture on screen (#1101). `am start` below would only reuse it, so stop it first; the start
 # then creates a fresh one. A force stop also takes the key helpers off the enabled list, so a helper
 # that was on is written back (cleared first: Android binds again only when the list changes).
-"$PY" -I ../tools/tv.py 's=$(settings get secure enabled_accessibility_services); a=$(settings get secure accessibility_enabled); am force-stop com.gathin.tvhome; case "$s" in *com.gathin.tvhome*) settings put secure enabled_accessibility_services ""; settings put secure enabled_accessibility_services "$s"; settings put secure accessibility_enabled "$a" ;; esac' >/dev/null
+"$PY" -I ../tools/tv.py 's=$(settings get secure enabled_accessibility_services); a=$(settings get secure accessibility_enabled); am force-stop '"$LAUNCHER_PKG"'; case "$s" in *'"$LAUNCHER_PKG"'/*) settings put secure enabled_accessibility_services ""; settings put secure enabled_accessibility_services "$s"; settings put secure accessibility_enabled "$a" ;; esac' >/dev/null
 # Start the launcher on its own, before the stock Home is touched. In the batch below a start that
 # fails only prints an "Error:" line, and the stock launcher would be disabled anyway, leaving the TV
 # with no usable Home (#239). "Status: ok" from `am start -W` means the activity really came up;
 # the HOME resolution further down only names a component, it does not prove the activity starts.
-# With STOCK_LAUNCHER=none the stock launcher stays Home (stock_home_redirect): a MAIN+HOME start would
+# With STOCK_LAUNCHER=none the stock launcher stays enabled (stock_home_redirect): a MAIN+HOME start would
 # make this launcher the home process until a restart, and Android then blocks the stock launcher's
 # remote-button launches (BAL_BLOCK, #1274). The component alone still proves the activity comes up.
 if [ "$STOCK_LAUNCHER" = none ]; then
-  START_CMD='am start -W -n com.gathin.tvhome/.MainActivity'
+  START_CMD="am start -W -n $LAUNCHER_HOME"
 else
-  START_CMD='am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.gathin.tvhome/.MainActivity'
+  START_CMD="am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $LAUNCHER_HOME"
 fi
 START_OUT=$("$PY" -I ../tools/tv.py "$START_CMD")
 echo "$START_OUT"
 # Both halves matter: some builds answer "Status: ok" for a task that was merely brought to the
 # front, and an activity that cannot start still prints "Error: Activity not started".
-if ! printf '%s' "$START_OUT" | grep -qF 'Status: ok' || printf '%s' "$START_OUT" | grep -qi '^Error'; then
+if ! printf '%s' "$START_OUT" | grep -q '^Status: ok[[:space:]]*$' || printf '%s' "$START_OUT" | grep -qi '^[[:space:]]*Error'; then
   echo "ERROR: the new launcher did not start (see above); $STOCK_LAUNCHER was left enabled." >&2
   exit 1
 fi
+# OwnYourTV: "install unknown apps" allowed for the launcher (the appops line), so that it may install its own
+# updates without asking (Android 12+; contract section 8).
 printf '%s\n' \
-  "pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted" \
-  "cmd package compile -m speed -f com.gathin.tvhome" \
+  "pm grant $LAUNCHER_PKG android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted" \
+  "appops set $LAUNCHER_PKG REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed" \
+  "cmd package compile -m speed -f $LAUNCHER_PKG" \
   "$DISABLE_STOCK" \
-  "cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity" \
+  "cmd package set-home-activity --user 0 $LAUNCHER_HOME" \
   | "$PY" -I ../tools/tv.py --batch
 
 # Home's owner, or an empty string when the TV cannot be reached (pipefail would otherwise make a
@@ -178,9 +236,9 @@ rollback_home() {
   case "$BACK" in
     "$STOCK_LAUNCHER"/*) echo "$STOCK_LAUNCHER owns Home again." >&2; return 0 ;;
   esac
-  REC="${HOME:-$PWD}/cleanyourtv-handover-$(printf '%s' "$TV_HOST" | tr -c 'A-Za-z0-9._-' '_').txt"
+  REC="${HOME:-$PWD}/ownyourtv-handover-$(printf '%s' "$TV_HOST" | tr -c 'A-Za-z0-9._-' '_').txt"
   {
-    echo "# cleanyourtv: the launcher handover on $TV_HOST did not finish. From the repo root:"
+    echo "# ownyourtv: the launcher handover on $TV_HOST did not finish. From the repo root:"
     echo "TV_HOST=$TV_HOST tools/tv.py 'pm enable --user 0 $STOCK_LAUNCHER'"
     echo "TV_HOST=$TV_HOST tools/tv.py 'cmd package set-home-activity --user 0 \$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME $STOCK_LAUNCHER | tail -n 1)'"
     echo "# then check: TV_HOST=$TV_HOST tools/tv.py '$HOME_QUERY'"
@@ -198,7 +256,7 @@ rollback_home() {
 # stock launcher back if it is not ours.
 HOME_NOW=$(query_home)
 case "$HOME_NOW" in
-  com.gathin.tvhome/*) echo "Home now resolves to $HOME_NOW" ;;
+  "$LAUNCHER_PKG"/*) echo "Home now resolves to $HOME_NOW" ;;
   *)
     if [ -z "$HOME_NOW" ]; then
       echo "ERROR: the TV stopped answering while Home was being switched, so the outcome is unknown." >&2
@@ -208,7 +266,7 @@ case "$HOME_NOW" in
     rollback_home || true
     if [ -n "$HOME_NOW" ]; then
       echo "On Google TV this usually means com.google.android.tungsten.setupwraith also claims Home: add it to" >&2
-      echo "your debloat list (see README, Troubleshooting), apply the list, then run this script again." >&2
+      echo "your debloat list (see docs/TROUBLESHOOTING.md), apply the list, then run this script again." >&2
     fi
     exit 1 ;;
 esac
@@ -220,8 +278,7 @@ esac
 #                         It also handles input_key_keycodes and app_keys (config.xml or a theme; a YouTube button)
 #   HOME_KEY_SERVICE=1    remotes whose Home button sends KEYCODE_ALL_APPS instead of HOME, e.g. Xiaomi
 #                         sticks: the key is routed to the launcher (HomeKeyService)
-#   RESTORE_KEY_SERVICES=1  grants WRITE_SECURE_SETTINGS (a run without it revokes it), so that with restore_key_services (config.xml or a
-#                         theme) Home puts these helpers back after a force stop of the launcher
+#   RESTORE_KEY_SERVICES=1  retired: every install grants WRITE_SECURE_SETTINGS now; the setting is accepted and ignored
 # TCL firmware (TclAppBoot) refuses to bind an app's accessibility service while the app is not running unless it
 # holds the AUTO_START app-op, so grant it first; other TVs do not know the op and ignore it. Builds name it
 # AUTO_START (G08, AU02) or APP_AUTO_START (G10), so set both. App-ops reach the disk lazily: without
@@ -229,31 +286,40 @@ esac
 # to the stock launcher (TCL 55Q6C, Google TV 14, UTT2.250416.001 AU02). A service that is
 # already listed was refused while the APK was replaced, and binds again only once the list changes, so clear it,
 # switch accessibility off and write it back (as tools/theme.sh does).
+# OwnYourTV: "already listed" means this app's own helper, by its full component name. When another package's helper
+# of the same name is listed (another OwnYourTV, upstream's com.gathin.tvhome launcher, any rebuild), nothing is
+# switched on: both would take the remote's keys, and the Home key would open the other app. As in the grant below,
+# the step prints its marker only when the list read back holds this helper, and a missing marker is a warning: the
+# launcher is installed and is Home by then.
 enable_service() {   # appends to enabled_accessibility_services without dropping other services
-  svc=com.gathin.tvhome/.$1
-  "$PY" -I ../tools/tv.py "cmd appops set com.gathin.tvhome AUTO_START allow 2>/dev/null; cmd appops set com.gathin.tvhome APP_AUTO_START allow 2>/dev/null; appops write-settings 2>/dev/null; s=\$(settings get secure enabled_accessibility_services); case \"\$s\" in *$1*) settings put secure enabled_accessibility_services ''; settings put secure accessibility_enabled 0; sleep 1; settings put secure enabled_accessibility_services \"\$s\" ;; null|'') settings put secure enabled_accessibility_services $svc ;; *) settings put secure enabled_accessibility_services \"\$s:$svc\" ;; esac; settings put secure accessibility_enabled 1; echo $1 enabled"
+  svc=$LAUNCHER_PKG/com.gathin.tvhome.$1
+  mark=$1-switched-on
+  OUT=$("$PY" -I ../tools/tv.py "s=\$(settings get secure enabled_accessibility_services); o=; case \":\$s:\" in *:$svc:*) ;; *\"/com.gathin.tvhome.$1:\"*|*\"/.$1:\"*) o=1 ;; esac; [ -n \"\$o\" ] || { cmd appops set $LAUNCHER_PKG AUTO_START allow 2>/dev/null; cmd appops set $LAUNCHER_PKG APP_AUTO_START allow 2>/dev/null; appops write-settings 2>/dev/null; case \":\$s:\" in *:$svc:*) settings put secure enabled_accessibility_services ''; settings put secure accessibility_enabled 0; sleep 1; settings put secure enabled_accessibility_services \"\$s\" ;; :null:|::) settings put secure enabled_accessibility_services $svc ;; *) settings put secure enabled_accessibility_services \"\$s:$svc\" ;; esac; settings put secure accessibility_enabled 1; case \":\$(settings get secure enabled_accessibility_services):\" in *:$svc:*) echo $mark ;; esac; }")
+  echo "$OUT"
+  # Only a line that is the marker and nothing else counts, as for the grant below.
+  found=0
+  while IFS= read -r line; do
+    if [ "${line%$'\r'}" = "$mark" ]; then found=1; break; fi
+  done <<< "$OUT"
+  if [ "$found" != 1 ]; then
+    echo "WARNING: $1 was not switched on ($mark missing). Another app's $1 (a helper of the same name: another OwnYourTV, or the CleanYourTV launcher), if one is on in this TV, has to be switched off first, in the Accessibility settings of the TV; then run this again. The launcher is installed and is Home." >&2
+  fi
 }
 if [ "${INPUT_KEY_SERVICE:-0}" = 1 ]; then enable_service InputKeyService; fi
 if [ "${HOME_KEY_SERVICE:-0}" = 1 ]; then enable_service HomeKeyService; fi
-# The grant follows the switch on every install: pm install -r keeps a grant, so a run without the switch takes it
-# back. WRITE_SECURE_SETTINGS opens every secure and global setting, not only the accessibility list.
-# tv.py does not hand back the TV shell's exit status, so each side prints its marker only once dumpsys shows the
-# state it wants, and the install stops when the marker is missing. The revoke is judged by the package's
-# permission state rather than pm's exit status, so a permission that was never granted counts as revoked; on
-# Android 8 to 11 a revoked install permission leaves only the requested-permissions entry. A dumpsys that does
-# not list the permission at all, fails, or ran out of time (it says DUMP TIMEOUT and still exits 0, cut off
-# before the granted line) prints nothing.
+# OwnYourTV: WRITE_SECURE_SETTINGS is granted on every install. The launcher takes over the TV's screensaver choice
+# and its start delay with it, and with restore_key_services (config.xml or a theme) Home puts these helpers back after
+# a force stop. Only ADB can grant it, and ADB is there only at install. It opens every secure and global setting, not
+# only these.
+# tv.py does not hand back the TV shell's exit status, so the step prints its marker only once dumpsys shows the
+# permission granted. A dumpsys that does not list it, fails, or ran out of time (it says DUMP TIMEOUT and still exits
+# 0, cut off before the granted line) prints nothing. A missing marker is a warning, not an error: the launcher is
+# installed and is Home, and checks for itself whether it holds the permission.
 SECURE=android.permission.WRITE_SECURE_SETTINGS
-READ="s=\$(dumpsys package com.gathin.tvhome) && case \"\$s\" in *\"DUMP TIMEOUT\"*) ;; *\"$SECURE: granted=true\"*)"
-if [ "${RESTORE_KEY_SERVICES:-0}" = 1 ]; then
-  STEP="pm grant com.gathin.tvhome $SECURE && $READ echo restore-granted ;; esac"; MARK=restore-granted
-  HINT="the launcher does not hold it, so restore_key_services cannot put the helpers back"
-else
-  STEP="pm revoke com.gathin.tvhome $SECURE; $READ ;; *\"$SECURE\"*) echo secure-settings-revoked ;; esac"
-  MARK=secure-settings-revoked
-  HINT="the launcher may still hold it; run again with RESTORE_KEY_SERVICES=1 to keep it on purpose"
-fi
-# A tv.py that cannot reach the TV fails here too, and gets the same message instead of stopping the script bare.
+READ="s=\$(dumpsys package $LAUNCHER_PKG) && case \"\$s\" in *\"DUMP TIMEOUT\"*) ;; *\"$SECURE: granted=true\"*)"
+MARK=secure-settings-granted
+STEP="pm grant $LAUNCHER_PKG $SECURE && $READ echo $MARK ;; esac"
+# A tv.py that cannot reach the TV fails here too, and gets the same warning instead of stopping the script bare.
 OUT=$("$PY" -I ../tools/tv.py "$STEP") || OUT=""
 echo "$OUT"
 # Only a line that is the marker and nothing else counts: the step's own text contains it too.
@@ -262,8 +328,7 @@ while IFS= read -r line; do
   if [ "${line%$'\r'}" = "$MARK" ]; then ACK_FOUND=1; break; fi
 done <<< "$OUT"
 if [ "$ACK_FOUND" != 1 ]; then
-  echo "ERROR: WRITE_SECURE_SETTINGS is not in the state this install asked for ($MARK missing): $HINT." >&2
-  echo "The launcher is installed and is Home. Check by hand: tools/tv.py 'dumpsys package com.gathin.tvhome' | grep $SECURE" >&2
-  exit 1
+  echo "WARNING: WRITE_SECURE_SETTINGS was not granted ($MARK missing). The launcher is installed and is Home; without the" >&2
+  echo "permission it cannot take over the TV's screensaver nor put the key helpers back. Check by hand: tools/tv.py 'dumpsys package $LAUNCHER_PKG' | grep $SECURE" >&2
 fi
 echo "Installed. Press Home on the remote to see it."

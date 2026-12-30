@@ -27,7 +27,7 @@
     <string name="vpn">VPN</string>
     <string name="vpn_off">VPN désactivé</string>
     <string name="home_settings">Accueil par défaut</string>
-    <string name="home_settings_help">Choisissez un écran d\'accueil dans les paramètres système, puis appuyez sur Accueil.</string>
+    <string name="home_settings_help">Choisissez l\'écran d\'accueil à utiliser. Si celui de la TV n\'est pas dans la liste, utilisez d\'abord “Put the TV\'s home screen back” dans Paramètres du lanceur.</string>
     <string name="input_key_service_description">Le bouton Source de la télécommande ouvre le choix des sources.</string>
     <string name="home_key_name">Bouton Accueil</string>
     <string name="home_key_description">Le bouton Accueil de la télécommande ouvre ce launcher.</string>

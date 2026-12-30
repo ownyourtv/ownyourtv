@@ -1,5 +1,7 @@
 # Sony XR-75X91K (China firmware): launcher compatibility notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 This is a launcher-only device report, not a tested debloat list. The retail
 model was supplied by the owner; Android exposes a generic platform model.
 The observations below were made using a locally customized launcher derived

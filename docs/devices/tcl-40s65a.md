@@ -32,4 +32,4 @@ apply one because the brand matches.
 
 Once the reporter sends the packages that were disabled and has lived with them for a few days,
 this becomes an `examples/` folder of its own, the way
-[docs/workflows/tv-list.md](../workflows/tv-list.md) describes.
+[docs/workflows/tv-list.md](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/docs/workflows/tv-list.md) describes.

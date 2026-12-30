@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.library'
+}
+
+// OwnYourTV's setup module: the assistant that makes the launcher the TV's Home from the TV itself, without a
+// computer (docs/install/on-tv-setup.md). It talks to the TV's own ADB on 127.0.0.1 through the library dadb, runs the
+// computer route's commands and checks (PROMPT.md, launcher/build-and-install.sh) and keeps its journal in one folder.
+// No UI and no resources; one asset, the clean-up's tested per-model lists (src/main/assets/oytv-cleanup.json, made by
+// tools/oytv_cleanup_asset.py), which the host reads. It never depends on the launcher, the ad SDK
+// (com.ownyourtv:sdk) or the update module, and the host passes everything in.
+android {
+    namespace 'com.ownyourtv.setup'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 26
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // The ADB client (Apache-2.0; Kotlin, called from Java). Pinned exactly: DadbShell uses AdbConnection, a class the
+    // library does not promise to keep, so a new version is a reviewed change with DadbShellTest and the box check run
+    // again. Only DadbShell.java may import it (tests/test_home_setup_module.py). Its licences: THIRD_PARTY_NOTICES.md.
+    implementation 'dev.mobile:dadb:2.0.0'
+
+    // Test only (never in the APK): plain JVM tests, src/test. Android's org.json is a stub on the JVM, so the store's
+    // tests run against the real library.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013'
+}

@@ -24,6 +24,9 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_ps1_twins_run import tools_python  # noqa: E402
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PWSH = shutil.which("pwsh")
@@ -67,6 +70,9 @@ class RestoreVenvHintTest(unittest.TestCase):
 
     def venv(self, *parts):
         # The real interpreter behind the path the scripts look for.
+        if parts == ("Scripts", "python.exe"):
+            tools_python(self.tools)
+            return
         client = self.tools.joinpath("venv", *parts)
         client.parent.mkdir(parents=True, exist_ok=True)
         client.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')

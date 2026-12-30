@@ -1,5 +1,7 @@
 # DEXP A651 (Changhong AI PONT, longshan), Android TV 14
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One unit, firmware `UKNV.260518.001`, Russian market, Wi-Fi.
 
 ## Power-on lands on Live TV

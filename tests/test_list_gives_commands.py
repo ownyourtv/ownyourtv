@@ -1,7 +1,6 @@
 """A list header names the command it was applied with, or the page where that command is written.
 
-`docs/workflows/tv-list.md` step 2 asks for the Apply and Undo lines beside the model, the firmware
-and the stock launcher, because the file an owner downloads is the only place they look: the tools
+A header gives the Apply and Undo lines beside the model, the firmware and the stock launcher, because the file an owner downloads is the only place they look: the tools
 want `TV_HOST` and the list path, and `tools/restore.sh` wants the same list back. Every folder in
 `examples/` that ships a list names one of `tools/disable.sh`, `tools/disable.ps1`, `tools/restore.sh`,
 `tools/restore.ps1` or `tools/check.py` in the comment block above its first package line, or points

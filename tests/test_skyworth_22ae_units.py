@@ -25,8 +25,7 @@ FOLDER = ROOT / "examples" / "skyworth-swtv-22ae-fhd"
 BUILD = re.compile(r"(?<![A-Za-z0-9])[A-Z][A-Za-z0-9]{1,}(?:[.\-_][A-Za-z0-9]+){1,}")
 BUILT = re.compile(r"\d{4,}")
 FIRMWARE = re.compile(r"^[^\n]*\*\*Firmware:\*\*([^\n]*)", re.M)
-# The list header's own unit: its first lines name the model, Android version and build
-# (docs/workflows/tv-list.md, step 2).
+# The list header's own unit: its first lines name the model, Android version and build.
 HEADER_LINES = 6
 
 

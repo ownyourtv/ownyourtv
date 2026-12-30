@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MTEQ0 (baymax): China firmware notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on a Xiaomi TV EA Pro 55" (MiTV-MTEQ0, `baymax`, sold as L55MA-EP), MediaTek/MStar,
 3840x2160 panel, Android 10 / API 29, China-market firmware `23.6.26.4028`
 (`QQ2A.200305.004.A1`). No Google services. Debloat list:

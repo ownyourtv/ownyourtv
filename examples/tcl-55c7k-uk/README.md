@@ -1,5 +1,7 @@
 # TCL C7K (G08, Google TV, Android 14), UK and EU firmware
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 A [50C805 compatibility report](#compatibility-report-tcl-50c805-wi-fi) below covers a conservative
 subset on the same AU02 build; it does not validate the complete debloat list in this folder.
 
@@ -24,11 +26,11 @@ new launcher and only then disables launcherx.
 TV_HOST=<tv ip> tools/disable.sh examples/tcl-55c7k-uk/debloat.txt
 HOME_KEY_SERVICE=1 TV_HOST=<tv ip> launcher/build-and-install.sh
 TV_HOST=<tv ip> tools/theme.sh examples/tcl-55c7k-uk
-tools/tv.py "cmd appops set com.gathin.tvhome AUTO_START allow; cmd appops write-settings; settings put secure accessibility_enabled 1"
+tools/tv.py "cmd appops set com.ownyourtv.launcher.community AUTO_START allow; cmd appops write-settings; settings put secure accessibility_enabled 1"
 ```
 
 `disable.sh` skips launcherx on the first run (its Home guard), and dreamx should go only after the screensaver
-is switched to `com.gathin.tvhome/.ClockDream` (`settings put secure screensaver_components ...`). The last line is
+is switched to `com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream` (`settings put secure screensaver_components ...`). The last line is
 needed for the remote buttons to keep working after a restart; see below. On the 50C7K the keys in `config.json`
 were set in `launcher/app/src/main/res/values/config.xml` instead and the theme push was not run; the keys are the
 same.

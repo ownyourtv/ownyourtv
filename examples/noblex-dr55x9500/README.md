@@ -1,5 +1,7 @@
 # Noblex DR55X9500 (Skyworth SW6H, Google TV home)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 A 55" QLED 4K set for Argentina built by Skyworth: `ro.product.model` "Smart TV 4K", product `SW6H_Noblex_NF`,
 device and board `SW6H`, MediaTek `m7332`, Android TV 11 (API 30) with the Google TV home
 (`com.google.android.apps.tv.launcherx`), firmware `RTT2.220103.001`. The board and firmware match
@@ -40,7 +42,7 @@ keycode, not scancode:
 `launcher/build-and-install.sh`. The tested set also remapped the others with `app_keys` and
 `INPUT_KEY_SERVICE=1`: `284:input:com.mediatek.tvinput/.hdmi.HDMIInputService/HW5` (HDMI 2), `288` and
 `191`/`409` to other apps, and `178:com.gathin.tvhome/.InputsRequestActivity` with `handle_view_inputs`
-true for the launcher's Inputs menu, keeping the vendor picker on
+true for the launcher's Inputs menu (with this repo's build `178:inputs`), keeping the vendor picker on
 `hold:178:com.smartdevice.dailyshortcut/.ui.MainActivity`. The profile chooser lives inside launcherx and
 cannot be reached with it disabled: the TV Settings account page hangs on a spinner without it.
 

@@ -31,10 +31,11 @@ The setting is read by `tools/tv.py`, so every tool that reaches the TV through 
 backend: the scripts `tools/disable.sh`, `tools/restore.sh`, `tools/theme.sh` and
 `launcher/build-and-install.sh`, and the Python tools, `tools/check.py` (the check after a
 firmware update), `tools/privacy.py`, `tools/bench.py`, `tools/trace.py`,
-`tools/theme_restart.py`, `tools/b64push.py`, `tools/recovery.py` and `tools/manage.py`.
+`tools/theme_restart.py`, `tools/b64push.py` and `tools/recovery.py`.
 Their existing safety checks still run, and on a set whose only network ADB is Wireless
 debugging this is how the check after an update runs without opening the plaintext port with
-`adb tcpip 5555`. Back up first and follow `PROMPT.md` before changing a TV. For example:
+`adb tcpip 5555`. Before changing a TV, back it up and follow the rules under "Cleaning a TV" in
+[AGENTS.md](../AGENTS.md). For example:
 
 ```bash
 tools/venv/bin/python -I tools/tv.py --screenshot shots/before.png

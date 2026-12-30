@@ -1,5 +1,7 @@
 # Thomson 40FG2S14W (Expressluck `nagata`, CVTE board, Android TV 14): the launcher runs, Home stays with Google TV
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Two owner-reported ADB sessions on one unit: the first ([#1035](https://github.com/Gathin23/cleanyourtv/issues/1035))
 installed and ran the launcher, the second ([#1350](https://github.com/Gathin23/cleanyourtv/issues/1350)) ran the
 read-only boot checks below and changed nothing. The
@@ -16,7 +18,7 @@ profile either.
 | System | Android TV 14 (SDK 34) |
 | Firmware | build `UKNV.260317.001` |
 | Stock Home | `com.google.android.apps.tv.launcherx` |
-| CVTE components | `com.cvte.tv.at` present, so the board counts as CVTE for the [rule in PROMPT.md](../../PROMPT.md) even though its stock launcher is Google's |
+| CVTE components | `com.cvte.tv.at` present, so the board counts as CVTE for the [rule in PROMPT.md](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/PROMPT.md) even though its stock launcher is Google's |
 
 ## Home
 

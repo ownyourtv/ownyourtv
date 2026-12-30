@@ -15,7 +15,7 @@ the TV" is checked rather than assumed. A real list still runs, which is what ke
 being a script that refuses everything.
 
 Run from the repository root: python3 -m unittest discover -s tests -v
-The PowerShell cases need `pwsh` on PATH and skip without it; CI has no PowerShell.
+The PowerShell cases need `pwsh` on PATH and skip without it.
 """
 import json
 import os
@@ -28,6 +28,9 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+from test_ps1_twins_run import tools_python  # noqa: E402
+
 PWSH = shutil.which("pwsh")
 
 # Stands in for tools/tv.py: answers the queries both scripts make, records every command it was
@@ -117,11 +120,12 @@ class EmptyListTest(unittest.TestCase):
         (self.tools / "tv.py").write_text(FAKE_TV)
         # The scripts call the tools venv's Python: run the real interpreter, which imports the fake
         # tv.py for the transport and the real recovery.py for the record.
-        for client in (self.tools / "venv" / "bin" / "python",
-                       self.tools / "venv" / "Scripts" / "python.exe"):
-            client.parent.mkdir(parents=True, exist_ok=True)
-            client.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
-            client.chmod(0o755)
+        if os.name == "posix":
+            client = self.tools / "venv/bin/python"
+            client.parent.mkdir(parents=True)
+            client.symlink_to(sys.executable)
+        if PWSH:
+            tools_python(self.tools)
 
         self.home = self.base / "home"
         self.home.mkdir()
@@ -148,7 +152,7 @@ class EmptyListTest(unittest.TestCase):
 
     def disable(self, entry):
         env = dict(os.environ, TV_HOST="192.168.1.50", HOME=str(self.home),
-                   FAKE_TV_STATE=str(self.state_path))
+                   USERPROFILE=str(self.home), FAKE_TV_STATE=str(self.state_path))
         if entry == "sh":
             if os.name != "posix" or not shutil.which("bash"):
                 raise unittest.SkipTest("disable.sh is a POSIX script; it needs bash")
@@ -210,7 +214,7 @@ class EmptyListTest(unittest.TestCase):
             with self.subTest(entry=entry):
                 self.tv()
                 self.disable(entry)
-                self.assertFalse((self.home / ".cleanyourtv").exists())
+                self.assertFalse((self.home / ".ownyourtv-recovery").exists())
 
     def test_a_real_list_still_runs(self):
         # The guard on the fix: the pipeline now tolerates an empty result, and a list with entries
@@ -224,7 +228,7 @@ class EmptyListTest(unittest.TestCase):
                 sent = state["commands"]
                 self.assertIn("pm disable-user --user 0 com.example.before", sent)
                 self.assertIn("pm disable-user --user 0 com.example.after", sent)
-                self.assertTrue((self.home / ".cleanyourtv").exists(),
+                self.assertTrue((self.home / ".ownyourtv-recovery").exists(),
                                 "a list that disables something still records the undo")
 
     def test_a_list_that_cannot_be_read_is_named(self):

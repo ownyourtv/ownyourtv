@@ -13,7 +13,7 @@ client recovery.connect() stops with the line that builds the venv - both System
 so the clause that answers 2 never saw them.
 
 The section has since moved out of the README into docs/firmware-updates.md ("Exit codes, and a weekly
-job"), which the README's "After a firmware update" links; the checks below read it there.
+job"), which "After a firmware update" in docs/by-hand.md links; the checks below read it there.
 
 So: the codes are read out of tools/check.py and out of real runs, and the README section that gives
 the job has to name each of them. Nothing here reads the page's wording: a number on a line that
@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_drift_check import FAKE_TV  # noqa: E402  (the simulated TV check.py already runs against)
 
 ROOT = Path(__file__).resolve().parents[1]
-README = ROOT / "README.md"
+BY_HAND = ROOT / "docs" / "by-hand.md"
 GUIDE = ROOT / "docs" / "firmware-updates.md"
 JOB = "## Exit codes, and a weekly job"
 CHECK = ROOT / "tools" / "check.py"
@@ -211,8 +211,8 @@ class CheckExitCodeTest(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertEqual([], self.commands_sent())
 
-    def test_the_readme_names_every_code_the_checker_can_return(self):
-        self.assertIn("(docs/firmware-updates.md)", "\n".join(readme_section(README.read_text(encoding="utf-8"))))
+    def test_the_guide_names_every_code_the_checker_can_return(self):
+        self.assertIn("(firmware-updates.md)", "\n".join(readme_section(BY_HAND.read_text(encoding="utf-8"))))
         section = readme_section(GUIDE.read_text(encoding="utf-8"), JOB)
         self.assertIsNotNone(section, "%s is gone from docs/firmware-updates.md: the weekly job has no page" % JOB)
         self.assertGreaterEqual(len(paragraphs(section)), 4, "the section reads as nearly empty")

@@ -9,7 +9,7 @@ complete example.
 
 ## 0. Before you start
 
-- The Clean Your TV launcher is installed and is Home on the TV.
+- The launcher is installed and is Home on the TV.
 - `TV_HOST` points at the TV, and `tools/theme.sh` (or `tools/theme.ps1`) works.
 - Read [`themes/README.md`](README.md). Every key is optional, and every key in the examples below is one
   the Keys table there lists; a key it does not list is ignored, so a broken `config.json` never breaks Home.
@@ -20,8 +20,8 @@ complete example.
 2. **Where do the pictures come from?** Their own files, or download from
    [wallhaven.cc](https://wallhaven.cc), [4kwallpapers.com](https://4kwallpapers.com) or another
    site they name. Prefer pictures with a stated free licence (CC0 / CC BY) that the repo can
-   redistribute: see themes/sweden/CREDITS.md for the format. Never ship a picture the licence
-   does not let us redistribute.
+   redistribute: see themes/sweden/CREDITS.md for the format. Never ship a picture whose licence
+   does not allow that.
 3. **Look:** background colour, whether the dock band is visible or invisible, the focus highlight,
    the number of columns, and whether the top buttons are icon-only.
 4. **Apps:** the theme should not pin apps; the dock fills with the user's installed apps. If they
@@ -108,19 +108,12 @@ Add one row to the table in [`themes/README.md`](README.md):
 | [`retro/`](retro/) | What it looks like in one line | <img src="retro/screenshot.jpg" width="320" alt="retro theme"> |
 ```
 
-Then bump the count in the Themes feature row of every front page that states it: `README.md` ("`N ship in
-themes/`"), `README.de.md`, `README.nl.md`, `README.uk.md`, `README.tr.md`, `README.pt-BR.md` (the last two
-in digits) and `README.he.md`, each in its own words. Those pages are the ones that state it today rather
-than the rule. `tests/test_readme_theme_count.py` counts the folders here that carry a `config.json` and
-fails on a page whose number is not that count, naming the page and the folders (`README.de.md says 14
-themes and themes/ holds 15: aurora, ...`), so the page you leave behind is the one that stops the PR - and
-a page that starts stating the count is one to add to that test's list.
+## 7. Share it
 
-## 7. Open the pull request
+To have the theme added here, send it as a pull request ([CONTRIBUTING.md](../CONTRIBUTING.md)):
 
-- One topic per PR.
+- One theme per pull request.
 - Say which TV, Android version and firmware you tested on.
-- Put a screenshot from the TV in the PR description.
 - Contributions are released under the repo's MIT licence.
 
 ## Notes
@@ -130,4 +123,4 @@ a page that starts stating the count is one to add to that test's list.
   require it.
 - **Credit the author.** If you modify someone else's theme, rename the folder and identifier so
   both versions can coexist.
-- **No network in the launcher.** A theme is local files only; it never downloads anything.
+- **Local files only.** `tools/theme.sh` copies the theme's files to the TV; a theme never downloads anything.

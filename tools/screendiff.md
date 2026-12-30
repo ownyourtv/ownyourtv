@@ -1,7 +1,7 @@
 # tools/screendiff.py
 
 Check that a before and an after screenshot are identical outside the regions you mask, and write the pair
-side by side with private details blurred. Every performance PR claims "no visible change"; this proves it.
+side by side with private details blurred. It is the proof behind "no visible change".
 
 ```bash
 tools/venv/bin/pip install -r tools/requirements-perf.txt     # Pillow
@@ -41,7 +41,7 @@ tools/venv/bin/python -I tools/tv.py 'uiautomator dump /data/local/tmp/ui.xml >/
 - **Take both screenshots the same way.** Same key presses, same wait, same theme and wallpaper:
   `tools/tv.py --screenshot shots/before.png HOME DPAD_RIGHT`.
 - **Never mask a region your change touches.**
-- **Don't raise `--threshold` to make a difference go away.** If something did change, say what in the PR.
+- **Don't raise `--threshold` to make a difference go away.** If something did change, say what.
 - **Compare Home, not Live TV, HDMI or Netflix.** Those capture as empty on most TVs.
 
 The whole before/after method for a pull request is in [`docs/workflows/perf-ab.md`](../docs/workflows/perf-ab.md).

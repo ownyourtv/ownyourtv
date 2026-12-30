@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Lint for the launcher. CI runs lintRelease; keep it at zero errors. -->
+<!-- Lint for the launcher. Run lintRelease before every change (AGENTS.md, Tests and build); keep it at zero errors. -->
 <lint>
     <!-- A string missing from a values-* folder falls back to English by design: translations arrive
          one language at a time from contributors, and a partial one is better than none. -->

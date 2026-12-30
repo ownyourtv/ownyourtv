@@ -83,6 +83,8 @@ class ThemePathsTest(unittest.TestCase):
             f'  exec "{Path(sys.executable).as_posix()}" "$@"\n'
             'fi\n'
             'shift\n'
+            # OwnYourTV: theme.sh asks tools/launcher_package.py which OwnYourTV is on the TV; the official one.
+            'if [ "$1" = "launcher_package.py" ]; then echo com.ownyourtv.launcher; exit 0; fi\n'
             'if [ "$1" = "tv.py" ] && [ "$2" = "--push" ]; then cp "$3" "$CAPTURE.push"; fi\n'
             'printf "%s\\n" "$*" >> "$CAPTURE"\n'
             'echo applied\n'

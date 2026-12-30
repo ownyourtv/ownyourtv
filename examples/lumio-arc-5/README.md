@@ -1,5 +1,7 @@
 # Lumio Arc 5 Projector (Google TV on MediaTek board)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Notes and debloat list for the **Lumio Arc 5 Projector** (SDMC himalaya, MediaTek MT9630), running Google TV on Android 14 (firmware build `UKNV.260904.001`). Tested on the real device; all 16 disabled packages survived a cold reboot with zero drift.
 
 The [debloat list](debloat.txt) disables 16 packages: Google feedback and telemetry, background backup services, ad attribution, and unused preloads.
@@ -39,7 +41,7 @@ TV_HOST=<tv ip> tools/restore.sh examples/lumio-arc-5/debloat.txt
 
 ## Installing the Launcher
 
-Build and install `com.gathin.tvhome` with `launcher/build-and-install.sh`:
+Build and install `com.ownyourtv.launcher.community` with `launcher/build-and-install.sh`:
 
 ```bash
 TV_HOST=<tv ip> launcher/build-and-install.sh

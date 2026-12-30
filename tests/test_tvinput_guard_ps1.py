@@ -10,7 +10,7 @@ script only accepts as a line of its own, so a check that did not run is reporte
 run: the listed packages are still disabled, and the person is told to check every input afterwards.
 
 The fake tv.py echoes each command as `$ <command>` before its answer, as tv.py --batch does. The
-PowerShell cases need `pwsh` on PATH and skip without it; CI has it.
+PowerShell cases use `pwsh` or Windows PowerShell and skip if neither is available.
 
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
@@ -23,9 +23,10 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_ps1_twins_run import POWERSHELL, need_powershell, tools_python  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-PWSH = shutil.which("pwsh")
 BEFORE = "com.example.before"
 AFTER = "com.example.after"
 # On MediaTek sets this is the package behind every HDMI, AV and tuner input.
@@ -140,8 +141,7 @@ if __name__ == "__main__":
 
 class TvInputGuardPs1Test(unittest.TestCase):
     def setUp(self):
-        if not PWSH:
-            raise unittest.SkipTest("the PowerShell input-driver guard needs pwsh on PATH")
+        need_powershell()
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
@@ -151,12 +151,7 @@ class TvInputGuardPs1Test(unittest.TestCase):
         for name in ("disable.ps1", "recovery.py"):
             shutil.copy2(ROOT / "tools" / name, self.tools / name)
         (self.tools / "tv.py").write_text(FAKE_TV)
-        # disable.ps1 asks for the Windows path; PowerShell on this machine resolves it to this shim,
-        # which runs the interpreter the tests already use.
-        client = self.tools / "venv" / "Scripts" / "python.exe"
-        client.parent.mkdir(parents=True)
-        client.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
-        client.chmod(0o755)
+        tools_python(self.tools)
 
         self.home_dir = self.base / "home"
         self.home_dir.mkdir()
@@ -184,7 +179,7 @@ class TvInputGuardPs1Test(unittest.TestCase):
                    USERPROFILE=str(self.home_dir), FAKE_TV_STATE=str(self.state_path),
                    FAKE_TV_LOG=str(self.log_path))
         result = subprocess.run(
-            [PWSH, "-NoProfile", "-File", str(self.tools / "disable.ps1"),
+            [POWERSHELL, "-NoProfile", "-File", str(self.tools / "disable.ps1"),
              "-TvHost", "192.168.1.50", str(self.list_path)],
             cwd=self.repo, env=env, capture_output=True, text=True, timeout=180)
         self.assertEqual(result.returncode, 0, self.output(result))

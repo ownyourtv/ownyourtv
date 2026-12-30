@@ -1,5 +1,7 @@
 # waipu.tv Box (SEID00BWP, Android 14): `pm disable*` is refused, the launcher replaces the waipu app as Home
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One session on 2026-10-29, same-day results only. That is why this is recorded here and not in `examples/`:
 CONTRIBUTING asks for a few days of living with a list. The box is the Android 14 successor of the
 [waipu.tv Stick](waipu-tv-stick.md) and behaves the same way in most of what follows.

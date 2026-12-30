@@ -1,5 +1,7 @@
 # TCL 55P71B Pro (G09, Google TV 12): a bound key helper costs remote key auto-repeat
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Owner report: [#763](https://github.com/Gathin23/cleanyourtv/issues/763). One unit, one session: TCL
 55P71B Pro "Smart TV Pro", device `G09`, Android 12 (Google TV), firmware `STT2.230203.001.AS23`,
 Amlogic.
@@ -41,11 +43,11 @@ To get the repeat back for a test, and to put the helpers back afterwards:
 ```sh
 # keep the string the first read printed; the empty list also unbinds TalkBack and any other service
 tools/tv.py "settings put secure enabled_accessibility_services ''; settings put secure accessibility_enabled 0"
-tools/tv.py "settings put secure enabled_accessibility_services com.gathin.tvhome/com.gathin.tvhome.HomeKeyService:com.gathin.tvhome/com.gathin.tvhome.InputKeyService; settings put secure accessibility_enabled 1"
+tools/tv.py "settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService:com.ownyourtv.launcher.community/com.gathin.tvhome.InputKeyService; settings put secure accessibility_enabled 1"
 ```
 
 That second line is the launcher's two helpers, not "the value": write back what the read printed.
-`theme.sh` already re-puts the list after a theme push, `am force-stop com.gathin.tvhome` drops it on
+`theme.sh` already re-puts the list after a theme push, `am force-stop com.ownyourtv.launcher.community` drops it on
 its own (see [TROUBLESHOOTING](../TROUBLESHOOTING.md)), and re-running `launcher/build-and-install.sh`
 without `INPUT_KEY_SERVICE=1`/`HOME_KEY_SERVICE=1` leaves the helpers off.
 

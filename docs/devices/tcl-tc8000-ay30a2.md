@@ -1,5 +1,7 @@
 # TCL tc8000_ay30a2 (China, Android 11): debloat, then hand Home back
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Checked on a real set on 2026-10-24. The debloat list and the Inputs config live in
 [`examples/tcl-tc8000-ay30a2/`](../../examples/tcl-tc8000-ay30a2/debloat.txt).
 
@@ -88,8 +90,8 @@ Two TCL app ops have to allow the process to start. Without them `TclAppBootMana
 and the set stays on cyberui:
 
 ```
-adb shell appops set com.gathin.tvhome APP_AUTO_START allow
-adb shell appops set com.gathin.tvhome APP_ASSOC_START allow
+adb shell appops set com.ownyourtv.launcher.community APP_AUTO_START allow
+adb shell appops set com.ownyourtv.launcher.community APP_ASSOC_START allow
 ```
 
 `config.json` sets `stock_home_redirect` to `com.tcl.cyberui`. Enable `HomeKeyService`
@@ -98,7 +100,7 @@ whatever else is already in the list (小T, `com.tcl.walleve`, if you did not di
 
 ```
 adb shell settings put secure enabled_accessibility_services \
-  '<existing>:com.gathin.tvhome/com.gathin.tvhome.HomeKeyService'
+  '<existing>:com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService'
 adb shell settings put secure accessibility_enabled 1
 ```
 

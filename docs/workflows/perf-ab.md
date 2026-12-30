@@ -2,8 +2,7 @@
 
 **When to use this:** any change under `launcher/`. The regression check below is optional for most of them
 (about six minutes on one TV), but welcome. A change meant to make the launcher faster or lighter, or one
-whose check fails, then follows the full method
-#666 used, to show by how much and where the time went.
+whose check fails, then follows the full method below, to show by how much and where the time went.
 
 ## The regression check, for any launcher change (optional)
 
@@ -38,7 +37,7 @@ whose check fails, then follows the full method
    - skipping work when nothing changed;
    - decoding images at their display size;
    - keeping results instead of recomputing them.
-5. Put the six fields, before and after, in the PR, plus `movement_ms` when your change touches
+5. Put the six fields, before and after, with the change, plus `movement_ms` when it touches
    motion. If a feature has to cost something, give the number and the reason. Once it works, spend
    one more pass on its cost.
 
@@ -86,17 +85,20 @@ the results proves nothing.
 ## 2–3. Trace both builds
 
 Install each build with `launcher/build-and-install.sh`, using the same config, theme and wallpaper.
-Let Home sit for a minute after each install, then record:
+An ordinary build of this repo is a community build, `com.ownyourtv.launcher.community`, not the official
+`com.ownyourtv.launcher`, so the trace tools are told its package. Let Home sit for a minute after each
+install, then record:
 
 ```bash
-tools/venv/bin/python -I tools/trace.py home --runs 5 --out traces/before   # base build installed
-tools/venv/bin/python -I tools/trace.py home --runs 5 --out traces/after    # your build installed
+tools/venv/bin/python -I tools/trace.py home --runs 5 --package com.ownyourtv.launcher.community --out traces/before   # base build installed
+tools/venv/bin/python -I tools/trace.py home --runs 5 --package com.ownyourtv.launcher.community --out traces/after    # your build installed
 ```
 
 ## 4. Report
 
 ```bash
-tools/venv/bin/python tools/trace_report.py traces/before --vs traces/after --markdown
+tools/venv/bin/python tools/trace_report.py traces/before --vs traces/after --markdown \
+    --package com.ownyourtv.launcher.community
 ```
 
 - **No change, or the wrong steps moved:** fix the code before drawing anything.
@@ -106,14 +108,14 @@ tools/venv/bin/python tools/trace_report.py traces/before --vs traces/after --ma
 
 ```bash
 tools/venv/bin/python tools/flamechart.py traces/before traces/after \
-    --highlight '<the slices from step 1>' \
+    --package com.ownyourtv.launcher.community --highlight '<the slices from step 1>' \
     --subtitle '<TV>, <Android version> · magenta: <what they are>' --out chart.png
 ```
 
 For a change to Home, add the frames after the start:
 
 ```bash
-tools/venv/bin/python tools/flamechart.py traces/before traces/after \
+tools/venv/bin/python tools/flamechart.py traces/before traces/after --package com.ownyourtv.launcher.community \
     --window start:1500 --threads RenderThread --highlight '^DrawFrame' --out frames.png
 ```
 
@@ -137,7 +139,7 @@ example:
 - focus comes back to the tile you left from;
 - Home on Home goes to the first tile.
 
-## 8. The pull request
+## 8. Write it up
 
 - **Tested on:** the TV, Android version and firmware.
 - **The tables:** `trace_report.py --markdown` before, after and the change, with outliers named.

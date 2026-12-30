@@ -4,6 +4,5 @@
     "com.xiaobaifile.tv"
   ],
   "columns": 4,
-  "app_library": true,
-  "lunar_date": true
+  "app_library": true
 }

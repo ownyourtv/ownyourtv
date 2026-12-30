@@ -1,5 +1,7 @@
 # LYNCAST X3AQ (Allwinner H726, Android TV 14)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Android TV projector running LuminaOS on an Allwinner H726 SoC (`sun50iw15p1`).
 
 The hardware specification, vendor ADB behavior, and safe debloat notes are in the [device note](../../docs/devices/lyncast-x3aq-allwinner-h726.md).

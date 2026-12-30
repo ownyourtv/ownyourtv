@@ -39,7 +39,7 @@ export MSYS_NO_PATHCONV=1
 # arrives as a package name and every entry keeps a trailing \r (#208).
 # `|| true`: an empty result is not a failure of this pipeline. Under pipefail the grep exits 1 when
 # the list holds no package line at all, and `set -e` then ended the run with no output and status 1,
-# so a list whose entries are all commented out (what CONTRIBUTING asks for while one is untested)
+# so a list whose entries are all commented out (an entry nobody has tested yet stays commented out)
 # read exactly like a run that died halfway.
 PKGS=$(LC_ALL=C awk 'NR==1{sub(/^\357\273\277/,"")} {sub(/\r$/,""); print}' "$LIST" \
   | grep -vE '^\s*(#|$)' | sed -E 's/[[:space:]]+#.*$//' | awk '{print $1}' || true)
@@ -51,7 +51,7 @@ fi
 # Nothing to do, and nothing to lose by saying so before the TV is asked anything: no record is
 # written and no query is sent, so this cannot be mistaken for a list that ran. It is the first
 # refusal after the shape check because it is the one a contributor is most likely to hit: a list
-# whose entries are all commented out is what CONTRIBUTING asks for while an entry is untested.
+# whose entries are all commented out, as an entry nobody has tested yet should be.
 if [ -z "$PKGS" ]; then
   echo "refusing $LIST: no package names in it (every line is a comment or blank), so nothing was" >&2
   echo "sent to the TV and no recovery record was written." >&2
@@ -446,7 +446,7 @@ if [ "$ADB_SECURE" = "0" ] || [ -z "$ADB_SECURE" ]; then
     echo "your network without the \"Allow\" prompt." >&2
   fi
   echo "When you are done, turn USB debugging, Network/ADB debugging and Wireless debugging off on the" >&2
-  echo "TV and reboot it (README: \"Isn't ADB access a security hole?\")." >&2
+  echo "TV and reboot it (docs/by-hand.md: \"Isn't ADB access a security hole?\")." >&2
 fi
 
 # Last, so the warning above is printed either way: a batch that died, or a listed package the TV

@@ -1,5 +1,7 @@
 # Philips Google TV TA1 (65PUS8729/60)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Philips 65PUS8729/60 (TPV, PH1M_WW_9972, MediaTek), Google TV 14, build UKN2.241117.001, about 2.8 GB RAM.
 Debloated on 2026-10-25 and given a custom launcher.
 

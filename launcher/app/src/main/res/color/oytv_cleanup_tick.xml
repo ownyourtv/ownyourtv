@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OwnYourTV, D.b step 3: the tick in a clean-up row's box: light on the focused row's dark box, dark on the blue one. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="#FFE8EAED" android:state_focused="true" />
+    <item android:color="#FF1B1D21" />
+</selector>

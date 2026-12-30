@@ -17,7 +17,7 @@
 #   dumpsys activity activities shows mResumedActivity, not mFocusedApp.
 # - Re-enabled at every boot: com.google.android.backdrop (Ambient screensaver). Harmless once the screensaver
 #   points at the launcher's clock, so it is commented out below:
-#     tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+#     tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
 #   (stock value here: com.android.dreams.basic/com.android.dreams.basic.Colors)
 # - Remote: Home and Back work with the new launcher without any key service.
 # - Everything else stayed disabled after a reboot, and the launcher stayed Home.

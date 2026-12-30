@@ -67,15 +67,15 @@ class RestoreOtherAddressTest(unittest.TestCase):
         return result
 
     def records(self):
-        return sorted(p.name.split("-", 2)[1] for p in (self.home / ".cleanyourtv").glob("recovery-*.json"))
+        return sorted(p.name.split("-", 2)[1] for p in (self.home / ".ownyourtv-recovery").glob("recovery-*.json"))
 
     def test_undo_at_a_new_address_names_the_record_under_the_old_one(self):
         self.disable("192.168.1.50", installed=["com.example.enabled", "com.example.already_off"],
                      disabled=["com.example.already_off"], home=STOCK_HOME, settings={}, commands=[])
 
-        result = self.restore("192.168.1.11")
+        result = self.restore("192.0.2.11")
 
-        [old] = (self.home / ".cleanyourtv").glob("recovery-192.168.1.50-*.json")
+        [old] = (self.home / ".ownyourtv-recovery").glob("recovery-192.168.1.50-*.json")
         self.assertIn("a recovery record for this same list is under 192.168.1.50", result.stderr)
         self.assertIn(str(old), result.stderr, "the file the owner has to run the undo from")
         self.assertIn("run tools/restore.sh at that address", result.stderr)
@@ -88,7 +88,7 @@ class RestoreOtherAddressTest(unittest.TestCase):
     def test_a_run_with_no_record_anywhere_names_no_address(self):
         self.tv(installed=["com.example.enabled"], disabled=[], home=STOCK_HOME, settings={}, commands=[])
 
-        result = self.restore("192.168.1.11")
+        result = self.restore("192.0.2.11")
 
         self.assertIn("no recovery record for this TV and list", result.stderr)
         self.assertNotIn("a recovery record for this same list is under", result.stderr)
@@ -99,7 +99,7 @@ class RestoreOtherAddressTest(unittest.TestCase):
         other = self.base / "second-list.txt"
         other.write_text("# Another TV\ncom.example.enabled\n")
 
-        result = self.restore("192.168.1.11", list_path=other)
+        result = self.restore("192.0.2.11", list_path=other)
 
         self.assertIn("no recovery record for this TV and list", result.stderr)
         self.assertNotIn("192.168.1.50", result.stderr, "another list's record is another TV's state")
@@ -107,23 +107,23 @@ class RestoreOtherAddressTest(unittest.TestCase):
     def test_two_sets_under_two_addresses_are_both_named_and_not_a_lost_cleanup(self):
         self.disable("192.168.1.50", installed=["com.example.enabled"], disabled=[],
                      home=STOCK_HOME, settings={}, commands=[])
-        self.disable("192.168.1.11", installed=["com.example.enabled"], disabled=[],
+        self.disable("192.0.2.11", installed=["com.example.enabled"], disabled=[],
                      home=STOCK_HOME, settings={}, commands=[])
 
-        result = self.restore("192.168.1.12")
+        result = self.restore("192.0.2.12")
 
-        self.assertIn("under 192.168.1.11", result.stderr)
+        self.assertIn("under 192.0.2.11", result.stderr)
         self.assertIn("under 192.168.1.50", result.stderr)
         self.assertIn("nothing is wrong", result.stderr)
-        self.assertEqual(self.records(), ["192.168.1.11", "192.168.1.50"])
+        self.assertEqual(self.records(), ["192.0.2.11", "192.168.1.50"])
 
     def test_a_record_that_cannot_be_read_is_named_and_does_not_stop_the_run(self):
         self.disable("192.168.1.50", installed=["com.example.enabled"], disabled=[],
                      home=STOCK_HOME, settings={}, commands=[])
-        [old] = (self.home / ".cleanyourtv").glob("recovery-192.168.1.50-*.json")
+        [old] = (self.home / ".ownyourtv-recovery").glob("recovery-192.168.1.50-*.json")
         old.write_text("{not json")
 
-        result = self.restore("192.168.1.11")
+        result = self.restore("192.0.2.11")
 
         self.assertIn("under 192.168.1.50", result.stderr,
                       "the file is still the only record for this list, damaged or not")

@@ -74,7 +74,7 @@ br.tv.horizonte.android.premierefc      # Premiere FC
 # Batch 5: personal choice, voice and features
 com.google.android.katniss              # Assistant: the stock home's search stops working, voice AND keyboard
 com.google.android.apps.mediashell      # Chromecast built-in
-com.google.android.backdrop             # Ambient screensaver; set another one first: com.gathin.tvhome/.ClockDream
+com.google.android.backdrop             # Ambient screensaver; set another one first: com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
                                         # or com.android.dreams.basic/.Colors (secure screensaver_components)
 com.mediatek.wwtv.mediaplayer           # MMP: the TV's USB and DLNA media player
 

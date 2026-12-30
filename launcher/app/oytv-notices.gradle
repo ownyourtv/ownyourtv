@@ -1,0 +1,56 @@
+// OwnYourTV: the release APK carries the licence notices of everything third-party in it, as the asset
+// src/main/assets/oytv-notices.txt, written by tools/oytv_notices_asset.py from launcher/oytv-notices.json. This check
+// keeps that list equal to what the release build really links: before any release build it resolves the release
+// runtime classpath (at execution time) and fails, naming the module, when the classpath holds a Maven module the list
+// does not name, or the list names a Maven module the build no longer links. Versions are part of the comparison.
+// OwnYourTV's own ad SDK, com.ownyourtv:sdk, is not third-party and is not counted: it carries its own notices
+// (assets/oytv-sdk-notices.txt), and oytv-stamp.gradle checks that it is the published file.
+// After changing the list, run tools/oytv_notices_asset.py and commit the asset with it.
+
+def oytvNoticesList = rootProject.file('oytv-notices.json')
+
+def oytvCheckNotices = tasks.register('oytvCheckNotices') {
+    group = 'verification'
+    description = 'Fails when launcher/oytv-notices.json and the release runtime classpath name different modules.'
+    inputs.file(oytvNoticesList)
+    // Android creates the variant's configurations after this file is applied; the task is configured later.
+    def graph = configurations.named('releaseRuntimeClasspath').flatMap { it.incoming.resolutionResult.rootComponent }
+    def listFile = oytvNoticesList
+    doLast {
+        def listed = new groovy.json.JsonSlurper().parse(listFile).components
+                .findAll { it.maven != null }.collect { it.maven as String } as Set
+        def linked = [] as Set
+        def seen = [] as Set
+        def queue = [graph.get()]
+        while (!queue.isEmpty()) {
+            def component = queue.remove(0)
+            if (!seen.add(component.id)) continue
+            def id = component.id
+            if (id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                    && !(id.group == 'com.ownyourtv' && id.module == 'sdk')) {
+                linked << "${id.group}:${id.module}:${id.version}".toString()
+            }
+            component.dependencies.each { dependency ->
+                if (dependency instanceof org.gradle.api.artifacts.result.ResolvedDependencyResult) {
+                    queue << dependency.selected
+                } else {
+                    throw new GradleException("OwnYourTV notices: a release dependency did not resolve: "
+                            + dependency.requested.displayName)
+                }
+            }
+        }
+        def problems = []
+        (linked - listed).sort().each {
+            problems << "the release build links $it, which launcher/oytv-notices.json does not list"
+        }
+        (listed - linked).sort().each {
+            problems << "launcher/oytv-notices.json lists $it, which the release build does not link"
+        }
+        if (!problems.isEmpty()) {
+            throw new GradleException("OwnYourTV notices: " + problems.join('; ') + ". Bring the list in line "
+                    + "(name, licence, home from the module's POM), run tools/oytv_notices_asset.py and commit both.")
+        }
+    }
+}
+
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn oytvCheckNotices }

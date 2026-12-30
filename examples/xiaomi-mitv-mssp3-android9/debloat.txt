@@ -15,7 +15,7 @@
 # - USB debugging alone opens port 5555; there is no network debugging toggle.
 # - Default IME is already Gboard and every package below exists on this build.
 # - The stock screensaver is com.mitv.dream/com.mitv.dream.MiDream, disabled below; point it elsewhere:
-#     settings put secure screensaver_components com.gathin.tvhome/.ClockDream
+#     settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
 # - The voice assistant (katniss) does not stay disabled: at every boot the package manager rescans it
 #   as an updated system app ("Expecting better updated system app for com.google.android.katniss"
 #   in logcat -b events) and it comes back enabled, bound as voice_interaction_service. Disabling it is
@@ -84,7 +84,7 @@ android.autoinstalls.config.xiaomi.amelie   # Play auto-install of partner apps
 
 # Xiaomi background services
 com.xiaomi.mitv.tvmanager                   # "TV Manager" cleaner
-# com.xiaomi.mitv.updateservice             # firmware updates: better left enabled (docs/DOS-AND-DONTS.md); uncomment to switch it off
+# com.xiaomi.mitv.updateservice             # firmware updates: better left enabled (https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/docs/DOS-AND-DONTS.md); uncomment to switch it off
 
 # Personal choice: voice assistant
 com.google.android.katniss                  # comes back at boot, see header

@@ -1,5 +1,7 @@
 # waipu.tv Stick (SEI700WP, Amlogic): `pm disable*` is refused, so the list is suspended
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One session, same-day results plus one cold-boot and one reboot check. That is why this is recorded here
 and not in `examples/`: CONTRIBUTING asks for a few days of living with a list.
 

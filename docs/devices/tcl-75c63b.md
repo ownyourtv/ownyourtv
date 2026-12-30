@@ -1,5 +1,7 @@
 # TCL 75c63b: launcher-only compatibility notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Checked on a real TV in one session on 2026-10-20, using upstream
 `f2a336a62965832daad607fa288e1d8f1de528d4` (launcher version 2.3).
 This is not a tested debloat list: no general telemetry/preload removal or
@@ -88,7 +90,7 @@ these defaults apply to another TV.
 ## Live TV config: distinguish the player from its input services
 
 Use this theme overlay in the launcher's external files directory
-(`/sdcard/Android/data/com.gathin.tvhome/files/config.json`), or the equivalent
+(`/sdcard/Android/data/com.ownyourtv.launcher.community/files/config.json`), or the equivalent
 `config.xml` values:
 
 ```json

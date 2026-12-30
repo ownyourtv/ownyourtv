@@ -1,5 +1,7 @@
 # Philips 49PUS8303/12: launcher handover, not a debloat list
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Checked on the owner's set in Europe. This is **not a tested debloat list**. The only package disabled was the stock launcher, and only after the replacement launcher was Home. No other package was disabled, and the set was not lived with as a several-day cleanup. Do not copy the 55PUS7503 or 65PUS8102 lists onto this sales model.
 
 ## Identify the exact firmware

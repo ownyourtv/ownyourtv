@@ -1,5 +1,7 @@
 # Acer AR55AR2851UDFL 55" (Android TV 14): early second-unit notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 This India-market Acer reports SCBC device `R4`, Realtek `rtd2851m`, Android TV 14 (SDK 34),
 build `UKR1.260308` / incremental `3272`. It is close to the
 [AR55AR2851UDPRO example](../../examples/acer-ar55ar2851udpro/README.md), but the owner's

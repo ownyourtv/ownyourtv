@@ -1,5 +1,7 @@
 # Nokia Streaming Box 8000
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Sagemcom/NES build, product `SEI600NK4`, device `HND`, Amlogic, 2 GB RAM, Android TV 14
 (`UKG3.240613.001`), German UI. Tested on a real unit on 2026-10-20.
 
@@ -62,7 +64,7 @@ or install the launcher and use its clock instead:
 
 ```bash
 STOCK_LAUNCHER=none launcher/build-and-install.sh   # the firmware refuses to disable the stock home anyway
-tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream; settings put secure screensaver_default_component com.gathin.tvhome/.ClockDream'
+tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream; settings put secure screensaver_default_component com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
 ```
 
 ## Stock launcher

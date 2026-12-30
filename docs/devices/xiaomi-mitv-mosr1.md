@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MOSR1: Android TV 11
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Firmware `RTT8.210119.001.1239`, Android 11 / SDK 30. One unit, initial setup on
 26 October 2026 and an owner follow-up on 27 October. These are short-session observations
 from that unit, not a several-day debloat list or a recommendation to apply another model's
@@ -98,5 +100,5 @@ check. It does not establish long-term stability, every HDMI/tuner path, a succe
 boot, or behavior on another firmware or remote. The list in
 [`examples/xiaomi-mitv-mosr1/`](../../examples/xiaomi-mitv-mosr1/debloat.txt) is a later build's
 seven-day set of six packages, so it says nothing about the Xiaomi packages, PatchWall or the key
-helper this page describes; as [CONTRIBUTING.md](../../CONTRIBUTING.md) asks, a list for this
+helper this page describes; as [CONTRIBUTING.md](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md) asks, a list for this
 build's packages still waits on several days of ordinary use.

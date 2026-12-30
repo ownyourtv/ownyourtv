@@ -1,5 +1,7 @@
 # Sharp 32FI4EA / AQUOS-TVE19G (Android TV 11)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Initial device report for two owner-reported Sharp 32FI4EA televisions. Both report `AQUOS-TVE19G` and Android 11 over ADB.
 
 - Set A: build `RTOB.250806.001`, incremental `13890547`.

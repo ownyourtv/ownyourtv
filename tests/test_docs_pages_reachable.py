@@ -1,12 +1,11 @@
 """Every page under docs/ is linked from a page a reader can reach.
 
-docs/DOS-AND-DONTS.md is the maintainer's own list of the reasons a pull request most often came
-back for changes or was closed, one example per line, and nothing in the repository named it - not
-CONTRIBUTING.md, which is what a contributor reads first, not README.md, not AGENTS.md - so a
-`grep -rn DOS-AND-DONTS` over the tree found the page itself and nothing else, and it was reachable
-only by listing docs/ on GitHub. The page states the rule it broke: "No screenshots or reports in
-docs/ that nothing links to". tests/test_device_notes_index.py holds the reports under docs/devices/
-to that rule and no checker read the pages beside them.
+AGENTS.md's hard rules: "Every page under `docs/` is linked from another page". A page nothing links to
+is reachable only by listing docs/ on GitHub. tests/test_device_notes_index.py holds the reports under
+docs/devices/ to that rule; this holds every page.
+
+The pages a reader needs first are named on the front page itself: how to build and install the app, what
+its advertising does, how it updates itself, and the ways to install it.
 
 This walks every page below docs/, folders included, and fails on one that no other page links to.
 The destinations come from tests/test_device_notes_index.py's own parser, so a path inside a fenced
@@ -26,9 +25,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_device_notes_index import EXTERNAL, destinations, markdown_files  # noqa: E402
 
-# The page of reasons, and the page a contributor reads before anything else.
-RULES_PAGE = "docs/DOS-AND-DONTS.md"
-CONTRIBUTING = "CONTRIBUTING.md"
+README = "README.md"
+# The pages the front page itself has to link: a reader who lands there finds each in one step.
+FROM_THE_FRONT_PAGE = ("docs/by-hand.md", "docs/building.md", "docs/advertising.md", "docs/updates.md",
+                       "docs/install/typed-commands.md", "docs/install/on-tv-setup.md")
 
 
 def relative(root, path):
@@ -70,13 +70,13 @@ class DocsPagesReachableTest(unittest.TestCase):
         self.assertEqual([], unlinked,
                          "pages under docs/ that nothing links to: " + ", ".join(unlinked))
 
-    def test_contributing_links_the_page_of_reasons_a_pr_comes_back(self):
-        # Pinned where a contributor starts rather than anywhere in the tree: CONTRIBUTING.md is the
-        # page the reasons are a short form of, and its own text hands a reader to AGENTS.md beside it.
-        self.assertTrue((ROOT / RULES_PAGE).is_file(), f"{RULES_PAGE} is gone")
-        linked = referrers(ROOT).get(RULES_PAGE, set())
-        self.assertIn(CONTRIBUTING, linked,
-                      f"{CONTRIBUTING} does not link {RULES_PAGE}; linked from {sorted(linked)}")
+    def test_the_front_page_links_the_pages_a_reader_needs_first(self):
+        linked = referrers(ROOT)
+        for page in FROM_THE_FRONT_PAGE:
+            with self.subTest(page=page):
+                self.assertTrue((ROOT / page).is_file(), f"{page} is gone")
+                self.assertIn(README, linked.get(page, set()),
+                              f"{README} does not link {page}; linked from {sorted(linked.get(page, set()))}")
 
 
 class CheckerTest(unittest.TestCase):
@@ -127,7 +127,7 @@ class CheckerTest(unittest.TestCase):
         self.assertEqual([], unlinked_docs(root))
 
     def test_the_tree_is_read(self):
-        # A walk that read nothing would pass every page above: the checkout is 93 pages below docs/.
+        # A walk that read nothing would pass every page above: the checkout has about 150 pages below docs/.
         self.assertGreaterEqual(len(docs_pages(ROOT)), 80)
         self.assertGreaterEqual(sum(1 for _ in markdown_files(ROOT)), 180)
 

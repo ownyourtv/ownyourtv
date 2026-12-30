@@ -92,7 +92,7 @@ com.google.android.marvin.talkback     # screen reader (was off)
 com.android.printspooler
 
 # Google Ambient photo screensaver, replaced by the launcher's Clock. Switch the screensaver first:
-#   tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+#   tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
 com.google.android.backdrop
 
 # Already disabled on this unit before we started; uncomment the ones yours still has enabled

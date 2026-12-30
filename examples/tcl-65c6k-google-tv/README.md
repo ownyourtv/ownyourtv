@@ -1,5 +1,7 @@
 # TCL 65C6K (G08, Google TV 14)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 The list and its header are for the first unit, a 65C6K from Latin America, debloat only. This file adds the units
 reported since, with what they did differently.
 

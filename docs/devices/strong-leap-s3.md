@@ -6,11 +6,11 @@ as [`wanbo-x5-pro`](../../examples/wanbo-x5-pro/debloat.txt) and
 [`byintek-t5-max`](../../examples/byintek-t5-max/debloat.txt), but a box (device `YDA`) on an older build
 (`C3.0.12`, where those two are `C3.3.5`).
 
-The owner followed [`PROMPT.md`](../../PROMPT.md) on Windows 11 and applied the list by hand with
+The owner followed [`PROMPT.md`](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/PROMPT.md) on Windows 11 and applied the list by hand with
 `pm disable-user`, not through `tools/disable.sh`, and the first day of that is what this note records. The list
 itself has since moved to [`examples/strong-leap-s3/debloat.txt`](../../examples/strong-leap-s3/debloat.txt), lived
 with for over a week with several reboots on the same firmware - the few days
-[`CONTRIBUTING.md`](../../CONTRIBUTING.md) asks for - so apply it from there and read this page for what the list
+[`CONTRIBUTING.md`](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md) asks for - so apply it from there and read this page for what the list
 cannot say. What carries to another unit is the ordering, the quirks and the remote buttons below.
 
 ## Identify the firmware

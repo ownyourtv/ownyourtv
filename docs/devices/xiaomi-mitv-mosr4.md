@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MOSR4 (irobot): second unit, EU firmware
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Google TV / Android 11, build `RTM5.220609.003/1585` (same as the first unit), 1.4 GB RAM.
 List: [`examples/xiaomi-mitv-mosr4/debloat.txt`](../../examples/xiaomi-mitv-mosr4/debloat.txt).
 First-day report, two reboots.

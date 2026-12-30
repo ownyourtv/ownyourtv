@@ -1,5 +1,7 @@
 # Sony K-75XR50 (BRAVIA 4K AE2, China): no Google packages, and the one that blanks Display & Sound
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 The `K-75XR50` is a 75-inch BRAVIA sold in China. It reports `BRAVIA 4K AE2` / `BRAVIA_AE2` and carries the
 same `UKN4.250422.001` build string as the North American AE2 in
 [`examples/sony-bravia-ae2/`](../../examples/sony-bravia-ae2/debloat.txt), but it is not the same product:
@@ -7,7 +9,7 @@ this firmware has no Google services at all, its stock Home is Dangbei, and its 
 China picture/sound stack. Those differences matter more than the model name, so they get their own note.
 
 One session, one unit, one reboot, 37 packages disabled and the reference launcher installed. That is a
-note, not an `examples/` list - [`CONTRIBUTING.md`](../../CONTRIBUTING.md) asks for a few days of living
+note, not an `examples/` list - [`CONTRIBUTING.md`](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md) asks for a few days of living
 with a list first, and nothing here was reboot-soaked or repeated on a second set.
 
 ## Identify the firmware, not the retail name
@@ -51,7 +53,7 @@ pass it explicitly:
 STOCK_LAUNCHER=com.dangbei.TVHomeLauncher launcher/build-and-install.sh
 ```
 
-The script installs and switches Home with `cmd package set-home-activity com.gathin.tvhome/.MainActivity`.
+The script installs and switches Home with `cmd package set-home-activity --user 0 com.ownyourtv.launcher.community/com.gathin.tvhome.MainActivity`.
 Keep the stock launcher enabled until the new one answers HOME, reboot once, then confirm with
 `dumpsys activity activities | grep mFocusedApp` before anything else. On this set the handover held across
 two reboots.

@@ -1,5 +1,7 @@
 # Anker Nebula D2426 (Android TV 14): debloated, with an Apple TV style home
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Model D2426 (firmware name `D2426_CapsuleIIIPro`, device `baekdu`, SDMC board, MediaTek m7632, about 1.7 GB RAM),
 Android TV 14 / SDK 34, build `UKNV.260603.001`. Done over network ADB on 2026-10-22 and checked with
 screenshots after every step, one reboot and the real remote.
@@ -29,7 +31,7 @@ A backup of the state before any change (package lists, getprop, all settings, H
 ```bash
 tools/restore.sh examples/anker-nebula-d2426/debloat.txt com.google.android.tvlauncher   # re-enable all 17, stock Home back
 tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.google.android.backdrop/.Backdrop'   # Ambient back
-tools/venv/bin/python -I tools/tv.py 'pm uninstall com.gathin.tvhome'   # only to remove the new launcher too
+tools/venv/bin/python -I tools/tv.py 'pm uninstall com.ownyourtv.launcher.community'   # only to remove the new launcher too
 ```
 
 ## Re-enable one app
@@ -83,7 +85,7 @@ Delete `wallpaper.jpg` and push again for the plain black background. `themes/` 
 ```bash
 STOCK_LAUNCHER=none launcher/build-and-install.sh
 tools/disable.sh examples/anker-nebula-d2426/debloat.txt
-tools/venv/bin/python -I tools/tv.py 'cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity'
+tools/venv/bin/python -I tools/tv.py 'cmd package set-home-activity --user 0 com.ownyourtv.launcher.community/com.gathin.tvhome.MainActivity'
 tools/theme.sh examples/anker-nebula-d2426
 ```
 

@@ -1,12 +1,12 @@
 # Haier HRA962X2_2G_ALI6G_A (China): launcher, physical Home and settings overlay
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One-day field report, tested on 2026-10-21 using a locally adapted CleanYourTV
 v2.5.0 launcher. **The stock v2.5.0 APK does not include the Home/boot/settings
 adaptations described below.** This is a reproducible device note, not a claim
 that all Haier TVs work the same way or a several-day debloat recommendation.
 No root, flashing or factory-menu changes were used.
-
-![Adapted launcher on the TV, with a static wallpaper](haier-hra962x2-home.jpg)
 
 ## Identify this firmware
 

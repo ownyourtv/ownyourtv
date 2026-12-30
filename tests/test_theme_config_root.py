@@ -40,7 +40,7 @@ class ThemeConfigRootTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
         self.tools = self.base / "tools"
         self.tools.mkdir()
-        for name in ("theme.sh", "theme_restart.py"):
+        for name in ("theme.sh", "theme_restart.py", "launcher_package.py"):
             shutil.copy2(TOOLS / name, self.tools / name)
         (self.tools / "tv.py").write_text(FAKE_TV)
         venv = self.tools / "venv" / "bin"
@@ -64,7 +64,9 @@ class ThemeConfigRootTest(unittest.TestCase):
         if os.name != "posix" or not shutil.which("bash"):
             raise unittest.SkipTest("theme.sh is a POSIX script; it needs bash")
         env = {k: v for k, v in os.environ.items() if k != "TV_HOST"}
-        env.update({"TV_HOST": "192.0.2.10", "FAKE_LOG": str(self.log)})
+        # OwnYourTV: LAUNCHER_PKG names the app, so theme.sh does not ask this stub TV which OwnYourTV it has
+        # (tests/test_theme_push_ownership.py covers that question) and every call it makes is as before.
+        env.update({"TV_HOST": "192.0.2.10", "FAKE_LOG": str(self.log), "LAUNCHER_PKG": "com.ownyourtv.launcher"})
         return subprocess.run(["bash", str(self.tools / "theme.sh"), str(self.theme)], env=env,
                               capture_output=True, text=True, timeout=120)
 

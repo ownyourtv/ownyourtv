@@ -89,7 +89,7 @@ if __name__ == "__main__":
     check_flags(sys.argv[1:])
 
 # The docs type `tools/tv.py ...`, which starts the first python3 on PATH, and that one seldom has
-# adb_shell: the README installs it into tools/venv only. Run that way, tv.py starts again under the
+# adb_shell: docs/by-hand.md installs it into tools/venv only. Run that way, tv.py starts again under the
 # venv's Python, or says how to make the venv, instead of ending in a ModuleNotFoundError traceback.
 # Only when run as a script: recovery.py, privacy.py, bench.py and the tests import this file and
 # handle a missing client themselves.
@@ -166,8 +166,8 @@ if not _raw_host:
              "(find it under Settings → Network, or look for the TV in `arp -a`)")
 _problem = address_problem(_raw_host)
 if _problem:
-    # 2, like the flag refusals below: nothing reached the TV, and manage.py answers 2 for a run that asked
-    # it nothing - a URL read as TV_HOST there would otherwise look like a command the TV refused (1).
+    # 2, like the flag refusals below: nothing reached the TV. A URL read as TV_HOST would
+    # otherwise look like a command the TV refused (1).
     sys.stderr.write(f"TV_HOST={_raw_host!r}: {_problem}. Pass the address alone, e.g.  "
                      f"TV_HOST=192.168.1.50 tools/tv.py --probe\n")
     sys.exit(2)
@@ -354,7 +354,8 @@ def connect_error(e):
         return (f"{target} refused the connection: nothing listens for ADB there, so network ADB is off "
                 f"or on another port.\nIf the TV has Wireless debugging, {pair}. {reboot} A firmware that "
                 f"runs adbd on a port of its own takes TV_HOST=<tv ip>:<port>.\nNot an Android TV (Samsung, LG, "
-                f"Roku)? There's no ADB to connect to; see https://cleanyour.tv/not-android. {see}")
+                f"Roku)? There's no ADB to connect to; https://ownyourtv.com/faq/ says which TVs can run OwnYourTV. "
+                f"{see}")
     if isinstance(e, (TcpTimeoutException, AdbTimeoutError)):
         return (f"{target} took the connection, but ADB did not finish the handshake "
                 f"({type(e).__name__}: {e}).\nIf the TV shows \"Allow USB debugging?\", accept it and run "

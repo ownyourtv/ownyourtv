@@ -20,7 +20,6 @@ TROUBLE = ROOT / "docs" / "TROUBLESHOOTING.md"
 EXAMPLES_README = ROOT / "examples" / "README.md"
 DISABLE_SH = ROOT / "tools" / "disable.sh"
 MANIFEST = ROOT / "launcher" / "app" / "src" / "main" / "AndroidManifest.xml"
-GRADLE = ROOT / "launcher" / "app" / "build.gradle"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 LAUNCHER = "com.gathin.tvhome"
@@ -82,15 +81,6 @@ def cvte_bullet():
                   "- **Black screen at every boot after the launcher change")
 
 
-def application_id():
-    """The launcher's package name, what the manifest's `.MainActivity` expands to."""
-    gradle = GRADLE.read_text(encoding="utf-8")
-    match = re.search(r"launcherApplicationId'\)\.getOrElse\('([^']+)'\)", gradle)
-    if match:
-        return match.group(1)
-    return re.search(r"namespace '([^']+)'", gradle).group(1)
-
-
 def manifest_components(text):
     """[(name, home, direct_boot_aware)] for every component of a manifest.
 
@@ -123,8 +113,10 @@ def recipe_commands():
     Read out of the bullet rather than copied, so a command the bullet changes has to be changed in
     the note as well; the backslash before a quote (the bullet escapes it for `grep -o`) is dropped.
     The resolver command in the same bullet is left out: the note's Home section already carries it.
+    The placeholder takes the package the note's session ran (LAUNCHER, upstream's applicationId), not
+    this fork's default from build.gradle.
     """
-    commands = [command.replace("<new.launcher.package>", application_id()).replace("\\", "")
+    commands = [command.replace("<new.launcher.package>", LAUNCHER).replace("\\", "")
                 for command in re.findall(r"tools/tv\.py '([^']+)'", cvte_bullet())]
     return [c for c in commands if "query-activities" in c or "DIRECT_BOOT_AWARE" in c]
 

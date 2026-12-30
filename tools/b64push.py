@@ -65,7 +65,7 @@ def main():
     # Imported only now: tv.py exits at import time when TV_HOST is unset, which would hide the
     # usage message above.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    # The client needs adb_shell, which the README installs into tools/venv only. This is the fourth
+    # The client needs adb_shell, which docs/by-hand.md installs into tools/venv only. This is the fourth
     # place that client is imported and the only one that answered a plain `python3 tools/b64push.py`
     # with a ModuleNotFoundError traceback and exit 1 - the code this file keeps for a transfer that
     # failed - for a run that never reached the TV. privacy.py's and recovery.py's connect() stop with

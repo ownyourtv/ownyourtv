@@ -1,5 +1,7 @@
 # TCL BeyondTV AP08: initial setup report
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Checked on a real TV in one session on 2026-10-21, including a restart and owner checks with the physical remote and phone casting. This is **not a several-day tested debloat list**. The package changes below record this owner's choices, not a list to apply unchanged. The retail model was not established.
 
 ## Device identifiers

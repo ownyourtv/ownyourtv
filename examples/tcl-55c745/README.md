@@ -1,5 +1,7 @@
 # TCL 55C745 (2023, Google TV, Android 14)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 TCL 55C745, device `G08`, model "Smart TV Pro", product `G08_4K_GB`, firmware `UTT2.250416.001 AU02`,
 MediaTek `tcl9618`, about 2.4 GB RAM. The same firmware build as examples/tcl-q7c-google-tv and
 examples/tcl-85rm7l-google-tv, and the same G08 board as the C755, QM6K and 75T7 (US) lists. Set up on

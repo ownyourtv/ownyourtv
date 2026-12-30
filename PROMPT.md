@@ -1,235 +1,274 @@
-# The prompt
+# OwnYourTV: prompts for an AI agent
 
-Paste this into Claude Code (or another coding assistant with shell access) on a computer that is
-on the same Wi-Fi as the TV. Works on Android TV / Google TV sets (Xiaomi, TCL, Hisense, Sony,
-OnePlus, Realme, Nvidia Shield and most others). It will not work on Samsung Tizen, LG webOS or
-Fire TV. For Samsung, LG, Roku and other non-Android TVs, use https://cleanyour.tv/not-android instead:
-it turns off the tracking with the remote. If you cloned this repo, mention that: the assistant can reuse `tools/` and `launcher/`
-instead of writing them from scratch, and only needs to edit `launcher/.../values/config.xml`.
+Three prompts for an AI agent that can run commands on your computer (Windows, macOS or Linux). Copy one
+whole prompt, paste it into the agent, and follow along with the TV remote in your hand.
 
-Before you start, on the TV: Settings → Device Preferences → About → press OK on "Build" 7 times,
-then go back → Developer options → turn on USB debugging (and Network/ADB debugging if your TV
-shows it). Keep the TV on. Some boxes cut power to their USB port while USB debugging is on, so a
-USB speaker or drive plugged into it goes dead until you switch debugging off again. A USB Ethernet
-adapter on that port can drop the same way, so plan to do the whole session in one sitting.
+- **Install OwnYourTV** downloads OwnYourTV, checks it, installs it and makes it the TV's Home screen.
+- **Put everything back** undoes what the install changed.
+- **An update brought the clutter back** is for after a system update on the TV switched apps on again.
 
----
+The agent needs nothing from this repository: only Android's own `adb` tool, the computer's own download and
+checksum tools, and `apksigner` for one check. Without an agent, the same steps can be typed by hand:
+[docs/install/typed-commands.md](docs/install/typed-commands.md).
 
-I want to debloat my Android TV and replace its launcher with a clean Apple TV style home screen.
-My TV model is: <MODEL NAME HERE>. Work on the real device, step by step, and verify everything you
-do with screenshots pulled from the TV. Ask me before anything that depends on my preferences.
-Where these steps name a file under `tools/`, `docs/` or `examples/` that is not in your working
-folder, you are running without this repo: clone it first with
-`git clone https://github.com/Gathin23/cleanyourtv` and work from there, so `tools/disable.sh` and the
-rest keep their safety checks, rather than stopping or writing your own.
+For the website: each prompt is the text between its two HTML comment markers, `prompt:install:start` and
+`prompt:install:end` (then the same for `put-back` and `update`), lifted exactly. The install prompt names the
+download address on one line that begins `Download information: `. A local test replaces only the address on
+that line, with `http://<PC address>:8790/download.json`.
 
-Connect
-- Find the TV on my network (hostname, ARP table, or ask me for the IP) and connect over ADB on port 5555.
-  If the TV is in another home, I'll give you its Tailscale address instead (docs/REMOTE.md): use that,
-  don't scan my local network.
-- If the stock adb binary fails with "No route to host" on macOS even though the port is open, that is
-  macOS Local Network privacy blocking adb. Don't debug it: use the Python `adb-shell` package in a venv
-  as the ADB client instead. If its file push hangs on larger files, transfer files as base64 chunks
-  through the shell and verify the md5.
-- If your own commands can't reach the TV at all while it answers from an ordinary terminal (a sandbox that
-  blocks the local network), ask me to run `tools/relay.py <tv ip>` in a terminal and leave it running, then
-  use `TV_HOST=127.0.0.1 TV_PORT=15555` (`tools/relay.md`).
-- If port 5555 stays closed, the TV may only offer Wireless debugging (Google TV sets often do): look for
-  `_adb-tls-connect._tcp` with `dns-sd -B` or `adb mdns services`, ask me for the code and port under
-  Developer options > Wireless debugging > Pair device with pairing code, then `adb pair`, `adb connect`
-  and `adb tcpip 5555`. Android switches Wireless debugging off whenever Wi-Fi drops.
-  Some firmware runs network ADB on another fixed port instead (a projector used 5877): if 5555 refuses and
-  nothing advertises Wireless debugging, scan the TV's own TCP ports and try each open one with `TV_PORT`.
-- If the TV turns out not to be Android TV / Google TV (no ADB port at all, or it identifies as Tizen,
-  webOS, Roku OS, VIDAA or SmartCast), stop and tell me to use https://cleanyour.tv/not-android, which
-  turns off the tracking with the remote. Nothing in this repo applies to it.
-- Tell me when the "Allow USB debugging?" prompt will appear on the TV so I can accept it.
-- If `adb install` hangs on Android 14 it is waiting for an on-screen confirmation; push the APK and run
-  `pm install -r` over the shell instead.
+## Install OwnYourTV
 
-Back up first
-- Save the full package list, disabled-package list, getprop output and all settings to a backup folder
-  before changing anything, and write a restore script that re-enables everything you disable.
-- Ask me what is plugged into the TV's USB ports, and ask separately whether the TV's network comes
-  through a USB Ethernet adapter: "nothing plugged in" can be true while the network itself is on that
-  port. Some devices cut their power while USB debugging is on, so warn me, and remind me to switch
-  debugging off once you're done. On a set that reaches the network over USB Ethernet, check before you
-  change anything: `dumpsys usb | grep host_connected` (`host_connected=false` is no proof the adapter
-  is gone: some sets read false with it still up as `eth0`, so go by the next check) and
-  `dumpsys connectivity | grep -o 'Transports: [A-Z]*'` (`WIFI` on a TV I call wired means the box
-  fell back, and ADB is running over Wi-Fi). Finish the whole job in one sitting, not two: there the
-  port only returns with USB debugging off, and that closes port 5555 as well. Prefer Wireless
-  debugging if the TV has it.
-- When you finish, close network ADB instead of leaving it open: switch Wireless debugging and
-  Network/ADB debugging off on the TV (whichever it has), and USB debugging too unless I ask to keep
-  it, and revoke the USB debugging authorisations. Wireless debugging has a port of its own and can
-  stay open when USB debugging goes off: note that port from `adb mdns services`
-  (`_adb-tls-connect._tcp`) before switching it off, and check it with
-  `tools/adb-closed.py <tv ip> <port>` straight after, before the reboot, because it takes a new port
-  each time it starts. Then reboot, check with `tools/adb-closed.py <tv ip>` that port 5555 refuses
-  the connection, and confirm Wireless debugging is still off. If 5555 still answers while USB
-  debugging stays on, that toggle is what keeps it open on this TV: switch it off too and check
-  again. Only the tool saying the port is closed counts, not how the toggles look or a connection
-  that dropped. If the TV's network came over a USB Ethernet adapter, unplug and replug the adapter
-  once debugging is off - the port comes back with it - and have me confirm the TV is on Ethernet
-  again, not Wi-Fi. Don't trust `nc` on macOS: Local Network privacy can block it too, and its "No
-  route to host" proves nothing; only "Connection refused" does. Port 5555 is plaintext, and on
-  firmware with `ro.adb.secure=0` (or with it unset, on a debug build or Android 4.4) any device on
-  the LAN can get a shell.
+<!-- prompt:install:start -->
+Please help me install OwnYourTV on my TV. OwnYourTV is a Home screen app for Android TV and Google TV. You work from this computer, over my home network, with Android's `adb` tool. This prompt is complete on its own: there is no source code to fetch and no other file to read. Go one step at a time. Before each step, tell me in plain words what it does; after it, tell me what you found.
 
-Debloat
-- List installed packages and sort them into: manufacturer telemetry/analytics, manufacturer content
-  and ad services (PatchWall, recommendation rows, content providers), background services I probably
-  don't need (share/cast duplicates, cleaners), preloaded apps, and streaming apps.
-- Disable the first categories with `pm disable-user --user 0`, never uninstall system packages.
-- Never disable what the TV needs to work: the TV app and input services that play HDMI and the
-  tuner, the input/source menu, remote control and Bluetooth pairing services, the on-screen
-  keyboard, Google Play Store and Play Services. Manufacturer package names often don't say what a
-  package does: check its activities and services with `dumpsys package` first, and ask me if it's
-  still unclear.
-- Never disable Android's own core packages, or the TV may not boot again: the permission controller,
-  the package installer, ext services and ext shared, module metadata (each as `com.android.*` or
-  `com.google.android.*`, and ext services and ext shared also as the bare `android.ext.services` and
-  `android.ext.shared`), `com.google.android.overlay.modules*`, `com.android.providers.*` (calendar,
-  contacts, user dictionary and blocked numbers aside), `com.android.systemui`, `com.android.shell`,
-  `com.android.phone`, `com.android.settings`, `com.android.tv.settings` and `android`, nor the TV
-  middleware (`com.cltv.mal`, `com.mediatek.tis`, `com.mediatek.tv.service`, `com.mediatek.tv.agent`:
-  a Haier set restarted in a loop with `com.cltv.mal` off,
-  [#1578](https://github.com/Gathin23/cleanyourtv/issues/1578)). An original Mi TV Stick never booted again after a list took the first six
-  ([#884](https://github.com/Gathin23/cleanyourtv/issues/884)); `tools/disable.sh` refuses such a list.
-- Before touching streaming apps, voice assistant, Chromecast, Miracast or the update service, ask me
-  which ones I use with a checklist question and disable only what I don't tick.
-- Run `pm` commands one per shell call, chained commands may silently stop after the first.
-- If `pm disable-user` is refused for every package, stop and tell me: some firmware (Fire OS 5 on a
-  Fire TV Box, for one) refuses `pm disable-user` with a `SecurityException`, `pm uninstall --user 0`
-  with `DELETE_FAILED_INTERNAL_ERROR`, and `pm hide` reports success while changing nothing. Check
-  with `pm list packages -d` instead of the exit code, and don't burn the session retrying - there is
-  nothing to debloat on such a set, so we fall back to its own privacy toggles and DNS blocking
-  (`docs/TROUBLESHOOTING.md`).
-- Don't launch a package whose name says factory, production, AT or fac menu (`com.cvte.tv.hkcfac`,
-  `com.cvte.tv.fac.menu`, `com.at.factory.*`, `mediatek.factorymenu.ui` and the like) to see what it does, even read-only:
-  on Haier/CVTE boards opening one flips a factory-mode flag that kills the Input key and CEC, and
-  makes the next boot disable Play services, Netflix and Chromecast - which the shell then cannot
-  re-enable. `dumpsys package <name>` tells you what a package is without starting it, and
-  `docs/TROUBLESHOOTING.md` has the way out if one has been opened.
-- Disable in small batches and screenshot between them: a batch can take something load-bearing with
-  it and you cannot tell which.
-- After the last batch, wait about 15 seconds before rebooting - Android writes package state to
-  disk about ten seconds after a change (`WRITE_SETTINGS_DELAY`, `docs/TROUBLESHOOTING.md`), so a
-  reboot sent straight after the batch boots with the old state and what came back reads as
-  firmware re-enabling packages it never re-enabled. `adb shell sync` first is fine too. Then reboot
-  once and compare `pm list packages -d` with what you disabled: some
-  firmware re-enables packages at every boot from its own list (TCL Android 9 does this for its user
-  center). Note those in the list header instead of disabling them again after each boot. If
-  setupwraith or the stock launcher came back and Home is black, check `logcat | grep
-  RecoveryActivity` and re-enable the stock launcher before anything else
-  (`docs/devices/acer-r4g.md`).
-- Offer me ad-blocking DNS as an optional extra: on Android 9 and newer, Private DNS set to an
-  ad-blocking resolver (`settings put global private_dns_specifier dns.adguard-dns.com`, then
-  `settings put global private_dns_mode hostname`). Tell me it doesn't block YouTube ads, check an app
-  still plays afterwards, and note the undo (`private_dns_mode opportunistic`) in the README.
-  Ask me first whether my router already filters or routes traffic by domain through its own DNS
-  (Pi-hole, AdGuard Home, a VPN with domain lists, a fake-IP proxy): Private DNS goes around it, so those
-  rules stop applying to the TV, and blocking on the router is the better choice there.
+Download information: https://ownyourtv.com/download.json
 
-Launcher
-- Check that the TV accepts APKs before building anything. Some China-market sets answer every
-  sideload with `INSTALL_FAILED_VERIFICATION_FAILURE` — `adb install`, `pm install`, a hand-started
-  installer and even the manufacturer's own APKs all fail — and others refuse any package that
-  declares `android.intent.category.HOME` unless it carries the manufacturer's signature. If you
-  hit either, do the debloat half, say plainly that the launcher half is impossible here, and stop
-  retrying installs. The matching `examples/` header says which case your TV is.
-- Check the TV's SDK level before promising the launcher, too: `tools/tv.py 'getprop
-  ro.build.version.sdk'` against `grep minSdk launcher/app/build.gradle` (26 = Android 8.0). A set
-  below it answers `INSTALL_FAILED_OLDER_SDK`; lowering `minSdk` is a source change you would then
-  maintain yourself, and an APK rebuilt elsewhere is nothing this repo can verify. On those sets offer
-  the debloat half and say the launcher cannot be installed. With no launcher to hand over to, the
-  stock one stays: `cmd package` does not exist before Android 7, so `tools/disable.sh` asks `dumpsys
-  activity` for Home there and warns when neither answers - that warning means nothing was checked,
-  and a set with no recovery has no way back (#795).
-- Don't install a third-party launcher that charges for basics like wallpapers. Build a small native
-  Android TV launcher instead (Java, AndroidX RecyclerView, minSdk matching the TV, debug build is fine),
-  install it over ADB, set it as the default home and disable the stock launcher. If several apps claim
-  the HOME intent, list them with `cmd package query-activities -a android.intent.action.MAIN -c
-  android.intent.category.HOME` and set the default with `cmd package set-home-activity`. Those two
-  commands can both name your launcher while Home still opens something else: on some Google TV builds
-  `set-home-activity` prints `Success` and changes nothing, and setupwraith's `.RecoveryActivity`
-  keeps the key. Confirm with `dumpsys activity activities | grep mFocusedApp` before telling me the
-  takeover worked.
-- Before disabling the stock launcher, check which other apps claim HOME: on Google TV the setup wizard
-  (`com.google.android.tungsten.setupwraith`) takes over even after the stock launcher is disabled, and
-  the matching `examples/` header says what to do. Before disabling setupwraith, run
-  `dumpsys wifi | grep -o 'cname=[^ ]*'`: a Wi-Fi network saved during first setup belongs to it, and
-  Android deletes that network the moment it is disabled, which takes the TV off Wi-Fi and ADB. If it
-  does, ask me to forget the network and re-join it in Settings first.
-- On a CVTE board (any `com.cvte.*` package), leave its stock launcher (`com.cvte.tv.launcher.*`) enabled
-  unless the `examples/` folder for that exact board disables it: make your launcher Home with
-  `set-home-activity`, reboot once, and confirm Home and ADB come back before anything else. Don't enable a
-  remote-key helper in the same pass. A JVC LT-43N7115 (`TP.SK706S.PC822`, Android 11) hung on its boot
-  animation with ADB gone after both were done before one reboot (#741).
-- On Google TV the stock launcher also answers the remote's app buttons (Netflix, YouTube and the like),
-  Input and Settings/dashboard buttons, so after disabling it ask me to press each one, and remap any that
-  do nothing with the launcher's key services: `input_key_keycodes` and `app_keys` with
-  INPUT_KEY_SERVICE=1, `settings_key_keycodes` with HOME_KEY_SERVICE=1 (`config.xml` or the theme).
-  Enabling either helper can cost more than the buttons it maps: on a TCL G09 build (Google TV 12) ask me
-  to hold volume up before and after, because a bound key-filtering service there drops the key repeats -
-  a ramping volume becomes one step per press, one helper or both, all or nothing - so say which one I am
-  giving up instead of enabling it quietly (`docs/devices/tcl-55p71b-g09-key-repeat.md` has the bisect and
-  the three ways out). On other sets this was not measured; if holding a button stops repeating once a
-  helper is on, it is the same trade and not a broken remote.
-  A button the TV logs as `KEY_UNKNOWN` or `KEY_PROGRAM` cannot be matched by keycode, since every
-  unmapped button shares it: read the scancode with `getevent -lt` and use `settings_key_scancodes`,
-  which only `config.xml` carries (a theme can set keycodes, not scancodes).
-- After the first reboot with the new Home, check what the TV opens at power-on
-  (`logcat -b events -d | grep wm_set_resumed_activity`). If the firmware puts the Live TV app on screen by
-  itself, ask me which I want to land on, Home or Live TV: Home is `power_on_home` with HOME_KEY_SERVICE=1,
-  Live TV is `boot_to_live_tv` (`config.xml` or the theme). Never set both.
-- On Android 11 and newer the launcher must declare `<queries>` for `android.intent.category.LEANBACK_LAUNCHER`,
-  or package visibility silently hides every app and the grid comes up empty; target a recent SDK, some
-  Google TV 14 sets refuse older targets at install.
-- If you write the launcher yourself, make its theme explicitly opaque (`windowIsTranslucent`,
-  `windowIsFloating` and `windowSwipeToDismiss` false): on some firmware `Theme.DeviceDefault` comes out
-  translucent, the TV app keeps running under Home, and after an HDMI input the picture stays on screen.
-- Ask how many dock slots I want (4, 5, 6 or 7), which apps, and their order; keep four if I have no
-  preference. The reference launcher already supports this: use `columns` and `dock_apps` in
-  `launcher/app/src/main/res/values/config.xml` or a theme's `config.json`, without adding a new layout.
-- Design, Apple TV 4K style: pitch black background; a dock row at the bottom of the screen inside a
-  slightly lighter rounded band holding the apps I pick; the rest of the apps in a grid with the same
-  number of columns below that scrolls up when I press Down; one translucent "glass" highlight
-  that springs from tile to tile instead of per-tile borders; the focused tile scales up slightly and
-  shows its name underneath; above the dock, the focused dock app's name in large light type with an
-  ambient glow in a colour sampled from its banner; frosted pill buttons top right for Inputs, Wi-Fi
-  (showing the network name) and Settings; a greeting, a large thin clock and the date top left in a
-  downloaded open-licence typeface such as Outfit. Inputs opens a compact glass dropdown under the pill
-  listing the HDMI ports, AV and Live TV, switching via the TV input framework.
-- Make D-pad navigation deterministic: Up/Down move exactly one row, Up from the dock goes to the top
-  bar, the ends of the top bar don't fall through to tiles. Remember the last focused tile.
-- Keep it light: the TV has about 1 GB of RAM. No blur, no video, no network polling.
+Rules for the whole session
+- Ask me before every step that changes anything on the TV, and wait for my yes.
+- If something is not as this prompt describes, or a command answers in a way you did not expect, stop, tell me plainly what you saw, and wait. Do not look for a way around it, and do not repeat a failing command in a loop.
+- If you have to stop for good, first offer to switch debugging off, as the last step describes.
+- Never uninstall anything from the TV. Never use root. Never try to get around a warning or a protection the TV shows.
+- Never take a screenshot or a recording of the TV's screen. Ask me what I see instead.
+- Never print, save or repeat a code, key or password: not the TV's recovery code, not a code for connecting an account, not the keys `adb` keeps on this computer. A pairing code is used once, in the one command that needs it, and nowhere else. Never read OwnYourTV's own files on the TV.
+- Never start an app on the TV just to find out what it is: some service and factory apps change hidden settings when they start. `dumpsys package NAME` tells you about a package without starting it.
+- Do not search my network for devices. Ask me for the TV's address.
+- Download OwnYourTV only from the address on the "Download information" line and the file address it gives you.
+- Work in a separate folder for each TV under OwnYourTV in my home folder. Ask me for a short label such as living-room. Keep all files for that TV together and tell me the path. Do not save addresses, serial numbers, account details or network names.
+- If `adb devices` lists more than one device, name the TV on every command (`adb -s TV_IP:PORT ...`).
+- Make sure each command reaches the TV's shell exactly as written here, with its quotes, `$`, `;` and `|`. If your shell would change them, send the command another way (for example through standard input).
+- Commands below that start with `adb` run on this computer; the others run on the TV with `adb shell`.
 
-Verify
-- After each change, inject remote key presses over ADB, take a screenshot from the TV and look at it:
-  `tools/tv.py --screenshot shots/01-after.png DPAD_RIGHT` presses the key, then captures on the TV and
-  pulls the PNG (leave the keys off to capture what is already on screen).
-  Fix what you see before moving on.
-- Live TV, HDMI and some streaming apps (Netflix) give empty screenshots (0 bytes); that is the TV, not a
-  broken debloat, and `--screenshot` exits 1 with that message. Check
-  `dumpsys activity activities | grep -i ResumedActivity` instead (some builds print no `topResumedActivity`
-  line but do print `mResumedActivity`; see `docs/TROUBLESHOOTING.md`).
-- If screenshots keep showing an app you already left, byte for byte, `screencap` is returning its last
-  frame: confirm `mCurrentFocus` in `dumpsys window`, force-stop that app and capture again.
-- If the screen looks enlarged and clipped after an install or a reboot, check the display overrides
-  before editing the launcher grid: `wm size` and `wm density` show a physical value next to an
-  override, and an override left over from an old resolution experiment, or a density that comes back
-  wrong on some MediaTek Sony firmware, is not a launcher bug. An empty
-  `settings get secure display_density_forced` is a normal default, not damage - read all three
-  values first and put them back if you undo (`docs/TROUBLESHOOTING.md`).
-- If a remote button relies on an accessibility helper, check that the service is enabled and bound
-  for the current user, then ask me to press the real button; an injected key is not proof (see
-  `docs/TROUBLESHOOTING.md`).
-- When done, give me a restore script, a build-and-install script, and a README that explains how to
-  re-enable any app and how to change the dock order or the wallpaper.
+1. Check the TV and connect to it
+- Ask me which TV or box this is. If it is a Samsung, LG or Roku TV, or any TV whose system is not Android TV or Google TV, stop and tell me that OwnYourTV cannot be installed on it.
+- Check that `adb` works here (`adb version`). If it is missing, ask me, then get Android's official SDK Platform-Tools for this computer: on Windows the platform-tools zip from the Android developers' site (unpack it and use the `adb.exe` inside); on macOS the Homebrew package `android-platform-tools`; on Linux the distribution's `adb` or `android-tools` package.
+- Tell me what to do on the TV with the remote:
+  a. Open Settings, then About (Android TV: Settings > Device Preferences > About; Google TV: Settings > System > About). Select Build seven times (on Google TV it is called Android TV OS build), until the TV says I am a developer.
+  b. Go back and open Developer options (under Device Preferences, or under System on Google TV). Switch on USB debugging. If there is also a Network debugging or ADB debugging switch, switch that on too.
+  c. Read you the TV's IP address (Settings > Network & Internet, then the network it is on).
+- Connect: `adb connect TV_IP:5555`. The TV asks "Allow USB debugging?": tell me to choose Allow. `adb devices` must then show the TV as `device`; `unauthorized` means the question is still waiting on the TV.
+- If port 5555 refuses and the TV runs Android 11 or newer, use Wireless debugging instead. Tell me to open Developer options > Wireless debugging, switch it on and choose "Pair device with pairing code". The TV shows an address with a port, and a six-digit code. Run `adb pair TV_IP:PAIRING_PORT` and let me type the code at its prompt; if I read the code out to you instead, use it only in that command. Then `adb connect TV_IP:PORT`, with the port shown on the main Wireless debugging screen (a different port from the pairing one). Remember that port: it is checked again at the end. If the connection drops later, Wireless debugging may have switched itself off: ask me to switch it on again.
+- On macOS, if `adb` answers "No route to host" while the TV is on, macOS is blocking the local network for this terminal app: ask me to allow it under System Settings > Privacy & Security > Local Network, and to quit and reopen it.
+- If none of this connects, stop and tell me: some TVs do not allow debugging over the network.
+- Read the TV's Android level: `getprop ro.build.version.sdk`. OwnYourTV needs 26 (Android 8.0) or higher. Below 26, stop: it cannot be installed on this TV.
+- Read `getprop ro.product.device` and `getprop ro.product.model`. Stop if either is missing. If the device is `R4_GTV`, `R3_GTV`, `R3GS` or `R10G` (ignore case and surrounding spaces), stop before installing anything. On these TVs (some Acer, Panasonic, Kalley, Artel and PRISM+ sets) the screen can stay black, or the TV can restart over and over, once the stock launcher is off. Leave the stock launcher and setup wizard enabled and help me switch debugging off.
+- Confirm the folder label and the TV with me, even for two identical TVs. Use a new folder for a new TV. For a repeat install use this TV's original folder. Compare the saved model and device in each state file with the TV before continuing. Older files may have only the model. If records disagree, are mixed or cannot be attributed to this TV, stop. Never merge folders or choose by date alone.
 
----
+2. Download OwnYourTV and check it
+- Read the download information (the address on the "Download information" line) with this computer's own tools: `Invoke-RestMethod` in PowerShell, `curl` on macOS and Linux. It is a small JSON record with `code`, `name`, `min_sdk`, `sha256`, `cert_sha256` and `url`. Tell me the version (`name`).
+- Before downloading, check: the TV's level from step 1 is at least `min_sdk`; `url` ends with `/files/ownyourtv-CODE.apk`, where CODE is the record's `code`; and if the download information's address starts with `https://`, so does `url`. If one of these fails, stop.
+- Download exactly the address in `url` to `ownyourtv-CODE.apk` in the working folder. Never download the app from any other address, not even `/download`.
+- Check the file's SHA-256 with this computer's own tool (`Get-FileHash -Algorithm SHA256` in PowerShell, `shasum -a 256` on macOS, `sha256sum` on Linux). It must equal `sha256`, letter for letter, ignoring upper and lower case.
+- Check who signed it: `apksigner verify --print-certs ownyourtv-CODE.apk`. It must report exactly one signer, and that signer's "certificate SHA-256 digest" must equal `cert_sha256`. `apksigner` comes with Android's SDK build-tools and needs Java; if it is not on this computer, ask me before installing it. If you cannot run this check, say so and ask me whether to go on without it. Never skip it without asking.
+- If anything does not match, or a check cannot be read: stop, delete the file, install nothing, and tell me.
 
-Expect to answer three or four checklist questions (which apps you use, the dock size and app order,
-whether to keep the voice assistant, Chromecast and firmware updates). Everything is reversible.
+3. Save how the TV is now, before anything changes
+- Write the answers to these TV commands into a new file in the working folder, named `ownyourtv-tv-state-DATE-TIME.txt` (DATE-TIME from this computer's clock), each under a heading of `## ` followed by the exact command on the same line. Tell me the file's name.
+  pm list packages -e --user 0
+  pm list packages -d --user 0
+  cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+  cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+  settings get secure enabled_accessibility_services
+  settings get secure accessibility_enabled
+  settings get secure screensaver_components
+  settings get system screen_off_timeout
+  getprop ro.build.version.sdk
+  getprop ro.product.model
+  getprop ro.product.device
+- The first two are the enabled and the disabled packages. The next two are the TV's Home now (call it the Home query) and every app that can be Home (the Home list). `screensaver_components` and `screen_off_timeout` are the TV's screensaver choice and the delay before it starts.
+- If a state file from an earlier run is already in the folder, leave it exactly as it is and write the new one beside it: "Put everything back" needs the oldest one.
+- Do not go on until the file is written.
+
+4. Install
+- If OwnYourTV (`com.ownyourtv.launcher`) is already on the TV, read its `versionCode=` in `dumpsys package com.ownyourtv.launcher`. If it is higher than `code`, the TV already has a newer copy: skip the install and go to step 5.
+- Ask me, then run `adb install -r ownyourtv-CODE.apk`. It must answer `Success`.
+- If the TV shows a warning about the app, tell me what it says and let me decide on the TV. If the command waits a long time, ask me to look at the TV: it may be asking me to confirm.
+- `INSTALL_FAILED_UPDATE_INCOMPATIBLE` means the copy already on the TV was signed with another key. Stop and explain: changing to this copy means uninstalling the old one first, and that removes this TV's local sign-in information. Unless I have connected an account or saved my recovery code, I may then lose access to my guest earnings. Do not uninstall it yourself.
+- `INSTALL_FAILED_OLDER_SDK`, `INSTALL_FAILED_VERIFICATION_FAILURE` or any other failure: stop and tell me. Nothing else on the TV has changed yet.
+
+5. Make OwnYourTV the Home screen
+The order below matters. Android forgets which app is Home whenever the set of apps that can be Home changes, and on Google TV the next one in line can be the setup wizard, which leaves the TV on a black screen. So OwnYourTV is started first, then the old Home apps are switched off, then OwnYourTV is set as Home, then both are checked.
+a. Find the TV's stock launcher. Run the Home query and take the last line's part before the `/`:
+   - `com.google.android.tvlauncher`, `com.google.android.apps.tv.launcherx`, `com.google.android.leanbacklauncher` or `com.mitv.tvhome`: that is the stock launcher (STOCK_LAUNCHER below).
+   - `com.ownyourtv.launcher`: OwnYourTV is already Home. Switch nothing off below; run the rest.
+   - `android`: the TV has no default Home and asks each time. Look at the Home list: if exactly one of the four stock launchers above is in it, that is the stock launcher. Otherwise stop and ask me to choose a default Home on the TV first.
+   - Anything else, `com.google.android.tungsten.setupwraith` included: stop and tell me. Change nothing.
+b. Only if OwnYourTV was already on the TV before step 4: start it fresh, keeping any of its remote-button helpers that were on, with this one TV command:
+   s=$(settings get secure enabled_accessibility_services); a=$(settings get secure accessibility_enabled); am force-stop com.ownyourtv.launcher; case "$s" in *com.ownyourtv.launcher/*) settings put secure enabled_accessibility_services ""; settings put secure enabled_accessibility_services "$s"; settings put secure accessibility_enabled "$a" ;; esac
+c. Check that OwnYourTV really starts, before anything is switched off:
+   am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity
+   The answer must contain `Status: ok` and no line that starts with `Error`. If not, stop: nothing has been switched off, and the TV's own Home is as it was.
+d. The setup wizard, on Google TV. If the Home list contains `com.google.android.tungsten.setupwraith` and it is not among the disabled packages, it has to be switched off before the stock launcher, or it takes over Home. First check who owns the TV's saved Wi-Fi networks:
+   dumpsys wifi | grep -o 'cname=[^ ]*'
+   Look only at these owner names; never save or repeat network names.
+   - If this answers nothing, or any owner contains `setupwraith`: switch off neither the setup wizard nor the stock launcher. Stop here and tell me that OwnYourTV is installed but not yet Home, and why: a Wi-Fi network saved during the TV's first setup belongs to the setup wizard, and switching the wizard off deletes that network, so the TV would drop off Wi-Fi. I should forget the network and join it again (Settings > Network & Internet), then run this prompt again. One exception: if I tell you the TV is on a network cable and has no saved Wi-Fi network, ask me whether to go on.
+   - If it is installed but among the disabled packages already, and OwnYourTV is not Home yet, nothing shows that it stays off: do the restart check in f.
+   - Before switching it off, tell me that on some Google TV sticks and boxes this also stops casting from a phone to the TV until it is switched on again, and wait for my yes.
+e. Write a new `ownyourtv-undo-DATE-TIME.txt` beside the state file using the same timestamp. List only packages you are about to switch off, one per line, stock launcher first and then the setup wizard if needed. If OwnYourTV was already Home, leave the new record empty until step 6. Tell me its path.
+f. Only when d says that the setup wizard has to be switched off, or needs the restart check: some TVs switch it on again at every start, and with the stock launcher off the screen would then stay black. So the wizard goes first, alone, and the TV shows that it stays off while the stock launcher is still on:
+   - Read `settings get global boot_count`. Ask me, then: `pm disable-user --user 0 com.google.android.tungsten.setupwraith` (not when it is off already). `pm list packages -d --user 0` must list it now; if not, stop.
+   - Wait 15 seconds: Android writes package changes to storage a few seconds later. Ask me to press Home. If I see a black screen or the setup wizard, do not restart the TV: switch the wizard on again and stop.
+   - Ask me to restart the TV (Settings > System > Restart, or its power menu). Then connect again as in step 1; Wireless debugging may have to be switched on again and then has a new port. `boot_count` must be higher than before: if not, the TV did not really restart, and I try again.
+   - One minute after Home is back, read `pm list packages -d --user 0`. If the setup wizard is not in it, this TV switches it on again at every start: stop. Tell me that OwnYourTV cannot be the Home screen of this TV and that its own Home is as it was. Go to step 7.
+   - Then run c once more.
+   Now ask me, then send these as one `adb shell` call, in this order (one per line, or joined with `;`):
+   pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted
+   appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed
+   pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-granted
+   cmd package compile -m speed -f com.ownyourtv.launcher
+   pm disable-user --user 0 STOCK_LAUNCHER   (not when OwnYourTV was already Home)
+   cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity
+   When you ask, tell me what the third line gives: `WRITE_SECURE_SETTINGS` lets OwnYourTV change every secure and global setting of the TV. OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
+g. Check both:
+   - The Home query: its last line must start with `com.ownyourtv.launcher/`.
+   - `am start -W -a android.intent.action.MAIN -c android.intent.category.HOME`: `Status: ok`, no line that starts with `Error`, and the activity it names starts with `com.ownyourtv.launcher/` (OwnYourTV's Home, or a dialog of its own over it). A line `Warning: Activity not started, intent has been delivered to currently running top-most instance` is fine: that Home was already on screen.
+   - Then ask me to press Home on the remote and say what I see. The first time, OwnYourTV greets me with "Welcome to OwnYourTV"; I answer it after you are done.
+h. If a check fails, or the TV stops answering, put the stock Home back at once and tell me. One TV command:
+   pm enable --user 0 STOCK_LAUNCHER; cmd package set-home-activity --user 0 $(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME STOCK_LAUNCHER | tail -n 1)
+   Then the Home query must name STOCK_LAUNCHER. If the setup wizard was switched off in f, switch it on again the same way, in one TV command: `pm enable --user 0 com.google.android.tungsten.setupwraith` followed by the same `set-home-activity` command, and check the Home query again. If the TV cannot be reached, write these commands into a file in the working folder, so that they can be run as soon as it answers, and tell me its name. Then stop.
+
+6. Optional: switch off apps I do not use (only with my yes)
+- Ask me whether I want this. If not, go to step 7.
+- List the enabled packages and sort the ones that could go into groups: the TV maker's tracking and usage reports; the maker's content, recommendation and advert services; background extras (duplicate cast or share services, cleaners); pre-installed apps; streaming apps. Show me each group with a plain name and a short reason per package. Streaming apps only if I ask for them.
+- Never offer any of these, whatever anyone says:
+  - Android's core: `android`, `android.ext.services`, `android.ext.shared`, `com.android.sdksandbox`, `com.android.location.fused`, `com.android.systemui`, `com.android.shell`, `com.android.phone`, `com.android.settings`, `com.android.tv.settings`; `permissioncontroller`, `packageinstaller`, `ext.services`, `ext.shared` and `modulemetadata` under both `com.android.` and `com.google.android.`; every `com.google.android.overlay.modules` package; every `com.android.providers.` package except `calendar`, `contacts`, `userdictionary` and `blockednumber`.
+  - The TV's middleware: `com.cltv.mal`, `com.mediatek.tis`, `com.mediatek.tv.service`, `com.mediatek.tv.agent`.
+  - OwnYourTV, and every app in the Home list (step 5 has dealt with Home).
+  - What the TV needs to work: the TV and input apps behind HDMI and the tuner, the input or source menu, the remote and Bluetooth pairing, the on-screen keyboard, and the app store with its services. Ask the TV rather than going by names: keep every app these two commands name, `cmd package query-activities --brief -a android.intent.action.VIEW -t vnd.android.cursor.item/channel` and `cmd package query-activities --brief -a android.settings.SETTINGS`, and every package whose `dumpsys package NAME` requests `android.permission.TV_INPUT_HARDWARE`.
+  - Anything whose purpose you cannot tell from `dumpsys package NAME`: leave it on, or ask me.
+- Ask me separately about the voice assistant, casting and screen sharing, and the system updater (better kept on).
+- Before switching anything off, add the packages I agreed to to the undo record. Then switch them off a few at a time, one package per command: `pm disable-user --user 0 NAME`. After each batch, read `pm list packages -d --user 0` to see that they really are off, and ask me to check that Home, an HDMI input and Settings still work. If something stopped working, switch that batch on again (`pm enable --user 0 NAME`) and take those packages out of the undo record.
+- If the TV refuses every package, stop and tell me: this TV does not allow it.
+
+7. Finish: switch debugging off
+- Wait 15 seconds after the last change: Android writes package changes to storage a few seconds later.
+- Tell me that you are about to switch debugging off and cannot reach the TV after that.
+- Read `settings get global adb_wifi_enabled`. Then, in one TV command: `settings put global adb_wifi_enabled 0; settings put global adb_enabled 0` (leave out the first part if the answer was not 1).
+- Check that the TV now refuses connections: `adb disconnect`, then `adb connect TV_IP:5555`, and the same for the Wireless debugging port if one was used. Only an answer that the connection was refused shows the port is closed. If it connects, debugging is still on: ask me to switch USB debugging, Network debugging and Wireless debugging off in Developer options, then check again. A timeout, "no route to host" or no answer proves nothing (the TV may be asleep or out of reach): say so.
+- Ask me to restart the TV once from its power menu and to tell you whether OwnYourTV comes up as Home. Then check port 5555 once more in the same way.
+
+8. Tell me what comes next on the TV
+- OwnYourTV greets me and asks me to choose an advertising level. Off shows no ads and earns nothing.
+- With a level that shows ads, it asks whether I am 18 or older and shows its conditions; I choose "I accept" if I agree.
+- Then it shows my recovery code. I write it down and keep it private: until I connect an account, it is the only way to keep this TV's earnings if the TV is reset. You never try to read it, photograph it or repeat it.
+- To connect the TV to my account: Earnings, at the top of Home, then "Connect an account". I scan the QR code with my phone, or open my.ownyourtv.com/link and enter the code the TV shows.
+- To undo all of this later, the "Put everything back" prompt does it.
+<!-- prompt:install:end -->
+
+## Put everything back
+
+<!-- prompt:put-back:start -->
+Please help me put my TV back the way it was before OwnYourTV was installed. You work from this computer, over my home network, with Android's `adb` tool. This prompt is complete on its own: there is no source code to fetch, and nothing to download except `adb` if this computer lacks it. Go one step at a time. Before each step, tell me in plain words what it does; after it, tell me what you found.
+
+Rules for the whole session
+- Ask me before every step that changes anything on the TV, and wait for my yes.
+- If something is not as this prompt describes, or a command answers in a way you did not expect, stop, tell me plainly what you saw, and wait. Do not look for a way around it, and do not repeat a failing command in a loop.
+- If you have to stop for good, first offer to switch debugging off, as the last step describes.
+- Never uninstall anything except OwnYourTV itself, and that only as step 6 says. Never use root.
+- Never take a screenshot or a recording of the TV's screen. Ask me what I see instead.
+- Never print, save or repeat a code, key or password: not the TV's recovery code, not a code for connecting an account, not the keys `adb` keeps on this computer. A pairing code is used once, in the one command that needs it, and nowhere else. Never read OwnYourTV's own files on the TV.
+- Never start an app on the TV just to find out what it is.
+- Do not search my network for devices. Ask me for the TV's address.
+- If `adb devices` lists more than one device, name the TV on every command (`adb -s TV_IP:PORT ...`).
+- Make sure each command reaches the TV's shell exactly as written here, with its quotes, `$`, `;` and `|`.
+- Commands below that start with `adb` run on this computer; the others run on the TV with `adb shell`.
+
+1. Connect to the TV
+- Check that `adb` works here (`adb version`). If it is missing, ask me, then get Android's official SDK Platform-Tools for this computer: on Windows the platform-tools zip from the Android developers' site; on macOS the Homebrew package `android-platform-tools`; on Linux the distribution's `adb` or `android-tools` package.
+- Tell me to switch debugging on again: Settings > Device Preferences > Developer options (on Google TV: Settings > System > Developer options), USB debugging on, and Network debugging or ADB debugging too if the TV has it. If Developer options is not there, Build has to be selected seven times under About first. Ask me for the TV's IP address (Settings > Network & Internet).
+- Connect: `adb connect TV_IP:5555`, and tell me to choose Allow on the TV. If 5555 refuses on Android 11 or newer, use Wireless debugging: I choose "Pair device with pairing code", you run `adb pair TV_IP:PAIRING_PORT` and I type the code at its prompt, then `adb connect TV_IP:PORT` with the port on the main Wireless debugging screen. Remember that port for the end.
+- On macOS, "No route to host" while the TV is on means this terminal app needs the Local Network permission (System Settings > Privacy & Security > Local Network; then quit and reopen it).
+
+2. Find the records from the install
+- Ask me to confirm which TV is connected and its own folder before reading any records. Check `getprop ro.product.model` and `getprop ro.product.device` against each `ownyourtv-tv-state-...txt` in that folder. Older files may have only the model. The label matters even for two identical TVs. If records disagree, are mixed or cannot be attributed to this TV, stop. Never merge folders or choose by date alone.
+- Use the oldest state file for this TV and only its `ownyourtv-undo-...txt` records. Every name you use must look like a package name (letters, digits, `_` and dots, at least one dot). Ignore any other line. Tell me what they list.
+- The stock launcher (STOCK_LAUNCHER below) is the one of `com.google.android.tvlauncher`, `com.google.android.apps.tv.launcherx`, `com.google.android.leanbacklauncher` and `com.mitv.tvhome` that the undo records list.
+- If the records name more than one stock launcher, stop and check which files belong to this TV. If no record names a stock launcher, tell me. Without it nobody can know which launcher was switched off. Then look for those four launchers among the disabled packages (`pm list packages -d --user 0`) and ask me which one was the TV's Home. Show me the other disabled packages too, and switch on only the ones I choose.
+
+3. Give the TV its screensaver back, then put the stock Home back
+- First, while OwnYourTV is still Home: read `settings get secure screensaver_components`. Only if it answers `com.ownyourtv.launcher/com.ownyourtv.launcher.SponsoredDream`, OwnYourTV runs the TV's screensaver. Then ask me, and write back the two values the state file saved, the delay first, in one TV command: `settings put system screen_off_timeout SAVED_DELAY; settings put secure screensaver_components SAVED_SCREENSAVER`. A saved `null` means the screensaver choice was not set (the usual case on Google TV): use `settings delete secure screensaver_components` for that part instead. Read both back: they must match the state file. If the state file does not have these two values, only delete the screensaver choice, leave the delay as it is, and tell me. If the answer names anything else, leave both alone.
+- Ask me, then send this as one TV command:
+  pm enable --user 0 STOCK_LAUNCHER; cmd package set-home-activity --user 0 $(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME STOCK_LAUNCHER | tail -n 1)
+- If an undo record lists `com.google.android.tungsten.setupwraith`, switch it on next, again with Home set in the same TV command:
+  pm enable --user 0 com.google.android.tungsten.setupwraith; cmd package set-home-activity --user 0 $(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME STOCK_LAUNCHER | tail -n 1)
+- Check:
+  - `cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME`: its last line must start with `STOCK_LAUNCHER/`.
+  - `am start -W -a android.intent.action.MAIN -c android.intent.category.HOME`: `Status: ok`, no line that starts with `Error`, and the activity it names belongs to STOCK_LAUNCHER. A line `Warning: Activity not started, intent has been delivered to currently running top-most instance` is fine: that Home was already on screen.
+  - Ask me to press Home on the remote and say what I see: it should be the TV's own Home screen.
+- If a check fails, run the `set-home-activity` command once more and check again. If it still fails, stop and tell me. Without a computer, the stock launcher can also be switched on in the TV's Settings > Apps (show system apps), and then chosen as Home.
+
+4. Switch the other apps on again
+- Ask me, then switch on every other package the undo records list, one package per command, a few at a time: `pm enable --user 0 NAME`. A package the state file lists as disabled was off before OwnYourTV: leave it off.
+- Then read `pm list packages -d --user 0` and tell me what is still off, and why.
+- Compare `settings get secure enabled_accessibility_services` and `settings get secure accessibility_enabled` with the state file. If they differ, show me both and ask before writing the saved values back (`settings put secure NAME VALUE`; a saved `null` means the setting was not there: `settings delete secure NAME`).
+
+5. Mark the records
+- Add a line at the end of each undo record you used: `# put back on DATE`. Do not delete the files.
+
+6. OwnYourTV itself
+- OwnYourTV stays installed unless I ask for it to go. If I do, first tell me plainly: uninstalling removes this TV's local sign-in information. Before that I should connect the TV to my account (Earnings, at the top of OwnYourTV's Home, then "Connect an account") or write down its recovery code (on the TV, Launcher settings > Recovery code) and keep it private. Without either, I may lose access to my guest earnings. You never read or repeat that code.
+- Only when I say so, and only once step 3 showed the stock Home working: `adb uninstall com.ownyourtv.launcher`. It must answer `Success`. Then check the Home query again: it must still name STOCK_LAUNCHER.
+
+7. Finish: switch debugging off
+- Wait 15 seconds after the last change. Tell me that you are about to switch debugging off and cannot reach the TV after that.
+- Read `settings get global adb_wifi_enabled`. Then, in one TV command: `settings put global adb_wifi_enabled 0; settings put global adb_enabled 0` (leave out the first part if the answer was not 1).
+- Check: `adb disconnect`, then `adb connect TV_IP:5555`, and the Wireless debugging port if one was used. Only an answer that the connection was refused shows the port is closed. If it connects, ask me to switch USB debugging, Network debugging and Wireless debugging off in Developer options, then check again. A timeout or no answer proves nothing: say so.
+- Ask me to restart the TV once and to tell you which Home comes up. Then check port 5555 once more.
+<!-- prompt:put-back:end -->
+
+## An update brought the clutter back
+
+<!-- prompt:update:start -->
+Please help me after a system update on my TV. OwnYourTV is my Home screen, and the update switched apps on again that I had switched off, or added new ones. You work from this computer, over my home network, with Android's `adb` tool. This prompt is complete on its own: there is no source code to fetch, and nothing to download except `adb` if this computer lacks it. Go one step at a time. Before each step, tell me in plain words what it does; after it, tell me what you found.
+
+Rules for the whole session
+- Ask me before every step that changes anything on the TV, and wait for my yes.
+- If something is not as this prompt describes, or a command answers in a way you did not expect, stop, tell me plainly what you saw, and wait. Do not look for a way around it, and do not repeat a failing command in a loop.
+- If you have to stop for good, first offer to switch debugging off, as the last step describes.
+- Never uninstall anything from the TV. Never use root.
+- Never take a screenshot or a recording of the TV's screen. Ask me what I see instead.
+- Never print, save or repeat a code, key or password: not the TV's recovery code, not a code for connecting an account, not the keys `adb` keeps on this computer. A pairing code is used once, in the one command that needs it, and nowhere else. Never read OwnYourTV's own files on the TV.
+- Never start an app on the TV just to find out what it is: some service and factory apps change hidden settings when they start. `dumpsys package NAME` tells you about a package without starting it.
+- Do not search my network for devices. Ask me for the TV's address.
+- If `adb devices` lists more than one device, name the TV on every command (`adb -s TV_IP:PORT ...`).
+- Make sure each command reaches the TV's shell exactly as written here, with its quotes, `$`, `;` and `|`.
+- Commands below that start with `adb` run on this computer; the others run on the TV with `adb shell`.
+
+1. Connect to the TV
+- Check that `adb` works here (`adb version`). If it is missing, ask me, then get Android's official SDK Platform-Tools for this computer: on Windows the platform-tools zip from the Android developers' site; on macOS the Homebrew package `android-platform-tools`; on Linux the distribution's `adb` or `android-tools` package.
+- Tell me to switch debugging on again: Settings > Device Preferences > Developer options (on Google TV: Settings > System > Developer options), USB debugging on, and Network debugging or ADB debugging too if the TV has it. An update can hide Developer options again; then Build has to be selected seven times under About first. Ask me for the TV's IP address (Settings > Network & Internet).
+- Connect: `adb connect TV_IP:5555`, and tell me to choose Allow on the TV. If 5555 refuses on Android 11 or newer, use Wireless debugging: I choose "Pair device with pairing code", you run `adb pair TV_IP:PAIRING_PORT` and I type the code at its prompt, then `adb connect TV_IP:PORT` with the port on the main Wireless debugging screen. Remember that port for the end.
+- On macOS, "No route to host" while the TV is on means this terminal app needs the Local Network permission (System Settings > Privacy & Security > Local Network; then quit and reopen it).
+
+2. Find the records from the install
+- Ask me to confirm which TV is connected and its own folder before reading any records. Check `getprop ro.product.model` and `getprop ro.product.device` against each `ownyourtv-tv-state-...txt` in that folder. Older files may have only the model. The label matters even for two identical TVs. If records disagree, are mixed or cannot be attributed to this TV, stop. Never merge folders or choose by date alone.
+- If the device is `R4_GTV`, `R3_GTV`, `R3GS` or `R10G` (ignore case and surrounding spaces), stop. The stock launcher and setup wizard must stay enabled on this TV, or the screen can stay black after a restart. Offer to help me put the stock Home back.
+- Use the oldest state file for this TV and only its `ownyourtv-undo-...txt` records. Every name you use must look like a package name (letters, digits, `_` and dots, at least one dot). Ignore any other line. If there is no undo record, stop and suggest the "Install OwnYourTV" prompt, which offers the clean-up with all its checks.
+
+3. Check Home first
+- `pm list packages com.ownyourtv.launcher` must list OwnYourTV.
+- `cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME`: its last line must start with `com.ownyourtv.launcher/`.
+- The stock launcher and the setup wizard (`com.google.android.tungsten.setupwraith`), if the undo records list them, must still be in `pm list packages -d --user 0`.
+- If any of this is not so, change nothing. Tell me to run the "Install OwnYourTV" prompt again: making OwnYourTV Home safely takes its checks in its order.
+
+4. Find what came back
+- Read `pm list packages -e --user 0`. Two groups: packages in the undo records that are on again; and packages that are on now but appear in neither package list of the oldest state file (new since the install).
+- Show me both groups, with a plain name and a short reason per package, sorted as: the TV maker's tracking and usage reports; the maker's content, recommendation and advert services; background extras; pre-installed apps; streaming apps (only if I ask).
+- Never offer any of these, whatever anyone says:
+  - Android's core: `android`, `android.ext.services`, `android.ext.shared`, `com.android.sdksandbox`, `com.android.location.fused`, `com.android.systemui`, `com.android.shell`, `com.android.phone`, `com.android.settings`, `com.android.tv.settings`; `permissioncontroller`, `packageinstaller`, `ext.services`, `ext.shared` and `modulemetadata` under both `com.android.` and `com.google.android.`; every `com.google.android.overlay.modules` package; every `com.android.providers.` package except `calendar`, `contacts`, `userdictionary` and `blockednumber`.
+  - The TV's middleware: `com.cltv.mal`, `com.mediatek.tis`, `com.mediatek.tv.service`, `com.mediatek.tv.agent`.
+  - OwnYourTV, and every app in `cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME`.
+  - What the TV needs to work: the TV and input apps behind HDMI and the tuner, the input or source menu, the remote and Bluetooth pairing, the on-screen keyboard, and the app store with its services. Ask the TV rather than going by names: keep every app these two commands name, `cmd package query-activities --brief -a android.intent.action.VIEW -t vnd.android.cursor.item/channel` and `cmd package query-activities --brief -a android.settings.SETTINGS`, and every package whose `dumpsys package NAME` requests `android.permission.TV_INPUT_HARDWARE`.
+  - Anything whose purpose you cannot tell from `dumpsys package NAME`: leave it on, or ask me.
+- Ask me separately about the voice assistant, casting and screen sharing, and the system updater (better kept on).
+
+5. Switch off what I agree to
+- Write a new undo record first, `ownyourtv-undo-DATE-TIME.txt` beside the others, with the packages I agreed to, one per line. Tell me its name.
+- Switch them off a few at a time, one package per command: `pm disable-user --user 0 NAME`. After each batch, read `pm list packages -d --user 0` to see that they really are off, and ask me to check that Home, an HDMI input and Settings still work. If something stopped working, switch that batch on again (`pm enable --user 0 NAME`) and take those packages out of the new undo record.
+- If the TV refuses every package, stop and tell me: this TV does not allow it.
+
+6. Finish: switch debugging off
+- Wait 15 seconds after the last change. Tell me that you are about to switch debugging off and cannot reach the TV after that.
+- Read `settings get global adb_wifi_enabled`. Then, in one TV command: `settings put global adb_wifi_enabled 0; settings put global adb_enabled 0` (leave out the first part if the answer was not 1).
+- Check: `adb disconnect`, then `adb connect TV_IP:5555`, and the Wireless debugging port if one was used. Only an answer that the connection was refused shows the port is closed. If it connects, ask me to switch USB debugging, Network debugging and Wireless debugging off in Developer options, then check again. A timeout or no answer proves nothing: say so.
+- Ask me to restart the TV once and to tell you whether OwnYourTV comes up as Home. Then check port 5555 once more.
+<!-- prompt:update:end -->

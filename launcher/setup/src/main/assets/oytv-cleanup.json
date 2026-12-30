@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "folder": "xiaomi-mitv-afmu0",
+      "device": "twilight",
+      "model": "MiTV-AFMU0",
+      "packages": [
+        "com.miui.tv.analytics",
+        "com.xiaomi.statistic",
+        "com.xiaomi.tvqs.overseas.y24",
+        "com.google.android.feedback",
+        "com.android.tv.feedbackconsent",
+        "com.mitv.tvhome.atv",
+        "com.mitv.tvhome.michannel",
+        "com.mitv.tvhome.mitvplus",
+        "com.mitv.tvhome.oemtab",
+        "com.xm.webcontent",
+        "android.autoinstalls.config.soc.amlogic",
+        "com.google.android.play.games",
+        "com.google.android.marvin.talkback",
+        "com.xiaomi.mimusic2",
+        "com.android.printspooler"
+      ],
+      "family": [
+        {
+          "group": "casting",
+          "label": "Casting to this TV (Mi cast, screen sharing)",
+          "packages": [
+            "com.xiaomi.mitv.smartshare",
+            "com.xiaomi.wfdsinkhelperservice",
+            "com.xiaomi.mi_connect_service"
+          ]
+        },
+        {
+          "group": "streaming",
+          "label": "Disney+, HBO Max and YouTube Music",
+          "packages": [
+            "com.disney.disneyplus",
+            "com.wbd.hbomax",
+            "com.google.android.youtube.tvmusic"
+          ]
+        },
+        {
+          "group": "usb_media",
+          "label": "Photos and videos from USB",
+          "packages": [
+            "com.mitv.gallery",
+            "com.mitv.videoplayer",
+            "com.xiaomi.mitv.mediaexplorer"
+          ]
+        }
+      ],
+      "app_keys": [
+        "KEYCODE_BUTTON_3:com.google.android.youtube.tv",
+        "KEYCODE_BUTTON_7:com.amazon.amazonvideo.livingroom",
+        "KEYCODE_ALL_APPS:home"
+      ]
+    }
+  ]
+}

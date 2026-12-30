@@ -1,6 +1,9 @@
 # After a firmware update
 
-[Back to the README](../README.md#after-a-firmware-update)
+[Back to building and installing it yourself](by-hand.md#after-a-firmware-update)
+
+For a TV cleaned from a computer with the tools in this repository. After an install with the prompts, the
+prompt "An update brought the clutter back" in [`PROMPT.md`](../PROMPT.md) does this job.
 
 An update installs over the cleaned-up system: the listed packages come back, Home goes to the
 stock launcher, and new preloads appear that no list mentions. Nothing else here notices, so
@@ -9,11 +12,12 @@ compare the TV with the list you applied.
 ## Open ADB again, then check
 
 The check and `--fix` reach the TV over network ADB. If you closed ADB as
-[Isn't ADB access a security hole?](faq.md#isnt-adb-access-a-security-hole) describes, open it again first: USB
-debugging, and Network/ADB debugging if the TV has it, back on as in [Quick start](../README.md#quick-start)
-step 1. On a TV whose port 5555 only opens through Wireless debugging, switch that on as well and pair
+[Isn't ADB access a security hole?](by-hand.md#isnt-adb-access-a-security-hole) describes, open it again first: USB
+debugging, and Network/ADB debugging if the TV has it, back on as in
+[Before you start, on the TV](install/typed-commands.md#before-you-start-on-the-tv). On a TV whose port
+5555 only opens through Wireless debugging, switch that on as well and pair
 it again with the stock `adb`. From there either route works: `adb tcpip 5555`, as in
-[Doing it by hand](../README.md#doing-it-by-hand), which usually lasts only until the TV reboots, or
+[Doing it by hand](by-hand.md#doing-it-by-hand), which usually lasts only until the TV reboots, or
 keeping 5555 closed and checking over the paired transport, which the paragraph after the command below
 describes.
 Closing revoked this computer's authorisation, so the 5555 route asks "Allow USB debugging?" on the TV
@@ -45,7 +49,7 @@ a job that mails on 1 alone stays quiet while the check never ran; mail on anyth
 well, and a weekly job on a home server or a Pi is enough to hear about it:
 
 ```bash
-0 9 * * 1 cd ~/cleanyourtv && TV_HOST=192.168.1.50 tools/venv/bin/python -I tools/check.py examples/<your tv>/debloat.txt
+0 9 * * 1 cd ~/ownyourtv && TV_HOST=192.168.1.50 tools/venv/bin/python -I tools/check.py examples/<your tv>/debloat.txt
 ```
 
 `TV_HOST` is read before any of that: a run that leaves it unset stops in `tools/tv.py` with its own
@@ -56,15 +60,15 @@ the same way, naming the line that builds it.
 The job only gets an answer from a TV that keeps network ADB listening between runs and has
 accepted "Allow USB debugging?" for the computer that runs it with "Always allow from this computer"
 ticked: without the tick the TV asks again at every run, and with nobody there to accept, the run
-exits 2. A port left listening is the one [Isn't ADB access a security hole?](faq.md#isnt-adb-access-a-security-hole)
+exits 2. A port left listening is the one [Isn't ADB access a security hole?](by-hand.md#isnt-adb-access-a-security-hole)
 says to close, since anything on the network can reach it. With ADB closed as described there,
 every run exits 2: run the check by hand after an update instead, with ADB opened again as above.
 
 ## Putting it back with `--fix`
 
 `--fix` reapplies the list to what drifted: it switches Home to the launcher the list does not
-disable (pass a package as the second argument if you run a fork), then disables the listed packages
-that came back, and reads the TV back to confirm both. It never writes a recovery record of its own,
+disable (pass a package as the second argument if yours was built under another application id), then
+disables the listed packages that came back, and reads the TV back to confirm both. It never writes a recovery record of its own,
 because only the first run's record holds the state from before cleanup. When there is one, `--fix`
 first adds to it what a second `tools/disable.sh` run would (names the list gained, and a package that
 was not installed then and is installed and enabled now), so `tools/restore.sh` still returns the TV
@@ -88,8 +92,9 @@ its home screen on to this launcher. On the Chromecast with Google TV 4K that se
 folder's `debloat-keep-cast.txt`, not its `debloat.txt`, which disables setupwraith and the
 screensaver pair the redirect setup keeps. On the Acer AR55AR2851UDPRO it is the folder's
 `debloat.txt`. Check those lists with the stock launcher as the second argument. Without it the
-check expects `com.gathin.tvhome` on Home, so every run reports Home as drift, and `--fix` tries to
-move Home to it, which those TVs do not keep:
+check expects the installed OwnYourTV on Home (the official `com.ownyourtv.launcher` or your own build,
+`com.ownyourtv.launcher.community`), so every run reports Home as drift, and `--fix` tries to move Home
+to it, which those TVs do not keep:
 
 ```bash
 TV_HOST=192.168.1.50 tools/venv/bin/python -I tools/check.py examples/google-chromecast-gtv-4k/debloat-keep-cast.txt com.google.android.apps.tv.launcherx

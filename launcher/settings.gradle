@@ -5,12 +5,38 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
+
+// OwnYourTV's ad SDK: the library file com.ownyourtv:sdk, published by version at https://sdk.ownyourtv.com/ (or the
+// place -PoytvSdkRepo names) and taken in the version launcher/sdk-version.txt names (app/build.gradle).
+// oytv-sdk-settings.gradle decides the place. Only the group com.ownyourtv comes from the SDK's repository, and nothing
+// of the group from anywhere else; only Gradle's own description of it (the .module file) is read, so a copy without
+// it is refused rather than read through its .pom. The build checks the file against the fingerprints in
+// gradle/verification-metadata.xml, so the place it comes from decides nothing.
+apply from: 'oytv-sdk-settings.gradle'
+def oytvSdk = oytvSdkPlace([dir: providers.gradleProperty('oytvSdkDir').getOrNull(),
+                            repo: providers.gradleProperty('oytvSdkRepo').getOrNull(),
+                            file: { String path -> file(path) }, uri: { String address -> uri(address) }])
+// For the release build's message when the SDK cannot be fetched (app/oytv-stamp.gradle).
+gradle.ext.oytvSdkAddress = oytvSdk.address.toString()
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = 'OwnYourTvSdk'
+                    url = oytvSdk.address
+                    metadataSources { gradleMetadata() }
+                }
+            }
+            filter { includeGroup 'com.ownyourtv' }
+        }
     }
 }
 rootProject.name = "tvhome"
 include ':app'
+include ':update'
+include ':setup'

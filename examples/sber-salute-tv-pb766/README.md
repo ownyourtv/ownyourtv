@@ -1,5 +1,7 @@
 # Sber Salute TV 32" (StarOS on Android 11, MediaTek)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 CVTE board `TPD.MT9216.PB766` (MediaTek MT9256, platform `mt5867`), 1 GB RAM, 8 GB eMMC with a 2.7 GB data
 partition, panel `ST3151A07-2` (1280×720), `ro.cvte.customer=Sber`. Firmware StarOS 1.103.76 on Android 11, build
 `RP1A.200720.011` from 11 June 2026. No Google services. A different board from
@@ -19,7 +21,7 @@ any device on the network gets a shell, so switch debugging off when you are don
 ## Install
 
 ```bash
-TV_HOST=<tv-ip> tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+TV_HOST=<tv-ip> tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
 TV_HOST=<tv-ip> tools/disable.sh examples/sber-salute-tv-pb766/debloat.txt
 TV_HOST=<tv-ip> STOCK_LAUNCHER=none launcher/build-and-install.sh
 TV_HOST=<tv-ip> tools/theme.sh examples/sber-salute-tv-pb766

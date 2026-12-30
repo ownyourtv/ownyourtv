@@ -4,7 +4,9 @@ An agent applied a list to an original Mi TV Stick that disabled the permission 
 installer, ext services/shared, module metadata and the mainline overlays, and the stick never booted
 again. tools/disable.sh, tools/disable.ps1 and tools/check.py --fix refuse such a list before the TV is
 touched, with no switch to override it, and no list in examples/ may name one of these packages.
-The pattern lives in three places (bash, PowerShell, Python); this test keeps them identical.
+The pattern lives in three places (bash, PowerShell, Python); this test keeps them identical. A fourth copy, in Java,
+is the setup assistant's on the TV (launcher/setup's CleanupRules, D.b step 3): it refuses a clean-up whose list holds
+one, and is held identical here too.
 
 Ext services and ext shared also ship under AOSP's bare names, android.ext.services and
 android.ext.shared, with no com.android. or com.google.android. in front: the package dumps from an OBE
@@ -13,7 +15,7 @@ R3 Ultra (Android 11), a CVTE SMART_TV (Android 12) and a MIBOX4 list both, inst
 The TV middleware is guarded the same way: com.cltv.mal (MediaTek's MAL), com.mediatek.tis, tv.service and
 tv.agent. A Haier H50H5F restarted in a loop after a debloat with com.cltv.mal off (#1578).
 
-The PowerShell case needs `pwsh` on PATH and skips without it; CI's Ubuntu runner has it.
+The PowerShell cases need pwsh. The shell scripts need a POSIX host with bash.
 """
 import os
 from pathlib import Path
@@ -25,6 +27,9 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tests"))
+from test_ps1_twins_run import tools_python  # noqa: E402
+
 sys.path.insert(0, str(ROOT / "tools"))
 import recovery  # noqa: E402
 
@@ -67,6 +72,21 @@ NOT_CORE = [
 ]
 
 
+CLEANUP_RULES = ROOT / "launcher/setup/src/main/java/com/ownyourtv/setup/CleanupRules.java"
+
+
+def java_pattern(name):
+    """The Java string constant `name` of CleanupRules, unescaped (a doubled backslash is its only escape)."""
+    match = re.search(r'static final String ' + name + r' = "((?:[^"\\]|\\.)*)";',
+                      CLEANUP_RULES.read_text(encoding="utf-8"))
+    if not match:
+        raise AssertionError(f"no {name} in {CLEANUP_RULES.name}")
+    raw = match.group(1)
+    if re.search(r'\\[^\\]', raw.replace("\\\\", "")):
+        raise AssertionError(f"{name}: an escape other than a doubled backslash in the literal")
+    return raw.replace("\\\\", "\\")
+
+
 def script_pattern(path, regex):
     match = re.search(regex, path.read_text(encoding="utf-8"), re.M)
     if not match:
@@ -84,6 +104,8 @@ class CorePackagesTest(unittest.TestCase):
         self.assertEqual(ps_re, recovery.CORE_RE.pattern)
         self.assertEqual(sh_ok, recovery.CORE_OK.pattern)
         self.assertEqual(ps_ok, recovery.CORE_OK.pattern)
+        self.assertEqual(java_pattern("CORE_RE"), recovery.CORE_RE.pattern)
+        self.assertEqual(java_pattern("CORE_OK"), recovery.CORE_OK.pattern)
 
     def test_core_packages_are_blocked(self):
         self.assertEqual(CORE, recovery.core_packages(CORE))
@@ -131,8 +153,7 @@ class CorePackagesTest(unittest.TestCase):
             self.assertFalse(touched.exists(), "the TV was contacted before the refusal")
 
     def test_disable_ps1_refuses_the_bare_names_before_touching_the_tv(self):
-        # The same refusal from the PowerShell twin, for the two names #1711 added. pwsh is not on
-        # every contributor's machine, so this runs where it is (CI's Ubuntu runner).
+        # The same refusal from the PowerShell twin, for the two names #1711 added.
         pwsh = shutil.which("pwsh")
         if not pwsh:
             raise unittest.SkipTest("disable.ps1 needs pwsh on PATH")
@@ -143,10 +164,7 @@ class CorePackagesTest(unittest.TestCase):
             shutil.copy2(ROOT / "tools" / "disable.ps1", tools / "disable.ps1")
             touched = Path(tmp) / "touched"
             (tools / "tv.py").write_text(f"open({str(touched)!r}, 'a').write('x')\n")
-            python = tools / "venv" / "Scripts" / "python.exe"
-            python.parent.mkdir(parents=True)
-            python.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
-            python.chmod(0o755)
+            tools_python(tools)
             listing = Path(tmp) / "debloat.txt"
             listing.write_text("com.example.ads\nandroid.ext.services  # no\nandroid.ext.shared\n")
             result = subprocess.run([pwsh, "-NoProfile", "-File", str(tools / "disable.ps1"),
@@ -189,6 +207,8 @@ class CorePackagesTest(unittest.TestCase):
 
     def assert_sdk_sandbox_preflight(self, script, fix=False):
         """The exact package in a mixed BOM/CRLF list must stop before any transport, even with overrides."""
+        if script == "disable.sh" and os.name != "posix":
+            self.skipTest("disable.sh is a POSIX script; it needs bash")
         shell = shutil.which("pwsh" if script == "disable.ps1" else "bash")
         if script != "check.py" and not shell:
             self.skipTest(f"{script} needs its shell on PATH")
@@ -206,11 +226,12 @@ class CorePackagesTest(unittest.TestCase):
                 "    raise AssertionError('unexpected transport')\n"
                 "if __name__ == '__main__':\n"
                 "    connect()\n", encoding="utf-8")
-            for relative in ("venv/bin/python", "venv/Scripts/python.exe"):
-                client = tools / relative
-                client.parent.mkdir(parents=True, exist_ok=True)
-                client.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
-                client.chmod(0o755)
+            if script == "disable.ps1":
+                tools_python(tools)
+            elif script == "disable.sh":
+                client = tools / "venv/bin/python"
+                client.parent.mkdir(parents=True)
+                client.symlink_to(sys.executable)
             listing = Path(tmp) / "debloat.txt"
             listing.write_bytes(b"\xef\xbb\xbfcom.example.ads\r\n"
                                 b"com.android.sdksandbox # issue 2557\r\n")

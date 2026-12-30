@@ -31,7 +31,7 @@ from test_markdown_links import markdown_files  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 TV = ROOT / "tools" / "tv.py"
 TROUBLE = ROOT / "docs" / "TROUBLESHOOTING.md"
-README = ROOT / "README.md"
+BY_HAND = ROOT / "docs" / "by-hand.md"
 
 # `tv.py reboot` or `tv.py 'reboot'`, not `tv.py --reboot`: the dashes sit between the path and the word.
 SHELL_REBOOT = re.compile(r"tv\.py\s+['\"]?reboot\b")
@@ -101,9 +101,9 @@ class EveryPageUsesTheModeTest(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, bullet)
 
-    def test_the_readme_tool_row_names_reboot(self):
-        rows = [line for line in page(README).split("\n") if line.startswith("| [`tools/tv.py`]")]
-        self.assertEqual(1, len(rows), "the README Tools table needs one tools/tv.py row")
+    def test_the_tools_row_names_reboot(self):
+        rows = [line for line in page(BY_HAND).split("\n") if line.startswith("| [`tools/tv.py`]")]
+        self.assertEqual(1, len(rows), "the Tools table of docs/by-hand.md needs one tools/tv.py row")
         self.assertIn("reboot", rows[0], "the row is where a reader learns the mode exists")
 
 

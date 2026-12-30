@@ -1,5 +1,7 @@
 # Sony X9000H (China firmware): launcher handover and debloat notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Owner report for a China-market X9000H. The retail model was supplied by the owner; Android exposes
 the platform model, so a different regional X9000H may behave differently. A tested package list for
 this unit lives in [`examples/sony-x9000h-cn/debloat.txt`](../../examples/sony-x9000h-cn/debloat.txt).

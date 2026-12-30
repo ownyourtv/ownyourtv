@@ -1,5 +1,7 @@
 # C71KW-200 (AT&T Osprey): carrier-update caveat and launcher verification
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Checked on one physical Android TV set-top box on 2026-10-21. The box already had
 a working replacement Home and owner-chosen package disables. This report covers
 an in-place update to upstream main

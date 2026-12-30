@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MSSP1 (nino) notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 ## The MI button after PatchWall is disabled
 
 The MI button on the remote sends keycode 191. Xiaomi's `com.xiaomi.android.tvsetup.partnercustomizer`
@@ -11,7 +13,7 @@ Tested on the second unit (Mi TV 4S) with the real remote:
 
 1. `tools/tv.py 'settings put global patchwall_enable false'` makes the button open Live TV instead.
 2. To open the launcher's Inputs menu instead, turn on the launcher's `InputKeyService` with
-   `tools/tv.py 'settings put secure enabled_accessibility_services com.gathin.tvhome/.InputKeyService'`
+   `tools/tv.py 'settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.InputKeyService'`
    (see "Input button" in `docs/TROUBLESHOOTING.md`; that replaces the whole list, so keep any service
    already in `settings get secure enabled_accessibility_services`, separated by `:`) and add this to the theme's `config.json` before pushing
    it with `tools/theme.sh`:

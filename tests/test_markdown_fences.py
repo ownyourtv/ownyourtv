@@ -8,11 +8,6 @@ path inside a code sample is an example, not a link) and the table sweep skips t
 links an unclosed block swallows are the ones nothing else checks, and the suite stays green while
 the page reads as one monospace wall.
 
-`addons/README.md` is the page this was written for. `tools/manage.py`'s three commands were added
-in 5726f765 with their closing fence, and the merge commit 57ee4bd6 that brought PR #1216 in kept
-the block but not the fence: everything from `## Rules` down - the rules a contributor reads before
-opening a pull request, and the "Adding one" section below them - has rendered as code since.
-
 What is read: every `.md` page, through tests/test_markdown_links.py's own markdown_files(), so the
 walk and its skip list (the git data, the tools venv, node_modules, build output) live in one place.
 A fence opens on a line holding three or more backticks or tildes, with the language after it

@@ -281,22 +281,6 @@
                             android:fontFamily="@string/font_regular"
                             android:letterSpacing="0.14"
                             android:textAllCaps="true" />
-
-                        <!-- Lunar date ("Lunar 13/9 · Year of the Horse"), shown when lunar_date is on. -->
-                        <TextView
-                            android:id="@+id/lunarDate"
-                            android:gravity="left"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:singleLine="true"
-                            android:ellipsize="end"
-                            android:textColor="#80FFFFFF"
-                            android:textSize="14sp"
-                            android:fontFamily="@string/font_regular"
-                            android:letterSpacing="0.14"
-                            android:textAllCaps="true"
-                            android:visibility="gone" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -337,6 +321,17 @@
                     style="@style/TopButton"
                     android:text="@string/inputs"
                     android:drawableStart="@drawable/ic_input"
+                    android:nextFocusDown="@+id/grid" />
+
+                <!-- OwnYourTV: the Earnings pill (com.ownyourtv.launcher.EarningsPill), shown only while the TV has an
+                     identity; hidden with top_menu, whose gear menu gets an Earnings row instead. -->
+                <TextView
+                    android:id="@+id/btnEarnings"
+                    style="@style/TopButton"
+                    android:visibility="gone"
+                    android:singleLine="true"
+                    android:text="@string/oytv_earnings"
+                    android:drawableStart="@drawable/oytv_ic_earnings"
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
@@ -387,6 +382,17 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:layout_marginTop="10dp">
+
+            <!-- OwnYourTV: the ad slot's container (Clean's sponsored tile or Rich's banner), first so the grid's
+                 scrolled rows draw over it. Sized, placed and shown by com.ownyourtv.launcher.HomeAdHost; gone unless
+                 an ad is shown. Never focusable itself: HomeAdHost lets the ad in it take focus. -->
+            <FrameLayout
+                android:id="@+id/oytv_ad_slot"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:focusable="false"
+                android:descendantFocusability="blocksDescendants"
+                android:visibility="gone" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/grid"

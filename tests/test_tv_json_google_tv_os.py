@@ -1,6 +1,6 @@
 """A list whose header says Google TV has a tv.json "os" that says so too.
 
-tools/gen_tables.py writes the OS cell of both TV tables from tv.json, not from the list, so a row can drift
+The OS cell of the TV table comes from tv.json, not from the list, so a row can drift
 from the header it stands for. The first line of examples/dcolor-gd2/debloat.txt names "Google TV 14 (SDK 34)"
 and its tv.json notes say it "came with Google TV", while its "os" read "Android TV 14 (SDK 34)": both tables
 told a reader looking for a Google TV list that this box was Android TV.

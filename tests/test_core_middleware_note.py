@@ -90,6 +90,7 @@ class GuardedMiddlewareTest(unittest.TestCase):
         self.assertIn("core Android or TV middleware", text,
                       "the bullet does not quote the message a refusal of one of the four prints")
 
+    @unittest.skip("OwnYourTV: PROMPT.md is our own install prompt, not the upstream procedure this pinned (FORK.md)")
     def test_the_prompt_md_sentence_names_the_same_four(self):
         text = (ROOT / "PROMPT.md").read_text(encoding="utf-8")
         block = re.search(r"TV\s+middleware \(([^)]*)\)", text)

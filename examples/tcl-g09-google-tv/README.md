@@ -1,5 +1,7 @@
 # TCL Smart TV Pro G09 (Google TV, Android 12)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 UK firmware `G09_4K_GB` (STT2.230203.001 AS24, Amlogic T5M, 2 GB RAM), set up in Brazil. Both halves
 work on this set: the debloat list and the Clean Your TV launcher as Home. Tested on 19 October 2026,
 including a reboot.
@@ -25,7 +27,7 @@ then `build-and-install.sh` starts the new launcher and only then disables launc
 TV_HOST=<tv-ip> tools/disable.sh examples/tcl-g09-google-tv/debloat.txt
 INPUT_KEY_SERVICE=1 TV_HOST=<tv-ip> launcher/build-and-install.sh
 TV_HOST=<tv-ip> tools/theme.sh examples/tcl-g09-google-tv
-TV_HOST=<tv-ip> tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+TV_HOST=<tv-ip> tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
 ```
 
 The last line swaps the Ambient screensaver (`dreamx`, disabled by the list) for the launcher's Clock.

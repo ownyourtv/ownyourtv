@@ -21,8 +21,8 @@ import java.util.concurrent.RejectedExecutionException;
 
 /**
  * game_day (config.xml or a theme): each team's next game in the race panel's place, from an add-on such as
- * Game Day, rotating with the theme's F1 weekend. The launcher only reads what the add-on publishes and stays
- * offline. Contract: docs/modules.md.
+ * Game Day, rotating with the theme's F1 weekend. This class only reads what the add-on's
+ * content provider publishes and makes no network request itself. Contract: docs/modules.md.
  */
 final class GameDay {
     static final String META = "com.gathin.tvhome.games";

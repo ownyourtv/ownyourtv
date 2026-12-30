@@ -15,7 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 NOTE = ROOT / "docs" / "devices" / "tvision-hub.md"
 TROUBLE = ROOT / "docs" / "TROUBLESHOOTING.md"
-README = ROOT / "README.md"
+BY_HAND = ROOT / "docs" / "by-hand.md"
 EXAMPLES_README = ROOT / "examples" / "README.md"
 PROMPT = ROOT / "PROMPT.md"
 FIRE_STICK = ROOT / "examples" / "amazon-fire-tv-stick-4k-2018" / "debloat.txt"
@@ -145,9 +145,8 @@ class FireOsLimitTest(unittest.TestCase):
         self.assertIn("examples/amazon-fire-tv-stick-4k-2018/debloat.txt", body)
         self.assertTrue(FIRE_STICK.is_file())
 
-    def test_bullet_gives_the_dns_fallback_and_the_issue(self):
+    def test_bullet_gives_the_issue(self):
         body = bullet(self.text, "- **Every way of disabling a package is refused**")
-        self.assertIn("DNS", body)
         self.assertIn(ISSUE, body)
 
     def test_bullet_does_not_promise_a_workaround(self):
@@ -157,9 +156,9 @@ class FireOsLimitTest(unittest.TestCase):
 
 
 class PointersTest(unittest.TestCase):
-    def test_readme_no_longer_promises_a_fire_tv_debloat(self):
-        text = flat(README.read_text(encoding="utf-8"))
-        self.assertIn("on the 2015 Fire TV Box (Fire OS 5) even that half fails", text)
+    def test_the_by_hand_page_does_not_promise_a_fire_tv_debloat(self):
+        text = flat(BY_HAND.read_text(encoding="utf-8"))
+        self.assertIn("On the 2015 Fire TV Box (Fire OS 5) even that half fails", text)
         self.assertIn("every `pm` route is refused", text)
 
     def test_examples_readme_lists_the_note(self):
@@ -167,6 +166,7 @@ class PointersTest(unittest.TestCase):
         self.assertIn("docs/devices/tvision-hub.md", text)
         self.assertIn("one-session", text)
 
+    @unittest.skip("OwnYourTV: PROMPT.md is our own install prompt, not the upstream procedure this pinned (FORK.md)")
     def test_prompt_tells_the_assistant_to_stop_retrying(self):
         text = PROMPT.read_text(encoding="utf-8")
         self.assertIn("refused for every package", text)

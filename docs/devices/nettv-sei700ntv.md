@@ -1,5 +1,7 @@
 # NetTV SEI700NTV (SEI Robotics, Android 14): `pm disable*` is refused, Home taken via RoleManager and HomeKeyService
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One-session report, cold-boot and reboot-checked.
 
 ## Identify the device
@@ -51,8 +53,8 @@ HOME intent-filter. Because `pm disable-user` is blocked, it cannot be disabled 
 Takeover route:
 1. **RoleManager:** Android 14 manages the default Home role via RoleManager:
    ```sh
-   cmd role add-role-holder android.app.role.HOME com.gathin.tvhome
-   cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity
+   cmd role add-role-holder android.app.role.HOME com.ownyourtv.launcher.community
+   cmd package set-home-activity --user 0 com.ownyourtv.launcher.community/com.gathin.tvhome.MainActivity
    ```
 2. **`HomeKeyService` with `stock_home_redirect`:**
    In `launcher/app/src/main/res/values/config.xml`:
@@ -62,10 +64,10 @@ Takeover route:
    ```
 3. Enable accessibility service and grant permissions:
    ```sh
-   settings put secure enabled_accessibility_services com.gathin.tvhome/.HomeKeyService
+   settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService
    settings put secure accessibility_enabled 1
-   pm grant com.gathin.tvhome android.permission.WRITE_SECURE_SETTINGS
-   cmd notification allow_listener com.gathin.tvhome/.GuardRevival
+   pm grant com.ownyourtv.launcher.community android.permission.WRITE_SECURE_SETTINGS
+   cmd notification allow_listener com.ownyourtv.launcher.community/com.gathin.tvhome.GuardRevival
    ```
 
 **Cold boot test:**

@@ -9,8 +9,10 @@
 # restart after it (a failure of the shared helper stops this script with that status); 2 the run stopped
 # before the theme was up and nothing was sent - the command line is not one theme folder or -Reset, the
 # folder has no config.json or one the launcher would drop, a wallpaper name b64push.py refuses, no TV host
-# was given, or tools\venv is missing. 1 is a run that reached the push, so a theme this script cannot read
-# answers 2, as theme.sh does, instead of stopping with a PowerShell error record.
+# was given, tools\venv is missing, the TV did not answer its first question (which OwnYourTV it has, asked
+# through tools\launcher_package.py before any file goes out; such a TV ended in 1 before that question was
+# asked), or it cannot be told which OwnYourTV on the TV is meant. 1 is a run that reached the push, so a theme
+# this script cannot read answers 2, as theme.sh does, instead of stopping with a PowerShell error record.
 param(
     [Parameter(Position = 0)][string]$Theme,
     [switch]$Reset,
@@ -46,7 +48,6 @@ if (-not (Test-Path $py)) {
     [Console]::Error.WriteLine('run: python -m venv tools\venv; tools\venv\Scripts\python.exe -m pip install -r tools\requirements.txt. Nothing was sent to the TV.')
     exit 2
 }
-$pkg = 'com.gathin.tvhome'
 # Runs tools\tv.py or b64push.py and stops on a non-zero exit: 'Stop' only covers cmdlets, so a failed
 # native call would otherwise fall through to "Theme ... is on the TV".
 function Invoke-Tv {
@@ -54,7 +55,6 @@ function Invoke-Tv {
     if ($LASTEXITCODE -ne 0) { throw "$($args[0]) $($args[1]) failed (exit code $LASTEXITCODE); the theme was not fully applied" }
     $out
 }
-$dir = "/sdcard/Android/data/$pkg/files"
 $revision = [guid]::NewGuid().ToString('N')
 # One shared recovery path verifies the helpers after Home restarts.
 
@@ -64,8 +64,8 @@ $revision = [guid]::NewGuid().ToString('N')
 # but the file it creates belongs to the shell (uid 2000) and the launcher then gets EACCES opening it, which
 # silently ignores the theme whenever the file did not exist yet - a fresh install, or after a reinstall.
 # A provider write creates the file as the launcher, and it cannot truncate a file the shell owns either, so
-# remove our copy first. cp stays as the fallback for firmware without the provider.
-$uri = "content://$pkg.theme"
+# remove our copy first. cp stays as the fallback for firmware without the provider. $uri, the provider's
+# address, is set in Use-LauncherOnTv below.
 $tmp = '/data/local/tmp/cyt-theme'
 # A file's staging path; wallpapers/a.jpg is staged as $tmp-wallpapers-a.jpg.
 function Stage($name) { "$tmp-$($name -replace '/', '-')" }
@@ -81,12 +81,30 @@ function Drop($name) { "rm -f $dir/$name 2>/dev/null; content delete --uri $uri/
 # The collection a theme can push. A push empties it before writing the theme's own pictures, and -Reset has to
 # empty it too: the launcher's wallpaper picker lists that folder itself, and an on-TV pick of one of its
 # pictures is read back from it, so a reset that left the pictures behind still shows the theme it just removed.
-# Both paths use this one string (the same one theme.sh has).
-$clearWallpapers = "rm -f $dir/wallpapers/*.[jJ][pP][gG] $dir/wallpapers/*.[jJ][pP][eE][gG] $dir/wallpapers/*.[pP][nN][gG] $dir/wallpapers/*.[wW][eE][bB][pP] 2>/dev/null; content delete --uri $uri/wallpapers 2>/dev/null"
+# Both paths use this one string (the same one theme.sh has), set in Use-LauncherOnTv below.
+
+# OwnYourTV: the application ID of the OwnYourTV on the TV (the files dir and the provider authority use it), not
+# the Java package: tools\launcher_package.py says which ($env:LAUNCHER_PKG names it outright, and with neither
+# app installed it is the official one, as before). It is asked once, after the checks below and before the first
+# file goes out, and handed to theme_restart.py in $env:LAUNCHER_PKG, so the push and the restart address the same
+# app. Dot-sourced (". Use-LauncherOnTv"), so what it sets stays set for the rest of the script. $env:LAUNCHER_PKG
+# is set around the restart only and put back in a finally, also after Ctrl+C: a PowerShell session keeps what a
+# script puts in $env:, and a later run against another TV has to ask that TV.
+function Use-LauncherOnTv {
+    $found = & $py -I launcher_package.py
+    if ($LASTEXITCODE -ne 0 -or -not $found) { [Console]::Error.WriteLine('Nothing was sent to the TV.'); exit 2 }
+    $pkg = "$found".Trim()
+    $launcherPkgBefore = $env:LAUNCHER_PKG
+    $dir = "/sdcard/Android/data/$pkg/files"
+    $uri = "content://$pkg.theme"
+    $clearWallpapers = "rm -f $dir/wallpapers/*.[jJ][pP][gG] $dir/wallpapers/*.[jJ][pP][eE][gG] $dir/wallpapers/*.[pP][nN][gG] $dir/wallpapers/*.[wW][eE][bB][pP] 2>/dev/null; content delete --uri $uri/wallpapers 2>/dev/null"
+}
 
 if ($Reset) {
+    . Use-LauncherOnTv
     Invoke-Tv tv.py "mkdir -p $dir 2>/dev/null; $(Drop 'config.json'); $(Drop 'wallpaper.jpg'); $(Drop 'wallpapers/captions.txt'); $clearWallpapers; printf '%s' '$revision' > $tmp-theme_revision; $(Put 'theme_revision')" | Out-Null
-    & $py -I theme_restart.py
+    $env:LAUNCHER_PKG = $pkg
+    try { & $py -I theme_restart.py } finally { $env:LAUNCHER_PKG = $launcherPkgBefore }
     if ($LASTEXITCODE) { throw 'Home restart recovery failed' }
     Write-Host 'reset'
     exit 0
@@ -125,6 +143,7 @@ if (Test-Path $wallpapers -PathType Container) {
     }
 }
 
+. Use-LauncherOnTv
 # Tolerated, as in theme.sh: a TV that locks Android/data still takes the files through ThemeProvider.
 Invoke-Tv tv.py "mkdir -p $dir 2>/dev/null; true" | Out-Null
 Invoke-Tv tv.py --push $config "$tmp-config.json" | Out-Null
@@ -145,7 +164,8 @@ if (Test-Path $captions -PathType Leaf) {
     Invoke-Tv tv.py (Drop 'wallpapers/captions.txt') | Out-Null
 }
 Invoke-Tv tv.py "printf '%s' '$revision' > $tmp-theme_revision; $(Put 'theme_revision')" | Out-Null
-& $py -I theme_restart.py
+$env:LAUNCHER_PKG = $pkg
+try { & $py -I theme_restart.py } finally { $env:LAUNCHER_PKG = $launcherPkgBefore }
 if ($LASTEXITCODE) { throw 'Home restart recovery failed' }
 Write-Host 'applied'
 Write-Host "Theme $(Split-Path $Theme -Leaf) is on the TV. Undo with: tools\theme.ps1 -TvHost $TvHost -Reset"

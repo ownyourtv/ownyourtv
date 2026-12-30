@@ -18,7 +18,7 @@ if (-not $TvHost) { throw 'pass -TvHost <tv ip> or set $env:TV_HOST' }
 $env:TV_HOST = $TvHost
 
 # The four guard overrides are read once here and then removed from the process environment, so an
-# override set the way the README and the scripts' own messages suggest covers exactly this run
+# override set the way docs/by-hand.md and the scripts' own messages suggest covers exactly this run
 # (#1845): a value meant for one TV and one list must not silently skip the setupwraith, Home,
 # input-driver and input/Settings guards of every later run in the same window, including
 # `check.py --fix`. TV_HOST stays: it is per window by design.
@@ -48,8 +48,8 @@ $bad = @($pkgs | Where-Object { $_ -notmatch '^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0
 if ($bad.Count -gt 0) {
     throw "refusing $List, not a package name: $($bad -join ', ')"
 }
-# Nothing to do: a list whose entries are all commented out is what CONTRIBUTING asks for while one
-# is untested. Say it here, before a query goes to the TV, rather than letting recovery.py stop the run
+# Nothing to do: a list can have every entry commented out, as an entry nobody has tested yet should
+# be. Say it here, before a query goes to the TV, rather than letting recovery.py stop the run
 # after them with a message about the record.
 if (-not $pkgs -or $pkgs.Count -eq 0) {
     throw "refusing ${List}: no package names in it (every line is a comment or blank), so nothing was sent to the TV and no recovery record was written."
@@ -331,7 +331,7 @@ if ($pkgs.Count -gt 0) {
 
 if ($null -ne $adbSecure -and ($adbSecure -eq '0' -or $adbSecure -eq '')) {
     $why = if ($adbSecure -eq '') { 'This TV does not set ro.adb.secure. On a debug (userdebug) build or Android 4.4 that is the same as ro.adb.secure=0: network ADB on port 5555 accepts any device on your network without the "Allow" prompt.' } else { 'This TV reports ro.adb.secure=0, so network ADB on port 5555 accepts any device on your network without the "Allow" prompt.' }
-    Write-Warning "$why When you are done, turn USB debugging, Network/ADB debugging and Wireless debugging off on the TV and reboot it (README: `"Isn't ADB access a security hole?`")."
+    Write-Warning "$why When you are done, turn USB debugging, Network/ADB debugging and Wireless debugging off on the TV and reboot it (docs/by-hand.md: `"Isn't ADB access a security hole?`")."
 }
 if ($batchExit -ne 0) { throw "tv.py --batch failed (exit code $batchExit): the list may be only partly applied; run it once more when the TV answers" }
 # Last, so the warnings above are printed either way: a listed package the TV left enabled fails the

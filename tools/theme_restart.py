@@ -4,36 +4,49 @@
 Used by theme.sh and theme.ps1, and it takes no arguments: --help prints this text (no tools/venv, no
 TV_HOST and no TV needed for it), and a word it does not take is refused before the TV is asked anything.
 
+OwnYourTV: it restarts the OwnYourTV on the TV, as tools/launcher_package.py decides it. theme.sh and
+theme.ps1 ask that once and hand the answer over in LAUNCHER_PKG, so the push and the restart address the same
+app; run on its own, it asks the TV.
+
 Exit status: 0 Home is up and the key helpers it had are bound again, or --help printed this text; 1 the TV
 ran the restart and it failed (a command it refused, or a helper that did not stay bound); 2 nothing was
 asked of the TV - a word it does not take, tools/venv is missing, TV_HOST is unset, or the TV did not
-answer. The three shapes at the end are the ones tv.py words, so they name the port, the pair-once step and
-the "not an Android TV" way out, as bench.py, trace.py and manage.py do.
+answer - or nothing was restarted because both OwnYourTV apps are on the TV and neither is Home (or
+LAUNCHER_PKG is not a package name), or the question which one it has failed, was refused or was cut off. The three shapes at the end of the first list are the ones tv.py words,
+so they name the port, the pair-once step and the "not an Android TV" way out, as bench.py and trace.py
+do.
 """
+import importlib
 import os
 import re
 import shlex
 import sys
 import time
 
-PACKAGE = "com.gathin.tvhome"
+# OwnYourTV: the package is the installed application ID (launcher_ids()); the Java package, and so the class
+# names in component names, stays com.gathin.tvhome. Home's short form <package>/.MainActivity would not
+# resolve, so the full component is spelled out.
+HOME_ACTIVITY = "/com.gathin.tvhome.MainActivity"
 SERVICES = "enabled_accessibility_services"
 FLAG = "accessibility_enabled"
 ACTION = "android.accessibilityservice.AccessibilityService"
 
 
+def launcher_ids():
+    """tools/launcher_package.py. Imported when needed, not at the top: both callers run this file with -I, which
+    leaves its folder off the import path until main() puts it there."""
+    if __package__:
+        return importlib.import_module(__package__ + ".launcher_package")
+    import launcher_package
+    return launcher_package
+
+
 def shell(dev, command):
     # adb_shell's shell transport does not return the remote exit code. Require a
     # final marker, so a failed settings/start command cannot look like success.
-    output = dev.shell(command + "; rc=$?; printf '\\n__CYT_THEME_RC__%s\\n' \"$rc\"",
-                       read_timeout_s=15)
-    result = re.search(r"\n__CYT_THEME_RC__(\d+)\s*$", output)
-    if not result or result[1] != "0":
-        raise RuntimeError("TV command failed or returned an incomplete response")
-    text = output[:result.start()].strip()
-    if re.search(r"(?mi)^\s*(Error:|Permission Denial:|Security exception:)", text):
-        raise RuntimeError("TV refused the command")
-    return text
+    # OwnYourTV: the one implementation is tools/launcher_package.py's checked_shell(), which asks the TV which
+    # OwnYourTV it has the same way; its NoAnswer is a RuntimeError, with the same two messages as before.
+    return launcher_ids().checked_shell(dev, command)
 
 
 def components(value):
@@ -96,7 +109,9 @@ def cycle(dev, user, saved):
                '[ "$cyt_rc" -eq 0 ] && [ "$cyt_restore_rc" -eq 0 ]')
 
 
-def restart(dev, pause=time.sleep):
+def restart(dev, pause=time.sleep, package=None):
+    """Restart `package` (the official ID when none is given) and verify its key helpers."""
+    package = package or launcher_ids().OFFICIAL
     user_text = shell(dev, "am get-current-user")
     if not user_text.isdecimal():
         raise RuntimeError("Could not identify the current Android user")
@@ -106,18 +121,18 @@ def restart(dev, pause=time.sleep):
     enabled = get(FLAG)
     if enabled not in ("0", "1", "null"):
         raise RuntimeError("Could not read the accessibility enabled flag")
-    helpers = {component for component in saved if component.split("/", 1)[0] == PACKAGE}
+    helpers = {component for component in saved if component.split("/", 1)[0] == package}
     home = shell(dev, "cmd package resolve-activity --brief --user " + str(user)
                  + " -a android.intent.action.MAIN -c android.intent.category.HOME")
     def write(services, flag):
         shell(dev, settings_command(user, services, flag))
 
     try:
-        shell(dev, f"am force-stop --user {user} {PACKAGE}")
-        if home.splitlines()[-1:] and home.splitlines()[-1].startswith(PACKAGE + "/"):
+        shell(dev, f"am force-stop --user {user} {package}")
+        if home.splitlines()[-1:] and home.splitlines()[-1].startswith(package + "/"):
             start = "-a android.intent.action.MAIN -c android.intent.category.HOME"
         else:
-            start = "-n " + PACKAGE + "/.MainActivity"
+            start = "-n " + package + HOME_ACTIVITY
         shell(dev, f"am start --user {user} {start}")
         if not helpers:
             return
@@ -141,7 +156,7 @@ def restart(dev, pause=time.sleep):
                 current = components(get(SERVICES))
                 saved.update(current)
                 flag = get(FLAG)
-                bound = bound_services(shell(dev, f"dumpsys activity services {PACKAGE}"), user)
+                bound = bound_services(shell(dev, f"dumpsys activity services {package}"), user)
                 stable = stable + 1 if saved.keys() <= current.keys() and flag == "1" and helpers <= bound else 0
                 # Three readings span two seconds; a first successful bind alone does
                 # not catch the later removal reported on Chromecast (#994).
@@ -184,8 +199,8 @@ def main(argv=None):
         # without tools/venv (no adb_shell), a shell with no TV_HOST (tv.py exits at import), and a TV that
         # does not answer. Each used to end in "Theme restart failed: ..." with exit 1 - the status this
         # script keeps for a restart it sent and that failed - so a set that was merely asleep read as a
-        # theme that was pushed and would not restart. bench.py (#2559), trace.py (#2683) and manage.py
-        # (#2692) answer the same shapes with 2 and say what they did not do.
+        # theme that was pushed and would not restart. bench.py (#2559) and trace.py (#2683)
+        # answer the same shapes with 2 and say what they did not do.
         try:
             import tv as tv_client
             connect, connect_error = tv_client.connect, tv_client.connect_error
@@ -215,7 +230,18 @@ def main(argv=None):
                 raise
             print(f"{why}\nNothing was restarted: Home was not asked to start again.", file=sys.stderr)
             return 2
-        restart(dev)
+        ids = launcher_ids()
+        try:
+            package = ids.on_tv(lambda command: shell(dev, command)) or ids.OFFICIAL
+        except ids.Unknown as error:
+            print(f"{error}\nNothing was restarted: Home was not asked to start again.", file=sys.stderr)
+            return 2
+        except ids.NoAnswer as error:
+            # The question failed, was refused or was cut off: no app is guessed from it.
+            print(f"could not ask the TV which OwnYourTV it has ({error}).\n"
+                  "Nothing was restarted: Home was not asked to start again.", file=sys.stderr)
+            return 2
+        restart(dev, package=package)
     except Exception as error:
         print(f"Theme restart failed: {error}", file=sys.stderr)
         return 1

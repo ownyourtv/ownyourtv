@@ -148,5 +148,5 @@ com.google.android.tungsten.setupwraith # first-run wizard; its RecoveryActivity
                                         # before a factory reset (restore.sh does it).
 
 # Batch 6 (55C728) - once the launcher's clock is the screensaver:
-#   tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+#   tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
 # com.google.android.apps.tv.dreamx     # 55C728, 65C745: Google TV ambient mode screensaver and smart-home panel

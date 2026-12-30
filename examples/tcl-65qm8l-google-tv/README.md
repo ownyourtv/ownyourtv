@@ -1,5 +1,7 @@
 # TCL 65" QM8L Google TV (US)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Cleaned up on 26 October 2026, on a real unit in one session. Board **G17** (MediaTek tcl9655), product
 `G17_4K_US`, Android 14, firmware `UTT2.250416.001 AU27`. The same board as the
 [65C8L](../tcl-65c8l-google-tv/) (firmware AU08, Australia); this list is that one without the three packages the
@@ -53,13 +55,14 @@ Apply in small batches, with a screenshot between them (`tools/tv.py --screensho
 
 1. Disable everything above the "Launcher handover" block with `tools/disable.sh` (or `disable.ps1`).
 2. Set the clock screensaver, then run the full list again so setupwraith and dreamx go:
-   `tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'`.
+   `tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'`.
 3. Build and install the launcher. It disables launcherx once it owns Home:
    `launcher/build-and-install.sh` (or `.ps1`).
 4. Push this folder's [config.json](config.json): `tools/theme.sh examples/tcl-65qm8l-google-tv`.
 5. For the remapped buttons and power-on Home, install with both helpers:
-   `INPUT_KEY_SERVICE=1 HOME_KEY_SERVICE=1 RESTORE_KEY_SERVICES=1 launcher/build-and-install.sh`
-   (`-InputKeyService -HomeKeyService -RestoreKeyServices` on Windows), then push the config again.
+   `INPUT_KEY_SERVICE=1 HOME_KEY_SERVICE=1 launcher/build-and-install.sh`
+   (`-InputKeyService -HomeKeyService` on Windows; every install grants the permission `restore_key_services`
+   needs), then push the config again.
 
 ## Remote buttons
 

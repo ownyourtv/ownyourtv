@@ -14,12 +14,14 @@ neither block for packages that do ask, so below SDK 23 the same dump still keep
 Run from the repository root: python3 -m unittest discover -s tests -v
 The PowerShell cases need `pwsh` on PATH and skip without it.
 """
+import os
 from pathlib import Path
 import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_home_guard as home_guard  # noqa: E402
+from test_ps1_twins_run import local_bash  # noqa: E402
 
 BEFORE = "com.example.before"
 AFTER = "com.example.after"
@@ -40,7 +42,8 @@ def answer(command):
     if "for p in " in command and "dumpsys package" in command:
         import subprocess
         env = dict(os.environ, PATH=os.environ["FAKE_BIN"] + os.pathsep + os.environ["PATH"])
-        return subprocess.run(["sh", "-c", command], env=env, capture_output=True,
+        shell = [os.environ["TEST_BASH"], "--posix"] if os.name == "nt" else ["sh"]
+        return subprocess.run([*shell, "-c", command], env=env, capture_output=True,
                               text=True).stdout
     return home_guard_answer(command)
 '''
@@ -98,7 +101,7 @@ class TvInputGuardDumpsTest(unittest.TestCase):
         self.bin.mkdir()
         self.dumps.mkdir()
         for name, text in (("dumpsys", DUMPSYS), ("getprop", GETPROP)):
-            (self.bin / name).write_text(text)
+            (self.bin / name).write_text(text, newline="\n")
             (self.bin / name).chmod(0o755)
         self.write_list([BEFORE, NO_PERMS, AFTER])
 
@@ -107,14 +110,16 @@ class TvInputGuardDumpsTest(unittest.TestCase):
         for f in self.dumps.iterdir():
             f.unlink()
         if sdk is not None:
-            (self.dumps / "sdk").write_text(f"{sdk}\n")
+            (self.dumps / "sdk").write_text(f"{sdk}\n", newline="\n")
         for name, text in dumps.items():
-            (self.dumps / name).write_text(text)
+            (self.dumps / name).write_text(text, newline="\n")
         self.tv(installed=[BEFORE, NO_PERMS, MEDIATEK, AFTER, home_guard.STOCK])
 
     def disable(self, entry):
-        result, sent = self.disable_with(entry, {"FAKE_BIN": str(self.bin),
-                                                 "FAKE_DUMPS": str(self.dumps)})
+        env = {"FAKE_BIN": str(self.bin), "FAKE_DUMPS": self.dumps.as_posix()}
+        if os.name == "nt":
+            env["TEST_BASH"] = local_bash()
+        result, sent = self.disable_with(entry, env)
         self.assertEqual(result.returncode, 0, self.output(result))
         return " ".join(self.output(result).split()), sent
 

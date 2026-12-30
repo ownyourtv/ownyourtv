@@ -16,7 +16,7 @@
 #
 # Order: install the launcher before the "after the launcher" group (tvweishi carries a PackageInstallerService),
 # and switch the screensaver to the launcher's clock before Ambient Mode goes:
-#   tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+#   tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
 #
 # Tested 2026-11-05 on one unit over Wi-Fi: applied in nine batches, each followed by a reboot that confirmed
 # every package stayed disabled (nothing re-enabled itself, com.tcl.overseasappshow included), Home, Live TV,

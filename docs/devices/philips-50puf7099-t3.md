@@ -1,5 +1,7 @@
 # Philips 50PUF7099/T3 (TPV EBONY_V560, Hisilicon, China): debloat and a BestV Home handover
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Owner report for a China-market Philips 50PUF7099/T3. The debloat list for this unit lives in
 [`examples/philips-50puf7099-t3/debloat.txt`](../../examples/philips-50puf7099-t3/debloat.txt).
 
@@ -63,8 +65,8 @@ pm query-services -a android.service.dreams.DreamService
 answers `No services found`. After the launcher install, point it at the launcher's own clock:
 
 ```sh
-settings put secure screensaver_components com.gathin.tvhome/.ClockDream
-settings put secure screensaver_default_component com.gathin.tvhome/.ClockDream
+settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
+settings put secure screensaver_default_component com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
 ```
 
 ## `org.droidtv.usagelogger` and the TV_INPUT_HARDWARE guard

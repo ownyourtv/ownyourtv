@@ -37,7 +37,7 @@
 #  - Additional bloat discovered and disabled: BRAVIA CAM services (camerafwupdate, settings, distancealert,
 #    livingfit), Sony seeds IoT auth and remotestart, Sony help and eco dashboard.
 #  - screensaver: dreamx is commented out below because disabling it requires setting screensaver_components
-#    first (e.g. com.gathin.tvhome/.ClockDream or com.android.dreams.basic/.Colors).
+#    first (e.g. com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream or com.android.dreams.basic/.Colors).
 #
 # Third unit (New Zealand, Wi-Fi, redirect route):
 # Same model line and the same PA build. Applied in three batches with a screenshot between, then the
@@ -92,7 +92,7 @@ com.google.android.katniss
 com.sony.dtv.voicesearch
 com.sony.dtv.assistantadapter
 
-# screensaver: set basic screensaver first, or the launcher's clock (com.gathin.tvhome/.ClockDream). The third
+# screensaver: set basic screensaver first, or the launcher's clock (com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream). The third
 # unit did that (settings put secure screensaver_components com.gathin.tvhome/.ClockDream) and then disabled it.
 # com.google.android.apps.tv.dreamx # Ambient screensaver and background sync jobs
 

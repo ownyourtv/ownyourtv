@@ -29,19 +29,21 @@ against, so a value the launcher stops taking fails this test rather than leavin
 fallback.
 
 The same bounds are stated a second time, in the Keys table of themes/README.md, and that copy is the
-one a theme author reads: the cell gives `0 to 300` for `wifi_label_width`, `1 to 8` for `columns`,
-and tools/manage.py set refuses a value outside that cell before it writes anything
-(manage.number_in_range). Nothing compared the two, so a reader whose range moved in Config.java left
-the table telling authors a number the launcher would drop - `columns` becoming `1, 7` while the row
-says 1 to 8 is a theme whose sixth and seventh tiles vanish - and set would keep writing the value it
-was told was fine. The tests below hold each range cell to the bounds the reader is handed, and each
-integer() reader to a row that states its range.
+one a theme author reads: the cell gives `0 to 300` for `wifi_label_width`, `1 to 8` for `columns`.
+Nothing compared the two, so a reader whose range moved in Config.java left the table telling authors a
+number the launcher would drop - `columns` becoming `1, 7` while the row says 1 to 8 is a theme whose
+sixth and seventh tiles vanish. The tests below hold each range cell to the bounds the reader is handed,
+and each integer() reader to a row that states its range.
+
+The rest of a row's type cell is held to its reader too: `bool`, a list, an object, a text or a number in a
+range has to be the type the reader takes. And the readers themselves are pinned as strict, because the page
+promises it ("an unknown or wrongly typed key is ignored"): one that started to coerce types would make every rule
+above judge a launcher that no longer exists.
 
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
 import json
 import re
-import sys
 import tempfile
 from pathlib import Path
 import unittest
@@ -70,13 +72,77 @@ PLAIN_READER = re.compile(r"\b(stringList|intArray|bool|string|color)\(\s*json\s
 RANGE_READER = re.compile(r"\binteger\(\s*json\s*,\s*\"([a-z0-9_]+)\"\s*,[^,()]+,\s*(-?\d+)\s*,\s*(-?\d+)\s*\)")
 COLOUR = re.compile(r"#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")
 
-# Config.java's floor for `lunar_utc_offset` is -1, the "by locale" sentinel its Keys row's Meaning cell
-# calls Unset rather than a number a theme is meant to pass, so the table states 0 to 14 where the reader
-# takes -1 to 14. No other key may widen its floor like that; a test below keeps this one at -1.
-SENTINEL_FLOOR = {"lunar_utc_offset": -1}
 
-sys.path.insert(0, str(ROOT / "tools"))
-import manage  # noqa: E402  the same table reader tools/manage.py set judges a value against
+def table_rows(text, header_start):
+    """Rows of the first Markdown table whose header starts with header_start, as lists of cell strings."""
+    rows, inside = [], False
+    for line in text.splitlines():
+        if line.startswith(header_start):
+            inside = True
+            continue
+        if inside:
+            if not line.startswith("|"):
+                if rows:
+                    break
+                continue
+            if re.match(r"^\|[\s:|-]+\|$", line):
+                continue
+            rows.append([c.strip() for c in line.strip().strip("|").split(" | ")])
+    return rows
+
+
+def plain(cell):
+    """A Markdown cell as text: links to their words, code marks dropped."""
+    s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", cell or "")
+    return s.replace("`", "").strip()
+
+
+def declared_range(cell):
+    """The (low, high) of a range cell such as '1 to 8', or (None, None) when the cell is not a range."""
+    m = re.fullmatch(r"(-?\d+) to (-?\d+)", cell or "")
+    return (int(m.group(1)), int(m.group(2))) if m else (None, None)
+
+
+def declared_kind(cell):
+    """The kind of value a type cell of the Keys table asks for, or None for an empty cell."""
+    cell = (cell or "").strip()
+    if "config.xml only" in cell:
+        return "config-only"
+    if cell in ("bool", "object"):
+        return cell
+    if cell.startswith("list"):
+        return "list"
+    if declared_range(cell) != (None, None):
+        return "number"
+    return "string" if cell else None
+
+
+# What each reader of Config.java takes, in the words declared_kind() has for a cell.
+TAKES = {"bool": "bool", "string": "string", "color": "string", "integer": "number", "stringList": "list",
+         "intArray": "list"}
+
+
+def table_types(text=None):
+    """key -> the type cell of its row in the Keys table, code marks dropped."""
+    text = KEYS_TABLE.read_text(encoding="utf-8") if text is None else text
+    out = {}
+    for row in table_rows(text[text.index("## Keys"):], "| Key |"):
+        for key in re.findall(r"`([a-z0-9_]+)`", row[0]):
+            out[key] = plain(row[1]) if len(row) > 1 else ""
+    return out
+
+
+def type_problems(types, kinds):
+    """[(key, why)] where a type cell is empty, or is not the type the key's reader takes."""
+    out = []
+    for key, cell in sorted(types.items()):
+        kind = declared_kind(cell)
+        if kind is None:
+            out.append((key, f"`{key}` has an empty type cell"))
+        elif key in kinds and kind != TAKES[kinds[key][0]]:
+            out.append((key, f"themes/README.md gives `{key}` the type {cell!r} and Config.java reads it with "
+                             f"{kinds[key][0]}()"))
+    return out
 
 
 def readers(java_text):
@@ -157,17 +223,15 @@ def config_files(root=None):
 def table_ranges(text=None):
     """key -> (low, high) for every Keys-table row whose type cell is a range, such as '0 to 300'.
 
-    Read the way tools/manage.py set reads it - manage.table_rows over the section, manage.plain to
-    drop the code marks, manage.declared_range for the cell - so a cell this test understands and set
-    does not (or the other way round) cannot happen either. A row's first cell can name two keys, and
-    one of them may also be named in the Meaning column: only the first cell is a definition.
+    A row's first cell can name two keys, and one of them may also be named in the Meaning column: only the
+    first cell is a definition.
     """
     text = KEYS_TABLE.read_text(encoding="utf-8") if text is None else text
     if "## Keys" not in text:
         raise AssertionError("themes/README.md has no ## Keys section")
     out = {}
-    for row in manage.table_rows(text[text.index("## Keys"):], "| Key |"):
-        low, high = manage.declared_range(manage.plain(row[1]) if len(row) > 1 else "")
+    for row in table_rows(text[text.index("## Keys"):], "| Key |"):
+        low, high = declared_range(plain(row[1]) if len(row) > 1 else "")
         if low is None:
             continue
         for key in re.findall(r"`([a-z_]+)`", row[0]):
@@ -183,7 +247,7 @@ def range_problems(table, kinds):
         if kind != "integer":
             out.append((key, f"themes/README.md gives `{key}` the range {low} to {high} and Config.java "
                              f"does not read it with integer()"))
-        elif bounds != (SENTINEL_FLOOR.get(key, low), high):
+        elif bounds != (low, high):
             out.append((key, f"themes/README.md tells a theme author {low} to {high} and Config.java keeps "
                              f"{bounds[0]} to {bounds[1]}"))
     for key, (kind, bounds) in sorted(kinds.items()):
@@ -340,12 +404,60 @@ class ShippedConfigValuesTest(unittest.TestCase):
                                   self.kinds), [])
 
 
+class StrictReadersTest(unittest.TestCase):
+    """A value of another type is dropped, not coerced: what the page says, and what every rule here relies on."""
+
+    def body(self, signature):
+        java = CONFIG_JAVA.read_text(encoding="utf-8")
+        self.assertEqual(1, java.count(signature), f"Config.java has no one {signature!r}")
+        return java[java.index(signature):].split("\n    }\n", 1)[0]
+
+    def test_bool_takes_a_boolean_only(self):
+        body = self.body("private static boolean bool(JSONObject o, String key, boolean fallback)")
+        self.assertIn("Object v = o.opt(key);", body)
+        self.assertIn("return v instanceof Boolean ? (Boolean) v : fallback;", body)
+
+    def test_string_takes_a_text_only(self):
+        body = self.body("private static String string(JSONObject o, String key, String fallback)")
+        self.assertIn("Object v = o.opt(key);", body)
+        self.assertIn("return v instanceof String ? ((String) v).trim() : fallback;", body)
+
+    def test_integer_takes_a_number_in_its_range_only(self):
+        body = self.body("private static int integer(JSONObject o, String key, int fallback, int min, int max)")
+        self.assertIn("Object v = o.opt(key);", body)
+        self.assertIn("if (!(v instanceof Number)) return fallback;", body)
+        self.assertIn("int i = ((Number) v).intValue();", body)
+        self.assertIn("return i < min || i > max ? fallback : i;", body)
+
+    def test_the_page_promises_it(self):
+        self.assertIn("an unknown or wrongly typed key is ignored",
+                      re.sub(r"\s+", " ", KEYS_TABLE.read_text(encoding="utf-8")))
+
+
+class KeysTableTypesTest(unittest.TestCase):
+    def test_every_type_cell_is_the_type_its_reader_takes(self):
+        types = table_types()
+        self.assertGreater(len(types), 90, "the Keys table was not read")
+        for key, kind in (("dock_band", "bool"), ("dock_apps", "list"), ("columns", "number"),
+                          ("wallpaper_moods", "object"), ("greeting_name", "string"),
+                          ("settings_fallback_components", "config-only"), ("input_sources", "list")):
+            with self.subTest(key=key):
+                self.assertEqual(kind, declared_kind(types.get(key)))
+        found = type_problems(types, readers(CONFIG_JAVA.read_text(encoding="utf-8")))
+        self.assertEqual([], found, "\n".join(why for _, why in found))
+
+    def test_a_cell_of_another_type_is_reported(self):
+        kinds = {"dock_band": ("bool", None), "columns": ("integer", (1, 8)), "dock_apps": ("stringList", None)}
+        types = {"dock_band": "boolean", "columns": "1 to 8", "dock_apps": "list of package names", "later": ""}
+        self.assertEqual(["dock_band", "later"], [key for key, _ in type_problems(types, kinds)])
+        self.assertEqual([], type_problems({"dock_band": "bool", "race_calendar": "list of races"}, kinds))
+
+
 class KeysTableRangesTest(unittest.TestCase):
     """The Keys table's range cells are the bounds Config.java's integer() calls keep.
 
-    The table is the copy a theme author reads and the one tools/manage.py set refuses a value against, so
-    a range that moved on either side leaves the page telling authors a number the launcher drops: set writes
-    it, the push says nothing, and the launcher keeps its own default.
+    The table is the copy a theme author reads, so a range that moved on either side leaves the page telling
+    authors a number the launcher drops: the push says nothing, and the launcher keeps its own default.
     """
 
     def setUp(self):
@@ -354,9 +466,9 @@ class KeysTableRangesTest(unittest.TestCase):
 
     def test_every_range_in_the_table_is_the_one_the_reader_keeps(self):
         # A table read as empty, or a Java parse that found no integer() call, would agree with anything.
-        self.assertGreaterEqual(len(self.table), 13,
+        self.assertGreaterEqual(len(self.table), 12,
                                 "fewer range cells found in the Keys table than before")
-        self.assertGreaterEqual(sum(1 for kind, _ in self.kinds.values() if kind == "integer"), 13,
+        self.assertGreaterEqual(sum(1 for kind, _ in self.kinds.values() if kind == "integer"), 12,
                                 "fewer integer() readers found in Config.java than before")
         # The two the page's own examples lean on: columns decides how many tiles fit, and 0 is the one
         # wifi_label_width value MainActivity reads as "icon only", which is why the 320 above went wrong.
@@ -365,26 +477,14 @@ class KeysTableRangesTest(unittest.TestCase):
         # One failure per drifted key, so a range that moved is named on the side that moved it.
         for key, why in range_problems(self.table, self.kinds):
             with self.subTest(key=key):
-                self.fail(f"{why}: a theme set from the page is dropped without a word, and tools/manage.py "
-                          f"set keeps writing it")
-
-    def test_the_lunar_offset_keeps_its_unset_sentinel(self):
-        # The one row whose numbers differ on purpose: Config.java's floor is -1, the "by locale" sentinel,
-        # so SENTINEL_FLOOR lets the table state 0 to 14. If the reader ever stops taking -1, the sentinel
-        # is stale and the table would be hiding a real drift behind an exemption.
-        self.assertEqual(self.kinds.get("lunar_utc_offset"), ("integer", (-1, 14)),
-                         "lunar_utc_offset no longer reads its -1 'by locale' sentinel")
-        self.assertEqual(self.table.get("lunar_utc_offset"), (0, 14),
-                         "the Keys row for lunar_utc_offset no longer states 0 to 14")
-        self.assertEqual(SENTINEL_FLOOR, {"lunar_utc_offset": -1},
-                         "another key was given a sentinel floor; the table has to be held to it by name")
+                self.fail(f"{why}: a theme set from the page is dropped without a word")
 
     def test_a_range_that_moved_on_either_side_is_reported(self):
         # A table and a set of readers written here, not read from the tree: this is the readers' own test,
         # so it has to fail for the same reason whatever Config.java and the page say today.
         kinds = {"sky_intensity": ("integer", (0, 90)), "columns": ("integer", (1, 8)),
-                 "lunar_utc_offset": ("integer", (-1, 14)), "dock_band": ("bool", None)}
-        table = {"sky_intensity": (0, 100), "columns": (1, 8), "lunar_utc_offset": (0, 14)}
+                 "dock_band": ("bool", None)}
+        table = {"sky_intensity": (0, 100), "columns": (1, 8)}
         reported = dict(range_problems(table, kinds))
         self.assertEqual(sorted(reported), ["sky_intensity"], "a range that did not move was reported")
         self.assertIn("0 to 100", reported["sky_intensity"])
@@ -399,19 +499,16 @@ class KeysTableRangesTest(unittest.TestCase):
         reported = dict(range_problems(table, dict(kinds, tile_glow=("integer", (0, 50)))))
         self.assertIn("tile_glow", reported)
         self.assertIn("states no range for it", reported["tile_glow"])
-        # A wider floor is a drift too, except for the one key the table may not state it for.
+        # A wider floor is a drift too.
         reported = dict(range_problems(dict(table, columns=(-1, 8)), kinds))
         self.assertIn("columns", reported)
         self.assertIn("-1 to 8", reported["columns"])
-        self.assertEqual(range_problems({"columns": (1, 8), "sky_intensity": (0, 90),
-                                         "lunar_utc_offset": (0, 14)}, kinds), [],
-                         "lunar_utc_offset's sentinel floor was reported as a drift")
+        self.assertEqual(range_problems({"columns": (1, 8), "sky_intensity": (0, 90)}, kinds), [])
 
     def test_the_reader_reads_a_table(self):
         # The readers are Python over a Markdown page, so they are run over a page written here: the shape
         # of the real one, a row in the section after it, a row whose type cell is not a range at all, a
-        # cell written with a link, and a key without code marks (the table's own style, which is what
-        # tools/manage.py set reads too - an unbackticked first cell names no key).
+        # cell written with a link, and a key without code marks (an unbackticked first cell names no key).
         page = (
             "## Keys\n"
             "\n"
@@ -421,7 +518,7 @@ class KeysTableRangesTest(unittest.TestCase):
             "| `dock_apps` | list of package names | The dock row |\n"
             "| `wifi_label_width` | 0 to 300 | The network name |\n"
             "| `sky_intensity` | [0 to 90](https://example.test/x) | The backdrop |\n"
-            "| `lunar_date` | bool | The lunisolar date |\n"
+            "| `shamsi_date` | bool | The Solar Hijri date |\n"
             "| columns | 2 to 4 | Not a key: no code marks |\n"
             "\n"
             "## Wallpapers\n"

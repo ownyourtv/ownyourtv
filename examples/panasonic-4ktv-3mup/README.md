@@ -1,5 +1,7 @@
 # Panasonic 4KTV-3MUP (Google TV 14): debloated, with the launcher on the Home button
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 MOKA device `R4_GTV`, Realtek `rtd2851m`, Google TV 14 / SDK 34, build `UKR1.260308`, Taiwan. Done over network
 ADB on 2026-10-25, with a screenshot after every batch, a reboot and the real remote.
 
@@ -74,4 +76,4 @@ tools/restore.sh examples/panasonic-4ktv-3mup/debloat.txt
 tools/theme.sh --reset
 ```
 
-Uninstall the launcher (`pm uninstall com.gathin.tvhome`) to give the Home button back to launcherx.
+Uninstall the launcher (`pm uninstall com.ownyourtv.launcher.community`) to give the Home button back to launcherx.

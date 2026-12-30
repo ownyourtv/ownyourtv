@@ -1,5 +1,7 @@
 # JMGO G9S projector (China, `m7642_JmGO_H7A0`, MediaTek m7642)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Android TV 9 (SDK 28), firmware `1.1.52` (`PPR2.180905.006.A1`, userdebug/dev-keys), low-RAM build
 (`ro.config.low_ram=true`), 32-bit `armeabi-v7a`, 1920x1080 at 320 dpi, 80 packages installed.
 `ro.product.model` is the generic `JmGO`; the board and device string is `m7642_JmGO_H7A0`.

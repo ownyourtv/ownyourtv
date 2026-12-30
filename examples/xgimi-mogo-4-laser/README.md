@@ -1,10 +1,12 @@
 # XGIMI MoGo 4 Laser (Google TV 14 portable projector)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Model `WK03K`, device `altai`, MediaTek, 1.8 GB RAM, firmware `UKNV.260910.001.16312074`, French
 unit. Both halves work: the debloat list and the Clean Your TV launcher as Home.
 
 **Tested on 25 October 2026, one session of a few hours, then a reboot** — not the several days
-[CONTRIBUTING](../../CONTRIBUTING.md) asks for. Every entry was applied and checked on the real unit;
+[CONTRIBUTING](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md) asks for. Every entry was applied and checked on the real unit;
 what is not proven is that nothing surfaces after days of use.
 
 This is the laser version of the [`xgimi-mogo-4`](../xgimi-mogo-4/) (WK08K, LED): same board, a newer
@@ -53,7 +55,7 @@ the MoGo 4) and stops with "launcherx owns Home again" before it enables the hel
 installed at that point; switch the helper on by hand:
 
 ```bash
-TV_HOST=<projector-ip> tools/tv.py "settings put secure enabled_accessibility_services com.gathin.tvhome/.HomeKeyService; settings put secure accessibility_enabled 1"
+TV_HOST=<projector-ip> tools/tv.py "settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService; settings put secure accessibility_enabled 1"
 ```
 
 Then press the **real** Home button: an injected `input keyevent HOME` landed on the stock launcher

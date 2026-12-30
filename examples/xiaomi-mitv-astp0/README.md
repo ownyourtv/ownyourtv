@@ -1,5 +1,7 @@
 # MiTV-ASTP0 (mulan): HDMI and AV input configuration
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 The [input config](config.json) records a second unit: Xiaomi A55, `MiTV-ASTP0`
 (`mulan`), Android 9 / API 28, China firmware `24.7.4.3982`, tested on
 2026-10-28. The existing [debloat list](debloat.txt) is from firmware

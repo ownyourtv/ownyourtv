@@ -1,5 +1,7 @@
 # Hisense 65U8H (wuyishan): one-session debloat and launcher handover
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 A US Hisense 65U8H was worked on over ADB on 2026-11-02. This is a one-session report, not a
 several-day package-disable list. The 26-package set is recorded here until it has been lived with;
 promote it to `examples/hisense-65u8h/` with a `tv.json` after that.

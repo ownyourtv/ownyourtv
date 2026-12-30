@@ -1,5 +1,7 @@
 # Second unit: Nikkei DVB91NK
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 A second set on the same platform and firmware as the list above: **Nikkei DVB91NK** (`AI PONT`, built by Changhong,
 device `ikebukuro`, MediaTek/MStar `m5621`), Android TV 11, build `RTO2.250804.001`, Italy, Wi-Fi, 0.9 GB RAM, 4.2 GB
 data partition, 32-bit ARM. One evening of use, one reboot after the cleanup.

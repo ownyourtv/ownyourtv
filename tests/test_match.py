@@ -361,8 +361,8 @@ class CommandLineTest(MatchCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn(str(ROOT / "examples"), result.stderr)
 
-    def test_the_readme_lists_the_tool(self):
-        self.assertIn("[`tools/match.py`](tools/match.py)", (ROOT / "README.md").read_text(encoding="utf-8"))
+    def test_the_tools_table_lists_the_tool(self):
+        self.assertIn("[`tools/match.py`](../tools/match.py)", (ROOT / "docs" / "by-hand.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

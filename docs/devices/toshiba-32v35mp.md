@@ -1,5 +1,7 @@
 # Toshiba 32V35MP: Android TV 11, Hisense/CVTE hayward
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One unit, tested during one setup session on 2026-10-27, including several software reboots.
 This records observations, not a several-day debloat list. The owner supplied the retail model;
 Android identifies it as `Toshiba TV`, Android 11 / SDK 30, firmware `RTMA.250416.097`.
@@ -32,7 +34,7 @@ The replacement was opened explicitly and checked before disabling stock Home. A
 with stock Home still enabled completed and ADB returned. After the guarded `tools/disable.sh`
 handover, both the HOME resolver and foreground window identified `com.gathin.tvhome/.MainActivity`;
 this held across subsequent software reboots. This is the observed result on this firmware, not a
-reason to skip the CVTE/Home checks in [PROMPT.md](../../PROMPT.md) on another unit.
+reason to skip the CVTE/Home checks in [PROMPT.md](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/PROMPT.md) on another unit.
 
 The owner confirmed physical Home, YouTube, Input/source, Settings, voice search and held Volume Up
 worked. Neither `InputKeyService` nor `HomeKeyService` was enabled. The Inputs menu showed HDMI 1,
@@ -101,7 +103,7 @@ or installing an OTA was tested. DNS was unchanged.
 
 ## Bluetooth and low-memory observations
 
-The existing [Bluetooth add-on](../../addons/bluetooth-toggle/) opened the accessory-pairing screen
+The existing [Bluetooth add-on](https://github.com/Gathin23/cleanyourtv/tree/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/addons/bluetooth-toggle) opened the accessory-pairing screen
 with `switch_on_open=false` and `close_after_seconds=0`. Opening it left the Bluetooth radio enabled;
 pairing a new accessory and Bluetooth audio were not tested.
 

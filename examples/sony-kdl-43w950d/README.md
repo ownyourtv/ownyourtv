@@ -1,5 +1,7 @@
 # Sony BRAVIA KDL-43W950D
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 India-market unit, **Android TV 8.0.0 (API 26)**, build
 `SVPDTV15_PA/SVP-DTV15:8.0.0/OPR2.170623.027.S16/6.827`. Android's generic model
 label is "BRAVIA 2015"; match the retail model and firmware build too, not the

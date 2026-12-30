@@ -1,5 +1,7 @@
 # Xiaomi MiTV4I (magnolia, Amlogic)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Device notes: [docs/devices/xiaomi-mitv4i-magnolia.md](../../docs/devices/xiaomi-mitv4i-magnolia.md)
 
 Verified debloat list and launcher setup for **Xiaomi MiTV4I** (codename `magnolia`, Amlogic SoC, 1 GB RAM, Android TV 9, firmware build `PI.3698 release-keys`).

@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MSSP3 (machuca): a second unit on the older Android 9 firmware PI.4663
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 `debloat.txt` in this folder was written on PI.7524, and its header carries notes for the older PI.4663 build
 from one unit. This page is a second PI.4663 unit: the EU retail **Mi TV 4S 55" (L55M5-5ASP)**, which
 `tools/tv.py --probe` reports as `ro.product.model = MiTV-MSSP3`, `ro.product.device = machuca`, Android 9

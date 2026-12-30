@@ -82,7 +82,7 @@ com.mitv.upgrader
 com.mitv.ABUpdateStatus
 
 # ---------------------------------------------------------------------------------------------
-# ONLY AFTER com.gathin.tvhome IS INSTALLED. Do not apply this section on a fresh run, or the
+# ONLY AFTER com.ownyourtv.launcher.community IS INSTALLED. Do not apply this section on a fresh run, or the
 # Home button has nowhere to go.
 #
 # Disabling the stock launcher is not enough on Google TV: com.google.android.tungsten.setupwraith

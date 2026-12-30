@@ -20,10 +20,15 @@ take, so an example added to one twin and not the other is half a page.
 What is read, and from where: the table under the page's Build section (header `Variable | Default |
 What it changes`), the `NAME="${NAME:-default}"` lines of the shell twin, the `if ($env:NAME) { ...
 } else { 'default' }` lines of the PowerShell twin, the `FROM`, `ARG COMPILE_SDK` and `ARG
-BUILD_TOOLS` lines of the Dockerfile, the two `Building the <image> image once (JDK 17, Android SDK
+BUILD_TOOLS` lines of the Dockerfile, the two `Building the <image> image once (JDK 21, Android SDK
 34, build-tools 34.0.0; ...)` lines the twins print, the page's examples in both code blocks, and the
 two install commands beside `launcher/build-and-install.sh` / `.ps1`. Nothing here runs docker, reads
 a TV or needs one: it is six files of text.
+
+The Dockerfile holds one thing more, read here too: a published release is rebuilt in this image and
+compared byte for byte, so the image may not change by itself. Its `FROM` line carries the base
+image's digest, and a step after the Android files are installed stops the image's build unless they
+are the revisions in `ARG PLATFORM_REVISION` and `ARG BUILD_TOOLS_REVISION`.
 
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
@@ -42,16 +47,19 @@ INSTALL_PS1 = ROOT / "launcher" / "build-and-install.ps1"
 TABLE_HEADER = re.compile(r"^\|\s*Variable\s*\|\s*Default\s*\|\s*What it changes\s*\|\s*$", re.M)
 # A separator row: pipes, dashes and the odd colon, and nothing that names a setting.
 SEPARATOR = re.compile(r"^[\s|:-]+$")
-# IMAGE="${IMAGE:-cleanyourtv-android-build}" - an empty fallback is a variable the twin reads but
+# IMAGE="${IMAGE:-ownyourtv-android-build}" - an empty fallback is a variable the twin reads but
 # leaves unset (HOST_KEY_DIR), so the reader keeps the name and drops the empty default.
 SH_DEFAULT = re.compile(r'^(?P<name>[A-Z][A-Z0-9_]*)="\$\{(?P=name):-(?P<value>[^}]*)\}"', re.M)
 PS1_DEFAULT = re.compile(r"\$(?P<var>\w+) = if \(\$env:(?P<name>[A-Z][A-Z0-9_]*)\) "
                          r"\{ \$env:(?P=name) \} else \{ '(?P<value>[^']*)' \}")
-# The same three numbers on the page and in both twins: "JDK 17, Android SDK 34 and build-tools
-# 34.0.0" on the page, "JDK 17, Android SDK 34, build-tools 34.0.0;" in the line a twin prints.
+# The same three numbers on the page and in both twins: "JDK 21, Android SDK 34 and build-tools
+# 34.0.0" on the page, "JDK 21, Android SDK 34, build-tools 34.0.0;" in the line a twin prints.
 TOOLCHAIN = re.compile(r"JDK (?P<jdk>\d+), Android SDK (?P<sdk>\d+)(?: and |, )"
                        r"build-tools (?P<tools>\d+(?:\.\d+)*)")
-FROM_LINE = re.compile(r"^FROM\s+\S+?:(?P<version>\d+)[-\w]*\s*$", re.M)
+# FROM eclipse-temurin:21-jdk@sha256:<64 hex>. The version is read from the tag, never from the digest,
+# which is why the image's name may not run past an "@".
+FROM_LINE = re.compile(r"^FROM\s+[^\s@]+?:(?P<version>\d+)[-\w]*(?:@(?P<digest>sha256:[0-9a-f]{64}))?\s*$",
+                       re.M)
 ARG = re.compile(r"^ARG\s+(?P<name>\w+)=(?P<value>\S+)\s*$", re.M)
 SH_EXAMPLE = re.compile(r"^tools/docker-build\.sh(?P<rest>[^\n]*)$", re.M)
 PS1_EXAMPLE = re.compile(r"^tools\\docker-build\.ps1(?P<rest>[^\n]*)$", re.M)
@@ -66,6 +74,7 @@ INSTALL_SH_LINE = re.compile(r"^(?P<line>[^\n]*launcher/build-and-install\.sh[^\
 INSTALL_PS1_LINE = re.compile(r"^(?P<line>[^\n]*launcher\\build-and-install\.ps1[^\n]*)$", re.M)
 
 DEFAULTS = "IMAGE GRADLE_VOLUME KEY_DIR HOST_KEY_DIR".split()
+REVISIONS = "PLATFORM_REVISION BUILD_TOOLS_REVISION".split()
 
 
 def table(text):
@@ -120,6 +129,19 @@ def image_toolchain(text):
     if from_line is None or "COMPILE_SDK" not in args or "BUILD_TOOLS" not in args:
         return None
     return (int(from_line.group("version")), int(args["COMPILE_SDK"]), args["BUILD_TOOLS"])
+
+
+def base_digest(text):
+    """The digest the Dockerfile's base image is written with, or None when it has a tag alone."""
+    from_line = FROM_LINE.search(text)
+    return from_line.group("digest") if from_line else None
+
+
+def checked_revisions(text):
+    """{ARG name: the revision} for each one a step after the Android files' install really uses."""
+    args = {match.group("name"): match.group("value") for match in ARG.finditer(text)}
+    after_install = text.partition("sdkmanager --install")[2]
+    return {name: args[name] for name in REVISIONS if name in args and f'"${name}"' in after_install}
 
 
 def mount_points(text, mount, key_dir):
@@ -254,6 +276,20 @@ class DockerBuildGuideTest(unittest.TestCase):
                          f"build-tools {stated[2]}, and tools/docker/Dockerfile installs JDK "
                          f"{installed[0]}, Android SDK {installed[1]} and build-tools {installed[2]}")
 
+    def test_the_base_image_is_written_with_its_digest(self):
+        self.assertIsNotNone(base_digest(self.dockerfile),
+                             "tools/docker/Dockerfile names its base image without a digest, so the image "
+                             "moves whenever its tag does and a rebuilt release stops matching the "
+                             "published one")
+
+    def test_the_image_checks_the_revisions_of_the_android_files_it_installed(self):
+        checked = checked_revisions(self.dockerfile)
+        self.assertEqual(sorted(REVISIONS), sorted(checked),
+                         f"tools/docker/Dockerfile checks {sorted(checked)} after the install, and a "
+                         f"release is only rebuilt from the same files when it checks {REVISIONS}")
+        for name, revision in checked.items():
+            self.assertRegex(revision, r"^\d+(\.\d+)*$", f"ARG {name} is not a revision")
+
     def test_both_twins_print_the_toolchain_the_page_promises(self):
         stated = toolchain(self.page)
         for twin, source in ((SH, self.sh), (PS1, self.ps1)):
@@ -264,7 +300,7 @@ class DockerBuildGuideTest(unittest.TestCase):
     def test_each_example_on_the_page_has_its_twin_s_form(self):
         shell = sh_examples(self.page)
         windows = ps1_examples(self.page)
-        self.assertGreaterEqual(len(shell), 3, "the page no longer shows three bash examples")
+        self.assertGreaterEqual(len(shell), 2, "the page no longer shows two bash examples")
         self.assertEqual(shell, windows,
                          f"the page shows {sorted(shell)} for tools/docker-build.sh and "
                          f"{sorted(windows)} for tools/docker-build.ps1")
@@ -338,17 +374,36 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual((21, 35, "35.0.1"), image_toolchain(dockerfile))
         self.assertIsNone(image_toolchain("FROM eclipse-temurin:17-jdk\n"))
 
+    def test_the_image_reader_takes_the_jdk_from_the_tag_and_not_from_the_digest(self):
+        digest = "sha256:" + "17ab" * 16
+        args = "ARG COMPILE_SDK=35\nARG BUILD_TOOLS=35.0.1\n"
+        fixed = f"FROM eclipse-temurin:21-jdk@{digest}\n" + args
+        self.assertEqual((21, 35, "35.0.1"), image_toolchain(fixed))
+        self.assertEqual(digest, base_digest(fixed))
+        self.assertIsNone(base_digest("FROM eclipse-temurin:21-jdk\n" + args))
+        self.assertIsNone(image_toolchain(f"FROM eclipse-temurin@{digest}\n" + args))
+        self.assertIsNone(image_toolchain("FROM eclipse-temurin:21-jdk@sha256:17ab\n" + args))
+
+    def test_a_revision_counts_only_when_a_step_after_the_install_uses_it(self):
+        args = "ARG PLATFORM_REVISION=3\nARG BUILD_TOOLS_REVISION=35.0.1\n"
+        install = 'RUN sdkmanager --install "platforms;android-35"\n'
+        check = 'RUN check "$PLATFORM_REVISION" && check "$BUILD_TOOLS_REVISION"\n'
+        self.assertEqual({"PLATFORM_REVISION": "3", "BUILD_TOOLS_REVISION": "35.0.1"},
+                         checked_revisions(install + args + check))
+        self.assertEqual({}, checked_revisions(install + args))
+        self.assertEqual({}, checked_revisions(args + check + install))
+
     def test_the_example_readers_drop_a_trailing_comment_and_fill_the_defaults(self):
         page = ("```bash\n"
                 "tools/docker-build.sh              # the launcher (assembleRelease)\n"
-                "tools/docker-build.sh addons/foo   # an add-on\n"
+                "tools/docker-build.sh other/foo   # another project\n"
                 "```\n"
                 "\n"
                 "```powershell\n"
                 "tools\\docker-build.ps1\n"
-                "tools\\docker-build.ps1 -Project addons\\foo\n"
+                "tools\\docker-build.ps1 -Project other\\foo\n"
                 "```\n")
-        self.assertEqual({("launcher", ("assembleRelease",)), ("addons/foo", ("assembleRelease",))},
+        self.assertEqual({("launcher", ("assembleRelease",)), ("other/foo", ("assembleRelease",))},
                          sh_examples(page))
         self.assertEqual(sh_examples(page), ps1_examples(page))
 

@@ -1,5 +1,7 @@
 # Philips 65PUG7406/78: initial launcher compatibility notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Checked on the owner's real TV in a single ADB session. This is **not a tested debloat list**: the package changes were owner-specific, and no several-day stability or cold-boot regression test was completed. Do not copy the changes below as a safe package list.
 
 ## Identify the exact firmware

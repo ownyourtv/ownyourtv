@@ -1,5 +1,7 @@
 # TCL 65MQLED80 Google TV
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Cleaned up on 30 October 2026. Board G08 (MediaTek tcl9618), Android 14, firmware UTT2.250416.001 AU02, the
 same build as the [65C7L](../tcl-65c7l-google-tv/README.md) and [C755](../tcl-c755-google-tv/debloat.txt)
 lists. Bought in Norway, on built-in Ethernet. Replace 192.168.1.50 below with your TV's IP address.
@@ -58,7 +60,7 @@ disabled stayed off across two reboots. One session so far, not yet lived with f
    step 1 again to disable dreamx and launcherx:
 
    ```sh
-   TV_HOST=192.168.1.50 tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+   TV_HOST=192.168.1.50 tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
    ```
 
 Then press the gear, YouTube, Netflix and Prime Video buttons on the real remote: an injected key does not

@@ -1,5 +1,7 @@
 # TCL Smart TV Pro (G08, Android TV 12), European firmware
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 TCL `G08` set, model "Smart TV Pro", product `G08_4K_GB`, firmware `STT2.221228.001 AS34`, Android 12.
 The same G08 board family as the C755, QM6K, 85RM7L and US lists, on the older EU Android 12 build — the
 US list matches only partially: this build has no Samba-ACR ttvs payload, no `AirplayAPK`, no

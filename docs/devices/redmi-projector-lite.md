@@ -1,5 +1,7 @@
 # Redmi Projector Lite (Hi3751V350, CVTE ROM), Android 9
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 From @XucroYuri's report in #1178. One session, no package list. The main finding is that network ADB stays open
 and unauthenticated, which matters before anyone starts the procedure on this projector.
 
@@ -23,7 +25,7 @@ and unauthenticated, which matters before anyone starts the procedure on this pr
 ```
 
 `ro.adb.secure=0`: any device on the network gets a shell on port 5555 with no authorisation prompt. The closing
-step in [PROMPT.md](../../PROMPT.md) cannot pass here, and `tools/adb-closed.py <tv ip>` keeps reporting the port open:
+step in [PROMPT.md](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/PROMPT.md) cannot pass here, and `tools/adb-closed.py <tv ip>` keeps reporting the port open:
 
 | Tried | Result |
 |---|---|
@@ -65,7 +67,7 @@ same menu SHIPPING INIT and BOARD INIT reset the set. This is a remote key seque
 - `ro.desktop.appwhitelist=com.cvte.tv.media,com.hisilicon.miracast,com.cvte.tv.pictorial` did not filter the HOME
   candidates: a third-party launcher was listed by `cmd package query-activities` for `category.HOME` normally.
 - The reporter found that Home landed on the replacement only after `com.mitv.tvhome.pub` was disabled, and that
-  this survived a reboot. This is a CVTE board, so [AGENTS.md](../../AGENTS.md) keeps the stock launcher enabled
+  this survived a reboot. This is a CVTE board, so [AGENTS.md](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/AGENTS.md) keeps the stock launcher enabled
   unless an `examples/` folder for this exact board disables it, and asks for one reboot with Home and ADB
   confirmed before anything else (#741). There is no such folder yet, so treat this as one owner's result.
 - On the Sankey set the Home key and boot send `MAIN` + `HOME` + `COMMON_HOME`

@@ -11,7 +11,7 @@ are what make the helper come back at all.
 
 The identifiers are not copied in here: the action comes from `GuardKeep.ACTION`, the extra from
 `GuardConfig.hasExtra(...)`, the component names from the files and the manifest, the permission from the
-receiver's `android:permission`, and the install flag from `launcher/build-and-install.sh`, so a launcher
+receiver's `android:permission`, and the grant on every install from `launcher/build-and-install.sh`, so a launcher
 that renames any of them fails this file instead of leaving the page quietly wrong. The section is found
 through the link in the direct-boot bullet rather than by its heading, so the wording stays free.
 
@@ -26,6 +26,10 @@ DOC = ROOT / "docs" / "TROUBLESHOOTING.md"
 JAVA = ROOT / "launcher" / "app" / "src" / "main" / "java" / "com" / "gathin" / "tvhome"
 MANIFEST = ROOT / "launcher" / "app" / "src" / "main" / "AndroidManifest.xml"
 INSTALL = ROOT / "launcher" / "build-and-install.sh"
+
+# OwnYourTV: the page's commands name a build of this repository, which keeps the Java package (the namespace
+# below), so a component is this id and the class in full.
+APP = "com.ownyourtv.launcher.community"
 
 # A level-2 heading, the shape this page's troubleshooting entries take.
 HEADING = re.compile(r"^##\s+(.+?)\s*$")
@@ -114,7 +118,8 @@ class Source(unittest.TestCase):
         cls.action = action.group(1) if action else ""
         extra = re.search(r'hasExtra\("([^"]+)"\)', cls.config)
         cls.extra = extra.group(1) if extra else ""
-        listener = re.search(r"allow_listener\s+([^\s*}]+)", cls.revival)
+        # The comment writes the component in full after "<app id>/"; the page puts an id of ours there.
+        listener = re.search(r"allow_listener\s+<app id>/([^\s*}]+)", cls.revival)
         cls.listener = listener.group(1) if listener else ""
         cls.namespace = re.search(r"^\s*namespace\s+'([^']+)'",
                                   (ROOT / "launcher" / "app" / "build.gradle").read_text(encoding="utf-8"),
@@ -123,8 +128,11 @@ class Source(unittest.TestCase):
         # The helper that stands down is the one that calls GuardKeep.stepOut().
         cls.step_out = [path.stem for path in JAVA.glob("*.java")
                         if "GuardKeep.stepOut(" in path.read_text(encoding="utf-8")]
-        grant = re.search(r'\$\{(RESTORE_KEY_SERVICES):-0\}', cls.install)
-        cls.install_flag = grant.group(1) if grant else ""
+        # Every install grants the permission (the old RESTORE_KEY_SERVICES switch is retired): the step is
+        # built at the script's top level, outside any if, and nothing in the script revokes it.
+        cls.install_grants = any(line.startswith('STEP="pm grant $LAUNCHER_PKG $SECURE ')
+                                 for line in cls.install.splitlines())
+        cls.install_revokes = "pm revoke" in cls.install
         # The guard receiver, and the permission it is declared with.
         blocks = re.findall(r"<receiver[\s\S]*?</receiver>", cls.manifest)
         cls.guard = [block for block in blocks if 'android:name=".GuardConfig"' in block]
@@ -138,7 +146,8 @@ class Source(unittest.TestCase):
         self.assertTrue(self.namespace, "launcher/app/build.gradle has no namespace")
         self.assertEqual(self.step_out, ["HomeKeyService"],
                          "the helper that calls GuardKeep.stepOut() moved")
-        self.assertTrue(self.install_flag, "build-and-install.sh no longer takes RESTORE_KEY_SERVICES")
+        self.assertTrue(self.install_grants, "build-and-install.sh no longer grants WRITE_SECURE_SETTINGS on every install")
+        self.assertFalse(self.install_revokes, "build-and-install.sh revokes WRITE_SECURE_SETTINGS again")
         self.assertTrue(self.receiver_permission.endswith("WRITE_SECURE_SETTINGS"),
                         "the guard receiver no longer needs WRITE_SECURE_SETTINGS")
 
@@ -201,7 +210,7 @@ class TheSection(Source):
         self.assertTrue(broadcasts, "no am broadcast line")
         for line in broadcasts:
             self.assertIn(f"-a {self.action}", line, "a broadcast line does not name the action")
-            self.assertIn(f"-n {self.namespace}/.GuardConfig", line,
+            self.assertIn(f"-n {APP}/{self.namespace}.GuardConfig", line,
                           "a broadcast line does not name the receiver")
         self.assertTrue(any(f"--ez {self.extra} true" in line for line in broadcasts),
                         f"no broadcast turns {self.extra} on")
@@ -211,18 +220,22 @@ class TheSection(Source):
                         "the page never says how to turn the opt-in off")
 
     def test_the_page_gives_the_listener_command(self):
-        self.assertTrue(any(self.listener in line for line in self.commands),
-                        f"no command enables {self.listener}")
+        self.assertEqual(f"{self.namespace}.GuardRevival", self.listener)
+        listener = f"{APP}/{self.listener}"
+        self.assertTrue(any(listener in line for line in self.commands),
+                        f"no command enables {listener}")
 
     def test_the_page_gives_the_grant_that_makes_the_helper_come_back(self):
-        wanted = f"pm grant {self.namespace} {self.receiver_permission}"
+        wanted = f"pm grant {APP} {self.receiver_permission}"
         self.assertTrue(any(wanted in line for line in self.commands),
                         f"no command carries {wanted!r}")
-        self.assertIn(self.install_flag, self.body,
-                      "the install flag that already grants it is not named")
+        # The page says the install already grants it, and no longer sends the reader to the retired switch.
+        self.assertIn("every install", self.body, "the page does not say every install grants it")
+        self.assertNotIn("RESTORE_KEY_SERVICES", self.body)
+        self.assertNotIn("takes the grant back", self.body)
 
     def test_the_page_names_the_helper_that_stands_down(self):
-        component = f"{self.namespace}/.{self.step_out[0]}"
+        component = f"{APP}/{self.namespace}.{self.step_out[0]}"
         self.assertIn(component, self.body,
                       f"the section does not name {component}")
 

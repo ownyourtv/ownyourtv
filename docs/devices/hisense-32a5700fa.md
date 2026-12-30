@@ -1,5 +1,7 @@
 # Hisense 32A5700FA: Android TV 11, HiSmart 2K ATV4 (hamamatsucho), EU firmware
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One unit, Italy, tested in one session on 2026-11-04 with three reboots. This records observations,
 not a several-day debloat list.
 

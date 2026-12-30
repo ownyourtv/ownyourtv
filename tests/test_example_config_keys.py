@@ -10,7 +10,7 @@ walks.
 
 The check reads every snake_case name on a line of an examples/ .txt or .md file that mentions
 config.xml, and asks that it be a resource name in config.xml. examples/README.md is left out: its
-table is generated from each folder's tv.json by tools/gen_tables.py.
+table is each folder's tv.json (tests/test_examples.py).
 
 A docs/ page shows the setting as the block the owner pastes, so its snippet is read as XML rather
 than guessed from prose: `<bool name="...">` is unambiguous, and every tag config.xml declares its

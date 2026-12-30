@@ -1,5 +1,7 @@
 # Artel 43D1200B (Yandex TV / YaOS, Android 9)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 CVTE board, MediaTek `m5621`, Android 9 / API 28, build `PPR2.180905.006.A1`, incremental `2951076306`
 (2025-03-21), about 0.9 GB RAM (`low_ram`), armeabi-v7a, Uzbekistan. The first Yandex TV set with a
 several-day list here; [`docs/devices/hi-vhix-43f169msy.md`](../../docs/devices/hi-vhix-43f169msy.md) is
@@ -47,7 +49,7 @@ One minute after boot, about 335 MB was available before the stock Home was disa
 
 - Screensaver: `screensaver_components` names the Yandex video screensaver, so after the list there is none
   until another is set, for example the launcher's clock:
-  `settings put secure screensaver_components com.gathin.tvhome/.ClockDream`.
+  `settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream`.
 - Power: a short press of the power key is MStar suspend-to-RAM standby, not power off; a long press opens a
   menu with a real power off. `tools/tv.py --reboot` leaves the set in standby: press power on the remote.
 - The time zone shipped as `Asia/Oral` (the same UTC+5 as Uzbekistan's `Asia/Tashkent`), with automatic time zone on.

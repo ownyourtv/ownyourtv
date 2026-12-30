@@ -1,5 +1,7 @@
 # Philips 49PUS6561/12 (QM16XE_U, Android TV 8.0)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Notes from one set, on build `OPR5.170623.014` (incremental 026701). The list and its header are in
 [`debloat.txt`](debloat.txt). This is the 2016 TP Vision platform (model `QM163E`, device `QM16XE_U`), not the
 TPM171E board of the [55PUS7503](../philips-55pus7503/debloat.txt): the Live TV app is `org.droidtv.zapster` and

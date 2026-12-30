@@ -1,26 +1,16 @@
-"""docs/workflows/theme.md is the recipe a theme author is sent to (AGENTS.md's workflow list), and its
-steps stopped at "add a row to themes/README.md" - while the suite also holds the front page's Themes
-row to the number of theme folders.
+"""docs/workflows/theme.md is the recipe a theme author is sent to (AGENTS.md's workflow list).
 
-A theme built exactly from the recipe as it read - a `config.json` of keys the table already carries, a
-wallpaper, a `screenshot.jpg` off the TV and one row in themes/README.md - already fails the suite:
-
-    AssertionError: 8 != 9 : the Themes row says 8 and themes/ holds 9: aurora, default, dussehra,
-    exampletheme, glass, ruska, scenes, six-columns, sweden
-
-so the step an author is missing is the one the failure message asks for (`the Themes row says N`), and
-the recipe never mentioned it.
-
-The push step had the same problem in miniature: it gave `tools/theme.sh themes/<name>` without the
+Its push step once gave `tools/theme.sh themes/<name>` without the
 `TV_HOST` every other page passes, and the script stops before it reaches the TV:
 
     tools/theme.sh: line 21: TV_HOST: set TV_HOST to the TV IP address, e.g. TV_HOST=192.168.1.50
     tools/theme.sh themes/aurora
 
-These tests read both requirements out of what enforces them - `tests/test_readme_theme_count.py` and
-`tools/theme.sh`'s own `:?` guard - and not out of a copy pasted here, so an assertion about the recipe
-can only pass while the checker really enforces what it asks for: if either stops, the pair fails and the
-recipe has to be re-read rather than silently kept in step.
+These tests read the requirement out of what enforces it, `tools/theme.sh`, and not out of a copy pasted
+here, so an assertion about the recipe can only pass while the script really enforces what it asks for.
+
+OwnYourTV: no page states how many themes there are, so the recipe has no step that bumps a count, and the
+tests of that step are gone.
 """
 import re
 import unittest
@@ -29,7 +19,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs/workflows/theme.md"
-COUNT_CHECK = ROOT / "tests/test_readme_theme_count.py"
 THEME_SH = ROOT / "tools/theme.sh"
 
 
@@ -57,21 +46,6 @@ class RecipeTest(unittest.TestCase):
     def test_the_recipe_has_steps(self):
         self.assertGreaterEqual(len(steps(self.text)), 5, "docs/workflows/theme.md lost its numbered steps")
 
-    def test_the_recipe_bumps_the_front_page_count(self):
-        front = steps_naming(self.text, "ship in")
-        self.assertEqual(len(front), 1,
-                         "expected one step telling the author to bump the count in README.md's Themes row\n"
-                         f"(the row the checker reads with its `N ship in` sentence), found {len(front)}:\n"
-                         "tests/test_readme_theme_count.py fails a new theme folder until that sentence says\n"
-                         "the same number, so without the step the recipe sends an author into a red suite")
-        step = front[0]
-        self.assertIn("README.md", step,
-                      "the step that changes the count does not say which page carries it: the Themes row is\n"
-                      "in the front page's feature table, not themes/README.md")
-        self.assertIn("test_readme_theme_count", step,
-                      "the step does not name tests/test_readme_theme_count.py, the check that refuses the\n"
-                      "page until the count matches the folders")
-
     def test_the_push_step_passes_the_tv_host(self):
         push = steps_naming(self.text, "tools/theme.sh")
         self.assertEqual(len(push), 1, f"expected one step pushing the theme, found {len(push)}")
@@ -83,18 +57,6 @@ class RecipeTest(unittest.TestCase):
 
 class CheckerTest(unittest.TestCase):
     """The requirements the recipe is held to are the ones the checker and the script still enforce."""
-
-    def test_the_count_checker_still_reads_the_themes_row(self):
-        text = COUNT_CHECK.read_text(encoding="utf-8")
-        self.assertIn('"| **Themes** |"', text,
-                      "tests/test_readme_theme_count.py no longer looks for the Themes row; the recipe's\n"
-                      "count step can go")
-        self.assertIn(r"\s+ship\b", text,
-                      "tests/test_readme_theme_count.py no longer reads the count out of an `N ship in`\n"
-                      "sentence; the recipe's wording is free again")
-        self.assertIn('(p / "config.json").is_file()', text,
-                      "tests/test_readme_theme_count.py no longer counts the folders that carry a\n"
-                      "config.json; the recipe's count step can go")
 
     def test_theme_sh_still_requires_a_host(self):
         text = THEME_SH.read_text(encoding="utf-8")

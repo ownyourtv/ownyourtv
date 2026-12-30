@@ -1,23 +1,19 @@
 """The top of `examples/` holds one folder per tested TV model, and the index that lists them.
 
-`docs/workflows/tv-list.md` step 2 is how a list arrives: `examples/<brand>-<model>/debloat.txt`, with the
-folder's `tv.json` beside it. So everything under `examples/` is a folder, the index is
+A list is `examples/<brand>-<model>/debloat.txt`, with the folder's `tv.json` beside it. So everything under `examples/` is a folder, the index is
 `examples/README.md`, and a model with notes but no tested list goes in `docs/devices/` (the section
 `examples/README.md` keeps for them). `AGENTS.md`'s Repo map reads the folder the same way: "One folder per
 tested TV model: `debloat.txt`, `tv.json` (its row in the TV tables) ... Indexed in `examples/README.md`".
 
-A file dropped at the top of `examples/` is a stray, which `.github/maintainer/MAINTAINER.md` says is dropped
-on merge ("Files nothing links to (screenshots, stray root files, unrelated build changes) are dropped on
-merge"). Round AV's fold-in (3f175120) deleted one: `examples/Clean Your TV_.txt`, 165 lines of the Clean
+A file dropped at the top of `examples/` is a stray. Upstream deleted one once: `examples/Clean Your TV_.txt`, 165 lines of the Clean
 Your TV app's own TV report - the phone it was read on, the set's app list - which arrived beside the folders
 with the list PR that carried it (`examples/toshiba-shandao-atv11`, #3382). It is not a list, no page links
 to it, and it is not something a reader of the folder needs: the report a list is built from belongs in the
 PR or in the folder's own header, not in the tree.
 
 Nothing read the top of `examples/`, though. Every sweep of the folder starts by filtering `is_dir()` - the
-list-format checks, the count and header readers, `tools/match.py`'s tally, `tools/gen_tables.py` - so the
-report sat in a green tree: 3097 tests OK (skipped=34) and `tools/gen_tables.py --check` exit 0 with it
-restored. The fold-in was the only thing that could catch it, and it did, by hand.
+list-format checks, the count and header readers, `tools/match.py`'s tally - so the report sat in a green
+tree.
 
 So the top is walked here: a folder, or `examples/README.md`, and nothing else. A stand-in tree in the tests
 holds the walk itself, so a walk that stops reading fails loudly instead of passing by finding nothing.
@@ -58,9 +54,9 @@ class ExamplesTopLevelTest(unittest.TestCase):
         found = loose_files(EXAMPLES)
         self.assertEqual([], found,
                          "examples/ holds one folder per tested TV model, plus its README.md index: "
-                         "docs/workflows/tv-list.md step 2 adds examples/<brand>-<model>/debloat.txt, and "
-                         "a model with notes but no tested list goes in docs/devices/. A report or a "
-                         "screenshot at the top is a stray file, which MAINTAINER.md drops on merge. Found: "
+                         "a list is examples/<brand>-<model>/debloat.txt, and a model with notes but no "
+                         "tested list goes in docs/devices/. A report or a screenshot at the top is a stray "
+                         "file. Found: "
                          + ", ".join(found))
 
     def test_the_walk_reads_the_tree(self):

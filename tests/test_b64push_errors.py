@@ -124,7 +124,7 @@ class TransferErrorsTest(unittest.TestCase):
         self.assertEqual(lines[-1], f"{target} was left as it was.", result.stdout)
 
     def test_a_copy_that_matches_keeps_its_md5_line_on_stdout(self):
-        # addons/photo-screensaver/sync.sh and addons/news-screensaver/setup.sh grep stdout for "md5".
+        # Scripts that call it may grep stdout for "md5", as some of CleanYourTV's add-ons do.
         target = self.remote_dir / "app.apk"
         result = self.push(target)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

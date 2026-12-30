@@ -17,6 +17,9 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_ps1_twins_run import tools_python  # noqa: E402
+
 
 ROOT = Path(__file__).resolve().parents[1]
 STOCK = "com.google.android.tvlauncher"
@@ -136,8 +139,9 @@ class HomeGuardTest(unittest.TestCase):
         # The scripts call the tools venv's Python. Run the real interpreter, which imports the fake
         # tv.py for the transport and the real recovery.py for the logic. disable.ps1 asks for the
         # Windows path, which PowerShell resolves to tools/venv/Scripts/python.exe here too.
-        for client in (self.tools / "venv" / "bin" / "python",
-                       self.tools / "venv" / "Scripts" / "python.exe"):
+        tools_python(self.tools)
+        if os.name == "posix":
+            client = self.tools / "venv" / "bin" / "python"
             client.parent.mkdir(parents=True, exist_ok=True)
             client.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
             client.chmod(0o755)
@@ -476,7 +480,7 @@ class HomeGuardTest(unittest.TestCase):
         self.tv()
         result, sent = self.disable("sh")
         self.assertEqual(result.returncode, 0, self.output(result))
-        record = next((self.home / ".cleanyourtv").glob("recovery-*.json"))
+        record = next((self.home / ".ownyourtv-recovery").glob("recovery-*.json"))
         self.assertEqual(json.loads(record.read_text())["packages"][STOCK], "enabled")
 
 

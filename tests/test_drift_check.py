@@ -5,6 +5,9 @@ firmware update, and that --fix puts back only what drifted, without writing a r
 its own. tools/tv.py is replaced by a fake that answers the queries from a JSON file, so the
 real check.py logic runs and only the ADB transport is simulated.
 
+OwnYourTV: the launcher is either of the project's two application IDs (tools/launcher_package.py); TwoIdsTest
+covers the community app alone and both apps on one TV.
+
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
 import json
@@ -16,10 +19,12 @@ import sys
 import tempfile
 import unittest
 
-
 ROOT = Path(__file__).resolve().parents[1]
 STOCK = "com.google.android.tvlauncher"
-CUSTOM = "com.gathin.tvhome"
+CUSTOM = "com.ownyourtv.launcher"
+# Written out rather than imported from tools/launcher_package.py: other suites import this file as a module,
+# one of them from a copy of tests/ with no tools/ beside it (tests/test_tv_reboot_broken_venv.py).
+COMMUNITY = "com.ownyourtv.launcher.community"
 
 # Stands in for tools/tv.py: answers the queries check.py makes, and applies what --fix sends.
 FAKE_TV = r'''
@@ -255,8 +260,8 @@ class DriftCheckTest(unittest.TestCase):
         # not write a record of its own that would make restore.sh enable everything afterwards.
         self.tv(disabled=[STOCK])
         self.assertEqual(self.run_check("--fix", str(self.list_path)).returncode, 0)
-        records = list((self.home / ".cleanyourtv").glob("*.json")) \
-            if (self.home / ".cleanyourtv").exists() else []
+        records = list((self.home / ".ownyourtv-recovery").glob("*.json")) \
+            if (self.home / ".ownyourtv-recovery").exists() else []
         self.assertEqual(records, [])
 
     def test_home_on_a_stock_launcher_the_list_leaves_out_is_drift(self):
@@ -444,6 +449,64 @@ class DriftCheckTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("not a package name", result.stderr)
         self.assertEqual(self.sent(), [])
+
+
+class TwoIdsTest(unittest.TestCase):
+    """OwnYourTV: Home on either of the project's launchers is not drift, and --fix never picks between them."""
+
+    setUp = DriftCheckTest.setUp
+    write_list = DriftCheckTest.write_list
+    tv = DriftCheckTest.tv
+    run_check = DriftCheckTest.run_check
+    sent = DriftCheckTest.sent
+
+    def both(self, home, **overrides):
+        self.tv(installed=["com.example.music", "com.example.store", STOCK, CUSTOM, COMMUNITY],
+                home=home, home_activities=[f"{CUSTOM}/.MainActivity", f"{COMMUNITY}/.MainActivity",
+                                            f"{STOCK}/.MainActivity"], **overrides)
+
+    def test_the_community_app_alone_is_the_launcher(self):
+        self.tv(installed=["com.example.music", "com.example.store", STOCK, COMMUNITY],
+                home=f"{COMMUNITY}/.MainActivity",
+                home_activities=[f"{COMMUNITY}/.MainActivity", f"{STOCK}/.MainActivity"])
+        clean = self.run_check(str(self.list_path))
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.tv(installed=["com.example.music", "com.example.store", STOCK, COMMUNITY],
+                home=f"{STOCK}/.MainActivity",
+                home_activities=[f"{COMMUNITY}/.MainActivity", f"{STOCK}/.MainActivity"])
+        fixed = self.run_check("--fix", str(self.list_path))
+        self.assertEqual(fixed.returncode, 0, fixed.stdout + fixed.stderr)
+        self.assertEqual(self.sent(), [f"cmd package set-home-activity --user 0 {COMMUNITY}/.MainActivity"])
+
+    def test_home_on_either_of_both_is_not_drift(self):
+        for home in (CUSTOM, COMMUNITY):
+            with self.subTest(home=home):
+                self.both(f"{home}/.MainActivity")
+                result = self.run_check(str(self.list_path))
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f"Home is {home}/.MainActivity", result.stdout)
+
+    def test_fix_never_moves_home_from_one_to_the_other(self):
+        self.both(f"{COMMUNITY}/.MainActivity", disabled=[STOCK])
+        result = self.run_check("--fix", str(self.list_path))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.sent(), ["pm disable-user --user 0 com.example.music",
+                                       "pm disable-user --user 0 com.example.store"])
+
+    def test_both_and_home_on_neither_is_drift_and_fix_asks_which(self):
+        self.both(f"{STOCK}/.MainActivity", disabled=["com.example.music", "com.example.store"])
+        self.write_list(["com.example.music", "com.example.store"])
+        report = self.run_check(str(self.list_path))
+        self.assertEqual(report.returncode, 1, report.stdout + report.stderr)
+        self.assertIn(f"Home is {STOCK}/.MainActivity, not {CUSTOM} or {COMMUNITY}", report.stdout)
+        fixed = self.run_check("--fix", str(self.list_path))
+        self.assertEqual(fixed.returncode, 1, fixed.stdout + fixed.stderr)
+        self.assertIn("both OwnYourTV launchers are installed", fixed.stderr)
+        self.assertIn("check.py --fix <debloat list> <launcher package>", fixed.stderr)
+        self.assertEqual(self.sent(), [], "nothing is switched or disabled")
+        named = self.run_check("--fix", str(self.list_path), COMMUNITY)
+        self.assertEqual(named.returncode, 0, named.stdout + named.stderr)
+        self.assertEqual(self.sent(), [f"cmd package set-home-activity --user 0 {COMMUNITY}/.MainActivity"])
 
 
 FORK = "com.example.forklauncher"

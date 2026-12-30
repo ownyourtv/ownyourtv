@@ -153,6 +153,7 @@ class IndexAndPromptTest(unittest.TestCase):
         self.assertNotIn("docs/devices/durabrand-durat32isdb.md", section)
         self.assertEqual(broken_links(EXAMPLES_README), [])
 
+    @unittest.skip("OwnYourTV: PROMPT.md is our own install prompt, not the upstream procedure this pinned (FORK.md)")
     def test_prompt_tells_the_assistant_not_to_open_factory_menus(self):
         text = PROMPT.read_text(encoding="utf-8")
         lines = text.split("\n")

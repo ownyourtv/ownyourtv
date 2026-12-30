@@ -8,3 +8,6 @@ Wallpaper photos from Wikimedia Commons (Featured pictures), resized and darkene
   https://commons.wikimedia.org/wiki/File:Skeppsbron_june_2013.jpg
 
 These photos keep their own licences above (CC BY-SA 4.0, CC BY 4.0, CC BY-SA 2.0), not the repository's MIT licence.
+
+Licences: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ · CC BY-SA 4.0
+https://creativecommons.org/licenses/by-sa/4.0/ · CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0/

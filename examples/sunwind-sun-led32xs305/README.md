@@ -1,5 +1,7 @@
 # SunWind SUN-LED32XS305 (Yandex TV / YaOS, Android 11)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 32" HD set sold in Russia. CVTE board `TP.MT9256.PB721` (MediaTek MT9256, the chip of
 [sber-salute-tv-pb766](../sber-salute-tv-pb766/)), Android 11 / API 30, build `RP1A.200720.011 dev-keys`,
 `armeabi-v7a`, no file-based encryption (`ro.crypto.type` empty). YaOS: no Play Store, Yandex app store only.
@@ -54,7 +56,7 @@ disabled, as no list for this board has tried that boot.
 - The Yandex YouTube client (`com.yandex.tv.ytplayer`, a Cobalt build) did not load in Russia while other apps
   reached YouTube; [SmartTube](https://github.com/yuliskov/SmartTube) (`org.smarttube.stable`) is in the dock instead.
 - With `com.yandex.tv.daydream` disabled there is no screensaver until another is set:
-  `TV_HOST=<tv ip> tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'`.
+  `TV_HOST=<tv ip> tools/venv/bin/python -I tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'`.
 - The Miracast receiver (`com.mediatek.androidbox`, shown as "KindLink") is hidden from Home but kept.
 
 ## Undo

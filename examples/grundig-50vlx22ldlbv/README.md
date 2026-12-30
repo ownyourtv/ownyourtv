@@ -1,5 +1,7 @@
 # Grundig 50VLX22LDLBV (Arçelik, `sinchon`)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 | | |
 |---|---|
 | Model | Grundig 50VLX22LDLBV 50", reports itself as "Grundig Android TV"; board `CO3Plus`, device `sinchon`, manufacturer ARCELIK, Netherlands |
@@ -22,7 +24,7 @@ The same platform as [`beko-b43b880b`](../beko-b43b880b/), on an older build (`R
 - **The Inputs pill** lists HDMI 1–3 and Live TV.
 - **Remote buttons:** Home, Input, Settings and the app buttons all work with the stock launcher disabled, with no
   `HOME_KEY_SERVICE` or `INPUT_KEY_SERVICE`. The real buttons were pressed on the remote, not injected.
-- **Screensaver:** set it to `com.gathin.tvhome/.ClockDream` before disabling `com.google.android.backdrop`.
+- **Screensaver:** set it to `com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream` before disabling `com.google.android.backdrop`.
 - **Themes** push with `tools/theme.sh`; `nature-calm` with `tile_menu` and `app_library` was checked on the set.
 
 ## Keep

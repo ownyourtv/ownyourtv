@@ -51,10 +51,11 @@ Nothing was recorded, so nothing is half-written: `tools/bench.py`, `tools/check
   `bench.py` bring an existing instance to the front across runs, rather than stacking new Settings
   activities. They do not clear the other app's data or force-stop it. Check that it is responsive
   after a long session; an already accumulated history is not removed by this flag.
-- **The package:** `--package` names the launcher, `com.gathin.tvhome` unless your build has another one
-  (a fork: [SHOWCASE.md](../SHOWCASE.md) lists several). It decides which process the recording follows and
-  which one the report reads, so a fork has to pass it to `trace.py`, `trace_report.py` and
-  `flamechart.py` alike: with the wrong name the report prints `–` for every step instead of saying the
+- **The package:** `--package` names the launcher, `com.ownyourtv.launcher` (the official release) unless your
+  build has another one. A build of this repo has `com.ownyourtv.launcher.community` unless it is the official
+  build (`-PoytvOfficial=true`, with the release key), or the one `-PlauncherApplicationId` names. It decides
+  which process the recording follows and which one the report reads, so pass it to `trace.py`,
+  `trace_report.py` and `flamechart.py` alike: with the wrong name the report prints `–` for every step instead of saying the
   package was not in the trace, and the chart stops at `no <package> process in the trace`.
 
 ## Report

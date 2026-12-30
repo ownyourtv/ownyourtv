@@ -1,0 +1,40 @@
+// OwnYourTV: where the ad SDK comes from, decided for launcher/settings.gradle, which applies this file and then
+// declares the SDK's repository with the result. The decision reads nothing itself: what it needs comes in as values
+// and closures, so that tests/test_sdk_stamp.py can call it on a plain project.
+//
+// The SDK is always the published file, from https://sdk.ownyourtv.com/ or from the place -PoytvSdkRepo names: a
+// folder path (relative to launcher/; C:\ and C:/ are folders) or a file: or https: address. The build from the SDK's
+// source folder (-PoytvSdkDir) no longer exists: an SDK not yet published is tried as a scratch publication, whose
+// folder -PoytvSdkRepo names.
+
+def OYTV_SDK_ADDRESS = 'https://sdk.ownyourtv.com/'
+
+// {given}: dir and repo, the two settings as given (null when not given); file { String -> File }, relative to
+// launcher/; uri { String -> URI }. The result: [address: the URI the published file comes from]. Anything that must
+// not be built throws a GradleException that says what to do.
+ext.oytvSdkPlace = { Map given ->
+    if (given.dir != null) {
+        throw new GradleException('OwnYourTV: -PoytvSdkDir no longer exists: publish a scratch version and name its '
+                + 'folder with -PoytvSdkRepo.')
+    }
+    URI address = new URI(OYTV_SDK_ADDRESS)
+    String repo = given.repo
+    if (repo != null) {
+        if (!repo.trim()) {
+            throw new GradleException('OwnYourTV: -PoytvSdkRepo is empty: name the folder or the address that holds '
+                    + 'the SDK\'s published files (com/ownyourtv/sdk/<version>/...), or leave it out for '
+                    + OYTV_SDK_ADDRESS + '.')
+        }
+        // A scheme of two letters or more is an address; anything else, C:\ and C:/ included, is a folder.
+        address = repo.trim() ==~ /[A-Za-z][A-Za-z0-9+.-]+:.*/ ? given.uri.call(repo.trim())
+                : given.file.call(repo.trim()).toURI()
+        if (address.scheme == 'file' && !new File(address).isDirectory()) {
+            throw new GradleException("OwnYourTV: -PoytvSdkRepo names $repo, which is not a folder on this computer.")
+        }
+        if (address.scheme == 'http') {
+            throw new GradleException("OwnYourTV: -PoytvSdkRepo names $repo, a plain http: address, which Gradle does "
+                    + 'not fetch from: name an https: address or a folder.')
+        }
+    }
+    [address: address]
+}

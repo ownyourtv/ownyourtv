@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MFTR0: debloat and third-party Home on HyperOS TV 2, and the OS3.0 OTA
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Companion to [xiaomi-mitv-mftr0-freeguy.txt](xiaomi-mitv-mftr0-freeguy.txt) (input
 routes, Xiaomi settings intents, app discovery). This note covers the 2026-10-22
 debloat/Home session on a MiTV-MFTR0 (`freeguy`, MediaTek mt9653), **China firmware

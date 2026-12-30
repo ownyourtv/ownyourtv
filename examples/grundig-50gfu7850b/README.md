@@ -1,5 +1,7 @@
 # Grundig 50 GFU 7850 B 50" 4K Android TV (Arçelik, `sinchon`)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 | | |
 |---|---|
 | Model | Grundig 50 GFU 7850 B 50" Ultra HD (4K) Android TV, product `CO3Plus`, device `sinchon`, manufacturer ARCELIK, Turkey |

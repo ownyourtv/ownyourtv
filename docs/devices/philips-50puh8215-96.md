@@ -1,5 +1,7 @@
 # Philips 50PUH8215/96 on Android TV 11
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 This Taiwan-market TV reports model `TPM191E`. It runs Android TV 11 (SDK 30), build `RTT2.211108.001/3565`.
 
 The same board appears in [`philips-tpm191e`](../../examples/philips-tpm191e/debloat.txt), but that list describes Android TV 12 and a different firmware build. Its Android 9 unit is also a different build. This note records one Android 11 unit tested on 2026-10-24. It is not a several-day debloat list.

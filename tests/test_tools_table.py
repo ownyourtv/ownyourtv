@@ -1,19 +1,19 @@
-"""The README's Tools table lists every tool that ships in tools/.
+"""The Tools table in docs/by-hand.md lists every tool that ships in tools/.
 
-AGENTS.md asks a new tool to get its row "where the others are", and that table is where a reader of
-the front page finds a tool at all. Two tools were missing from it: tools/bench.py, the benchmark
-that AGENTS.md and tools/trace.md already send contributors to for key latency, jank and cold start
-numbers, and tools/adb-closed.py, which the closing step in the README quoted inline and nowhere
-else. Nobody notices a missing row, so this test reads the table the way a reader does.
+That table is where a reader finds a tool at all, and AGENTS.md sends people to it. Two tools were
+missing from it once: tools/bench.py, the benchmark that AGENTS.md and tools/trace.md already send
+contributors to for key latency, jank and cold start numbers, and tools/adb-closed.py, which the
+closing step quoted inline and nowhere else. Nobody notices a missing row, so this test reads the
+table the way a reader does.
 
 Three kinds of file are not expected in the table, and none is a judgement call about the tool:
 
-  * README_STATS, README_FEATURED and README_CARD draw the README's card image in CI, not something
-    a reader runs; the card's alt text is what points at them.
   * SCENES_WALLPAPERS and BLOCKY_WALLPAPERS draw the wallpapers of themes/scenes and themes/blocky and are
     linked from themes/README.md, which is the only place a theme author needs them.
-  * GEN_TABLES writes the README's TV tables and brand line after a merge, a maintainer's step; the
-    markers around those tables name it, and so do CONTRIBUTING.md and MAINTAINER.md.
+  * OYTV_CLEANUP_ASSET writes the launcher's clean-up asset (OwnYourTV), a build step;
+    tests/test_cleanup_asset.py names it.
+  * OYTV_NOTICES_ASSET writes the launcher's third-party notices asset (OwnYourTV), the same kind of build
+    step; THIRD_PARTY_NOTICES.md and tests/test_apk_notices.py name it.
 
 A PowerShell twin (.ps1) is listed by the row of its .sh script, as the table's theme.sh row already
 serves theme.ps1. Its suffix is trimmed before the lookup, so a twin without its script is reported.
@@ -26,18 +26,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS_DIR = ROOT / "tools"
-README = ROOT / "README.md"
+BY_HAND = ROOT / "docs" / "by-hand.md"
 
 TABLE_HEADER = "| Tool | What it does |"
 TOOL_PATH = re.compile(r"tools/([\w.-]+\.(?:py|sh|ps1))")
 
-README_STATS = "readme_stats.py"        # the three that draw docs/card.jpg
-README_FEATURED = "readme_featured.py"
-README_CARD = "readme_card.py"
 SCENES_WALLPAPERS = "scenes_wallpapers.py"   # themes/scenes/wallpapers, linked from themes/README.md
 BLOCKY_WALLPAPERS = "blocky_wallpapers.py"   # themes/blocky/wallpapers, linked from themes/README.md
-GEN_TABLES = "gen_tables.py"            # the TV tables, from examples/*/tv.json
-NOT_IN_TABLE = {README_STATS, README_FEATURED, README_CARD, SCENES_WALLPAPERS, BLOCKY_WALLPAPERS, GEN_TABLES}
+OYTV_CLEANUP_ASSET = "oytv_cleanup_asset.py"   # launcher/setup/src/main/assets/oytv-cleanup.json (OwnYourTV)
+OYTV_NOTICES_ASSET = "oytv_notices_asset.py"   # launcher/app/src/main/assets/oytv-notices.txt (OwnYourTV)
+NOT_IN_TABLE = {SCENES_WALLPAPERS, BLOCKY_WALLPAPERS, OYTV_CLEANUP_ASSET, OYTV_NOTICES_ASSET}
 
 
 def table_rows(text):
@@ -102,15 +100,15 @@ The scripts never leave the TV without a Home app.
 
 class ToolsTableTest(unittest.TestCase):
     def setUp(self):
-        self.rows = table_rows(README.read_text(encoding="utf-8"))
+        self.rows = table_rows(BY_HAND.read_text(encoding="utf-8"))
 
-    def test_the_readme_has_a_tools_table_to_read(self):
+    def test_the_page_has_a_tools_table_to_read(self):
         # Without this, a renamed heading would report every tool as missing (or none as checked).
-        self.assertGreaterEqual(len(self.rows), 8, "the README's Tools table was not found")
+        self.assertGreaterEqual(len(self.rows), 8, "the Tools table of docs/by-hand.md was not found")
 
     def test_every_tool_has_a_row(self):
         missing = unlisted(tool_files(), listed(self.rows))
-        self.assertEqual(missing, [], "tools a reader cannot find from the README's Tools table: "
+        self.assertEqual(missing, [], "tools a reader cannot find from the Tools table of docs/by-hand.md: "
                                       + ", ".join(f"tools/{name}" for name in missing))
 
     def test_no_row_names_a_tool_that_is_not_there(self):
@@ -138,8 +136,8 @@ class CheckerTest(unittest.TestCase):
         self.assertEqual(unlisted({"disable.ps1"}, listed(self.rows)), [])
         self.assertEqual(unlisted({"theme.ps1"}, listed(self.rows)), ["theme.ps1"])
 
-    def test_a_card_renderer_or_the_wallpaper_script_is_not_reported(self):
-        self.assertEqual(unlisted({README_CARD, SCENES_WALLPAPERS}, listed(self.rows)), [])
+    def test_a_build_step_or_the_wallpaper_script_is_not_reported(self):
+        self.assertEqual(unlisted({OYTV_NOTICES_ASSET, SCENES_WALLPAPERS}, listed(self.rows)), [])
 
     def test_a_table_that_is_not_there_reads_as_empty(self):
         self.assertEqual(table_rows("## Tools\n\nNone yet.\n"), [])

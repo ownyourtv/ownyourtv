@@ -96,7 +96,7 @@ com.xiaomi.mico.mqtt.service.application.tv  # Mico voice MQTT service
 
 # Stock screensaver, replaced by the launcher's ClockDream. Apply only AFTER the launcher is Home and
 # its screensaver is selected, otherwise the TV has no screensaver:
-#   settings put secure screensaver_components com.gathin.tvhome/.ClockDream
+#   settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
 #   settings put secure screensaver_enabled 1
 com.mitv.screensaver
 

@@ -1,5 +1,7 @@
 # Hi VHIX-43F169MSY: Yandex TV on a 1 GB CVTE board
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Observed on one owner-operated set on 20–22 October 2026. This is a device report,
 not a general debloat list: the disabled set has only about two days of use, and
 launcher 2.6 has only a short verification session. No root or firmware flashing.

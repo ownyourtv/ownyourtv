@@ -1,5 +1,7 @@
 # Sony KD-55X9000H (PA firmware): compatibility notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 This is a one-day owner report from 2026-10-21, not a tested debloat list.
 The retail model was supplied by the owner; Android exposes a generic
 platform model. Testing used a locally customized launcher derived from

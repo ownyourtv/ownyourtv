@@ -91,7 +91,7 @@ com.android.printspooler
 # (see README.md, build 683). Safe on 737 when you do not rely on app_keys.
 # com.xiaomi.android.tvsetup.partnercustomizer
 
-# ONLY AFTER com.gathin.tvhome IS INSTALLED. Disabling launcherx alone hands Home to the setup wizard's
+# ONLY AFTER com.ownyourtv.launcher.community IS INSTALLED. Disabling launcherx alone hands Home to the setup wizard's
 # RecoveryActivity, so the wizard has to go too. Re-enable it before a factory reset (restore.sh does).
 # On this box Wi-Fi dropped right after disabling it and the password had to be re-entered once.
 com.google.android.tungsten.setupwraith

@@ -1,8 +1,10 @@
 # Kodak PATH_7XPRO / LEDTV32HD: Android TV 9 observations
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One owner-operated TV, tested on 31 October 2026. These are same-day observations,
 not a several-day debloat list or a compatibility claim for every Kodak TV.
-See [CONTRIBUTING](../../CONTRIBUTING.md) before promoting this report to a list.
+See [CONTRIBUTING](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md) before promoting this report to a list.
 
 ## Identify the firmware
 

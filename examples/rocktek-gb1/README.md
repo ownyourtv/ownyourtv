@@ -1,5 +1,7 @@
 # RockTek GB1
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on RockTek GB1, Google TV 14, firmware `UTT1.241206.001.142008`.
 
 ## What is in this folder

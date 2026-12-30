@@ -1,5 +1,7 @@
 # Amazon Fire TV Stick AFTMA08C15: session notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Observed on one device on 25 October 2026. The owner calls it **Fire TV Stick
 4K Plus**; the device reports **AFTMA08C15**, Android 11 / SDK 30, Fire OS
 **8.1.8.5**, build **RS8185.3891N**. Match the reported model and build rather
@@ -9,7 +11,7 @@ These are single-session observations, not a tested debloat list or a change to
 CleanYourTV's launcher. The external [dumbtv project](https://github.com/humblemuzzu/dumbtv)
 was used at commit `14c74e1728360bb42dd8fa749416101fd545f4b2`, with dumbtv Home
 **1.3** (`tv.dumbtv.home`, version code 4). Its settings and helper below belong
-to that project, not `com.gathin.tvhome`. Follow [PROMPT.md](../../PROMPT.md)
+to that project, not `com.gathin.tvhome`. Follow [PROMPT.md](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/PROMPT.md)
 for backups, protected packages, physical remote checks and closing ADB.
 
 ## Scope and preserving updates

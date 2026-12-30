@@ -63,8 +63,8 @@ To get the button back, `InputKeyService` has to catch the key, and three things
    swallowed. `"handle_view_inputs": true` in `config.json` (#730) makes the launcher answer it with its Inputs
    menu, which with this folder's `config.json` should open RCA's panel.
 2. **The firmware empties `enabled_accessibility_services` and sets `accessibility_enabled` to 0 at every boot**,
-   and Settings has no Accessibility screen to turn the service back on. `"restore_key_services": true` with
-   `RESTORE_KEY_SERVICES=1` at install (#670) puts it back when Home starts, as long as the firmware empties the
+   and Settings has no Accessibility screen to turn the service back on. `"restore_key_services": true` (#670; every
+   install grants the permission it needs) puts it back when Home starts, as long as the firmware empties the
    list before the service is bound (see the author's note in #670).
 3. **Key repeat stops while the service filters keys**: a held volume button steps once per press (with the service
    off it steps continuously; #763). `"key_filter": false` (#770) brings repeat back but then the service no
@@ -77,7 +77,7 @@ a volume repeat inside the service for 3. The merged `handle_view_inputs` and `r
 been run on this set, so treat this section as a starting point. Install with the service on:
 
 ```bash
-TV_HOST=<tv ip> INPUT_KEY_SERVICE=1 RESTORE_KEY_SERVICES=1 STOCK_LAUNCHER=com.zeasn.rca.toptech launcher/build-and-install.sh
+TV_HOST=<tv ip> INPUT_KEY_SERVICE=1 STOCK_LAUNCHER=com.zeasn.rca.toptech launcher/build-and-install.sh
 ```
 
 ## Other firmware quirks

@@ -1,5 +1,7 @@
 # KUNFT K8415H40F (Changhong redwood, Android TV 11)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 | Field | Observed value |
 |---|---|
 | Android model / device / product | `AI PONT` / `redwood` / `DVB92KT`, manufacturer Changhong |

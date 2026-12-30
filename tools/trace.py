@@ -159,7 +159,7 @@ def parse(argv):
     p.add_argument("scenario", choices=["cold", "coldsys", "home", "nav", "custom"])
     p.add_argument("--runs", type=int, default=5, help="how many traces to record (default 5)")
     p.add_argument("--out", type=traces_folder, default="traces", help="folder for the traces (default traces/)")
-    p.add_argument("--package", default="com.gathin.tvhome", help="the launcher's package (default com.gathin.tvhome)")
+    p.add_argument("--package", default="com.ownyourtv.launcher", help="the launcher's package (default com.ownyourtv.launcher)")
     p.add_argument("--app", metavar="COMPONENT",
                    help="the other app for cold and home, as package/activity (default: found on the TV)")
     p.add_argument("--setup", action="append", default=[], metavar="CMD", help="custom: a setup command")
@@ -251,7 +251,7 @@ def venv_python():
 def client_python_or_exit():
     """Run again under tools/venv's Python when this one has no adb_shell, or say how to make that venv.
 
-    tv.py, imported below for connect(), the shell and its timeouts, imports adb_shell, and the README
+    tv.py, imported below for connect(), the shell and its timeouts, imports adb_shell, and docs/by-hand.md
     installs that into tools/venv only. This file is started both ways: the pages print
     `tools/venv/bin/python -I tools/trace.py home ...`, and a reader who has just cloned the repository
     types `python3 tools/trace.py home`. That second run ended in a ModuleNotFoundError traceback out of

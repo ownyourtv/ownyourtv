@@ -1,5 +1,7 @@
 # Redmi TV L65R6-A (MiTV-MTTP0, hugo), China, Android 9
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 From @xxb26553663-star's report in #1063: a same-day session on one set, six packages disabled. Not a
 several-day list; full-reboot and OTA persistence are not verified yet. This is **not** the
 [`redmi-mitv-mftp0`](../../examples/redmi-mitv-mftp0/debloat.txt) (`alita`) set.

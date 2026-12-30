@@ -1,5 +1,7 @@
 # Skyworth 7S60_A5 (Coocaa OS, China market, Android 8)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Skyworth 7S60_A5, board 6A658B (`sky8S34`, armeabi-v7a, about 1.9 GB RAM), Coocaa OS on Android 8.0,
 build `OPR5.170623.014` / `022.008.220`. Both halves work: the debloat list, and the Clean Your TV
 launcher as Home. Coocaa OS is what Skyworth ships on its China-market sets, and it does not hand
@@ -54,7 +56,8 @@ PY=tools/venv/bin/python
    "$PY" -I tools/tv.py 'am start -W -n com.coocaa.tvhome/com.gathin.tvhome.MainActivity'
    ```
 
-2. Push `config.json` (`tools/theme.sh` assumes `com.gathin.tvhome`, so push it by hand), and
+2. Push `config.json` (without `LAUNCHER_PKG`, `tools/theme.sh` assumes `com.ownyourtv.launcher` or
+   `com.ownyourtv.launcher.community`, so push it by hand), and
    restart the launcher:
 
    ```bash

@@ -1,5 +1,7 @@
 # Hisense HiSmart 2K ATV4 (hamamatsucho): one-session debloat and Home handover notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Checked on the owner's real TV in a single ADB session on 2026-10-27, followed by one cold reboot.
 This is **not a tested debloat list**: no several-day stability test has been completed, so the
 eight packages of this session are not a proven list.

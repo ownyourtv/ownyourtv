@@ -1,5 +1,7 @@
 # Sony BRAVIA VU1 (Android TV 11, Realtek)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Android product `BRAVIA_VU1_UC`, build `RTT7.210105.001` / `366.60436`. The list in `debloat.txt` came from a
 KD-43X7500H. A second unit on the same product and build was set up on 26 October 2026 with the reference
 launcher, and the notes below are about that one. A third unit, a KD-65X750H, is covered in

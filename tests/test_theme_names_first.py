@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_theme_push_ownership as push  # noqa: E402  (imported as a module so its tests do not run twice)
 
 TOOLS = push.TOOLS
-URI = "content://com.gathin.tvhome.theme"
+URI = "content://com.ownyourtv.launcher.theme"
 
 
 class ThemeNamesFirstTest(unittest.TestCase):
@@ -88,7 +88,7 @@ class ThemeNamesFirstTest(unittest.TestCase):
         if os.name != "posix":
             raise unittest.SkipTest("the clear runs in the TV's shell; this test needs /bin/sh")
         script = (TOOLS / "theme.ps1").read_text(encoding="utf-8")
-        line = next(line for line in script.splitlines() if line.startswith("$clearWallpapers = "))
+        line = next(line.strip() for line in script.splitlines() if line.strip().startswith("$clearWallpapers = "))
         clear = line[len('$clearWallpapers = "'):-1]
         self.assertNotIn("`", clear, "PowerShell escapes would make this differ from what the TV runs")
         base = Path(tempfile.mkdtemp())
@@ -114,8 +114,10 @@ class ThemeNamesFirstTest(unittest.TestCase):
         script = (TOOLS / "theme.ps1").read_text(encoding="utf-8")
         check = script.index("unsupported wallpaper filename")
         json_at = script.index("is not valid JSON")
-        # Invoke-Tv (#566) or a bare "& $py -I", whichever spelling the call has.
-        first_call = json_at + re.search(r"^(?:Invoke-Tv|& \$py -I) tv\.py", script[json_at:], re.M).start()
+        # Invoke-Tv (#566) or a bare "& $py -I", whichever spelling the call has. OwnYourTV: the question which
+        # OwnYourTV is on the TV (Use-LauncherOnTv) goes to the TV too.
+        first_call = json_at + re.search(r"^(?:(?:Invoke-Tv|& \$py -I) tv\.py|\. Use-LauncherOnTv)", script[json_at:],
+                                         re.M).start()
         self.assertLess(check, first_call, "a refused name must stop the push before the TV changes")
         line = next(line for line in script.splitlines() if "unsupported wallpaper filename" in line)
         self.assertIn("'..'", line, "b64push.py refuses a path with '..' in it")

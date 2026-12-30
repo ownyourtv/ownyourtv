@@ -77,6 +77,12 @@ import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.ownyourtv.sdk.OwnYourTvSdk;
+import com.ownyourtv.launcher.EarningsPill;
+import com.ownyourtv.launcher.HomeAdHost;
+import com.ownyourtv.launcher.HomeDialogs;
+import com.ownyourtv.launcher.HomeTemplate;
+
 import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -148,6 +154,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private GlassView glass;
     private View ambient;
     private TextView heroName;
+    private HomeAdHost adHost;   // OwnYourTV: the sponsored tile (Clean) or banner (Rich) above the dock
+    private EarningsPill earningsPill;   // OwnYourTV: the Earnings pill in the top bar
     /** The top shelf: heroName, plus the cinematic shelf's "Last opened" line and dock position dots. */
     private View hero;
     private TextView heroMeta;
@@ -192,10 +200,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The pills have been filled in once; later resumes refresh them after the first frame. */
     private boolean pillsShown;
     private TextView shamsiDate;
-    /** lunar_date: the lunisolar date under the date line, and the time zone it is computed for. */
-    private TextView lunarDate;
-    private boolean lunar;
-    private int lunarOffset;
     private TextView stats;
     private List<RaceWeekend.Race> raceCalendar;
     private View racePanel;
@@ -467,7 +471,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         appLibrarySelection = cfg.appLibrarySelection;
         libraryOkOpens = cfg.libraryOkOpens;
         // restore_key_services: after a force stop, put back the remote's accessibility helpers that Android took
-        // off the list (needs WRITE_SECURE_SETTINGS, granted by build-and-install with RESTORE_KEY_SERVICES=1).
+        // off the list (needs WRITE_SECURE_SETTINGS, granted by every install).
         if (cfg.restoreKeyServices) ServiceRepair.restore(this);
         settingsRevision = settingsRevision();
         applyViewInputsHandler(cfg.handleViewInputs);
@@ -546,7 +550,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         greetingColor = greeting.getCurrentTextColor();
         if (!cfg.showGreeting) greeting.setVisibility(View.GONE);
         // Keep the other header layouts as designed: their extra lines change the block's centre.
-        if (!cfg.showGreeting && !cfg.dateBelowClock && !cfg.shamsiDate && !cfg.lunarDate
+        if (!cfg.showGreeting && !cfg.dateBelowClock && !cfg.shamsiDate
                 && !cfg.topMenu && !getResources().getBoolean(R.bool.rtl_menu_bar)) {
             centerCompactHeader();
         }
@@ -588,10 +592,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         inputsConnectedOnly = cfg.inputsConnectedOnly;
         inputsCecStateOnly = cfg.inputsCecStateOnly;
         shamsi = cfg.shamsiDate;
-        lunarDate = findViewById(R.id.lunarDate);
-        lunar = cfg.lunarDate;
-        lunarOffset = Lunar.offsetFor(cfg.lunarUtcOffset, Locale.getDefault());
-        if (lunar) lunarDate.setVisibility(View.VISIBLE);
         greetingName = cfg.greetingName;
         if (cfg.dateBelowClock) moveDateBelowClock();
         if (cfg.dateBelowClock && cfg.iconOnlyButtons && !cfg.topMenu
@@ -602,7 +602,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             shamsiDate.setVisibility(View.VISIBLE);
             TextView date = findViewById(R.id.date);
             date.setTextSize(11f);
-            lunarDate.setTextSize(11f);
             date.setPadding(0, (int) (4 * density), 0, 0);
         }
         vpnApp = cfg.vpnApp;
@@ -688,6 +687,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand,
                 singleRow, cfg.dockBandAll));
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
+        com.ownyourtv.launcher.RichHeadingDecoration.attach(HomeTemplate.read(getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE)), grid, hero, UiFont.get(this, R.string.font_medium));   // OwnYourTV: Rich's heading
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
         if (animations && !reducedMotion) {
             grid.setLayoutAnimation(new LayoutAnimationController(
@@ -723,8 +723,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // A single row never shows the names under its tiles (the title above the row names the app), so the
             // 7dp gap and 22dp label item_app.xml keeps for them would only lift the row: sit it that much lower.
             if (singleRow && !cfg.alwaysShowNames) want += (int) (29 * density);
+            want = adHost.reserveBand(want, h - dockRow);   // OwnYourTV: the ad's room
             if (grid.getPaddingTop() != want) {
+                int bandShift = grid.getPaddingTop() - want;
                 grid.setPadding(grid.getPaddingLeft(), want, grid.getPaddingRight(), grid.getPaddingBottom());
+                // OwnYourTV: move the rows with the band now, so a rebuilt Home does not show them sliding down to it.
+                if (!singleRow) grid.scrollBy(0, bandShift);
                 // A vertical grid parks the dock on the new padding line by scrolling (onTileFocused); a sideways
                 // row cannot scroll vertically, and the layout request made from inside this layout pass is
                 // dropped, so lay the row out again on the next frame. The glass and the title were placed for the
@@ -746,7 +750,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             // Cold start or column count > 4: the first focus can run before the grid has its final width or
             // padding, leaving the glass at the XML design size until a key is pressed.
             grid.post(this::refitGlass);
+            adHost.onGridLaidOut(grid.getPaddingTop());
         });
+        adHost = new HomeAdHost(this, HomeTemplate.read(getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE)),
+                findViewById(R.id.oytv_ad_slot), grid, heroName, cfg.dockRow, cfg.dockTitle, cfg.columns, cfg.singleRow,
+                this::focusTile);
 
         // Keep the glass glued to its tile while the grid scrolls.
         grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -877,10 +885,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             topButtons.setLayoutParams(tlp);
             topButtons.setGravity(Gravity.CENTER_VERTICAL);
         }
+        earningsPill = new EarningsPill(this, findViewById(R.id.btnEarnings), cfg.topMenu);   // OwnYourTV
         if (iconOnlyButtons) {
             if (cfg.wifiLabelWidth > 0) btnWifi.setMaxWidth(Math.round(cfg.wifiLabelWidth * density));
             else makeIconOnly(btnWifi);
             makeIconOnly((TextView) btnSettings);
+            makeIconOnly(findViewById(R.id.btnEarnings));   // OwnYourTV: as the Wi-Fi pill
         }
         if (cfg.iconOnlyInputs) makeIconOnly((TextView) btnInputs);
         iconOnlyVpn = vpnPill && cfg.iconOnlyVpn;
@@ -901,6 +911,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (adHost.focusAdFromTopBar(lastFocused, reordering, dockEditing)) return true;   // OwnYourTV
                 // Back to the dock tile Up came from, not wherever the focus finder lands.
                 focusTile(singleRow ? lastFocused : lastFocused % COLUMNS);
                 return true;
@@ -913,6 +924,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         };
         btnInputs.setOnKeyListener(pillKeys);
         btnWifi.setOnKeyListener(pillKeys);
+        findViewById(R.id.btnEarnings).setOnKeyListener(pillKeys);   // OwnYourTV
         btnVpn.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
         btnReorder.setOnKeyListener(pillKeys);
@@ -921,6 +933,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (advancedEffects) {
             List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
             pills.addAll(topAppButtons);
+            pills.add(findViewById(R.id.btnEarnings));   // OwnYourTV
             for (View button : pills) {
                 button.setOnFocusChangeListener((view, focused) -> view.animate()
                         .scaleX(focused ? 1.04f : 1f).scaleY(focused ? 1.04f : 1f)
@@ -1115,7 +1128,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             default:
                 break;
         }
-        if (openLiveTvAfterBoot()) return;
+        adHost.atHome();   // OwnYourTV: the fetch order, also when the boot's app opens next
+        // OwnYourTV: while "Set up as Home" holds Home, the boot's app jump is not made, and is used up for this boot.
+        if (com.ownyourtv.launcher.HomeSetup.get(this).holdsHome()) {
+            if ((bootToLiveTv || openOnStartChoice) && getSharedPreferences(OpenOnStart.BOOT_PREFS, MODE_PRIVATE)
+                    .getInt(OpenOnStart.BOOT_KEY, -1) != OpenOnStart.boot(this)) OpenOnStart.skipThisBoot(this);
+        } else if (openLiveTvAfterBoot()) return;
+        if (startPending == null) HomeDialogs.showIfNeeded(this);   // OwnYourTV: the ad level, once per process
+        com.ownyourtv.launcher.HomeUpdate.atHome(this);   // OwnYourTV: the updater's daily job, and a version waiting
+        earningsPill.refresh();   // OwnYourTV: shown while the TV has an identity
+        if (startPending == null) HomeDialogs.get(this).homeResumed(this);   // OwnYourTV: asks once, for a notice
         updateGreeting();
         updatePanel();
         // Back from an app opened from its tile, focus is still on that tile, so the cinematic "Last opened" line kept
@@ -1145,6 +1167,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 handler.postDelayed(this::playPetalShower, 450);
             }
         }
+        adHost.onResume();
     }
 
     /** Launcher settings' change count (Config.SETTINGS_REVISION_KEY); onResume rebuilds Home when it moved. */
@@ -1296,7 +1319,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     private void restartIdleClock() {
         root.removeCallbacks(showIdleClock);
-        if (resumed && idleClockMs > 0) root.postDelayed(showIdleClock, idleClockMs);
+        if (resumed && idleClockMs > 0 && !com.ownyourtv.sdk.SponsoredScreensaver.wanted(this)) root.postDelayed(showIdleClock, idleClockMs);   // OwnYourTV: not while the sponsored screensaver is wanted
     }
 
     @Override
@@ -1326,6 +1349,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (cardPrompt != null) cardPrompt.dismiss();
         if (appLibrary != null) appLibrary.close();
         if (openPopup != null) openPopup.dismiss();
+        adHost.onPause();
+        HomeDialogs.get(this).homePaused(this);   // OwnYourTV: the notice's entry phase ends
+        com.ownyourtv.launcher.HomeUpdate.leftHome(this);   // OwnYourTV: a waiting update is tried a minute from now
     }
 
     @Override
@@ -1347,6 +1373,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        adHost.onTrimMemory(level);   // its own policy: only while Home is paused
         // RUNNING_LOW and CRITICAL also arrive while Home is visible when an accessibility service keeps the
         // process in the foreground; never blank the screen the owner is looking at.
         if (!MemoryTrimPolicy.shouldRelease(level, started)) return;
@@ -1376,6 +1403,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        adHost.onDestroy();
+        HomeDialogs.get(this).homePaused(this);   // OwnYourTV: the notice's entry phase ends
         RemoteKeys.release(this);
         cancelHoldOk();
         if (gameDay != null) gameDay.shutdown();
@@ -1426,6 +1455,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      */
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) HomeDialogs.get(this).homeKeyPressed(this);   // OwnYourTV
+        if (event.getAction() == KeyEvent.ACTION_DOWN) com.ownyourtv.launcher.HomeUpdate.keyAtHome(this);   // OwnYourTV: Home was used, reported once a day
         if (homeIgnoreChannelKeys && RemoteKeys.isChannelKey(event.getKeyCode())) return true;
         // Vendor keys (TCL Netflix button, 4062) never reach the key services, only the focused window, so their
         // "hold:" entries run here too or nowhere. Only while resumed: onPause releases Home's holds, and a DOWN
@@ -2428,6 +2459,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     public boolean onTileVerticalKey(int position, int keyCode) {
+        if (adHost.focusAdFromDock(position, keyCode, reordering, dockEditing)) return true;   // OwnYourTV
         int count = adapter.appCount();
         int target;
         if (singleRow) {
@@ -2766,7 +2798,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             greeting.setTextColor(greetingColor);
         }
         if (shamsi) shamsiDate.setText(Shamsi.today(getResources()));
-        if (lunar) lunarDate.setText(Lunar.today(getResources(), lunarOffset));
     }
 
     // ---- race-weekend panel (a theme's race_calendar) -----------------------------------------------
@@ -3244,6 +3275,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** open_on_start_on_wake: the remote's power button is a light sleep on some sets, with no boot for
      *  openLiveTvAfterBoot to catch. */
     private void openStartAppOnWake() {
+        if (com.ownyourtv.launcher.HomeSetup.get(this).holdsHome()) return;   // OwnYourTV: Setup holds Home
         String app = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getString(OpenOnStart.KEY, "");
         if (app.isEmpty() || app.equals(getPackageName())) return;
         Intent i = OpenOnStart.intent(getPackageManager(), app);
@@ -3675,6 +3707,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         PopupWindow popup = glassPopup(panel, (int) (220 * density));
         // Inputs opens its own list once this one has closed.
         if (showInputsMenuRow) addInputRow(rows, popup, R.drawable.ic_input, getString(R.string.inputs), -1, () -> root.post(this::showInputs));
+        if (earningsPill.available()) addInputRow(rows, popup, R.drawable.oytv_ic_earnings,   // OwnYourTV
+                getString(R.string.oytv_earnings), -1, () -> OwnYourTvSdk.openEarnings(this));
         addInputRow(rows, popup, R.drawable.ic_wifi, getString(R.string.quick_network), -1, this::openNetworkPill);
         CharSequence network = wifiIconOnly ? btnWifi.getContentDescription() : btnWifi.getText();
         if (!TextUtils.isEmpty(network)) {

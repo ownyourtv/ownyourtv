@@ -20,15 +20,17 @@ Parameters are read out of the scripts themselves (`param( ... )`), so a script 
 parameter fails the pages that still pass the old one instead of letting them go stale.
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
+import os
 import re
 import unittest
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 # Directories the other repository-wide walkers skip: build output, the CI venv, and a person's own
 # backups, screenshots and traces, which are gitignored.
-SKIP_DIRS = {".git", "venv", "node_modules", "build", ".gradle", "__pycache__", "shots", "backup", "traces"}
+SKIP_DIRS = {".git", "venv", "node_modules", "build", ".gradle", "__pycache__", "shots", "backup", "traces", "work"}
 
 SCRIPT_RE = re.compile(r"([A-Za-z0-9_.\\/-]+\.ps1)\b")
 # `-TvHost`, not the second half of `--fix`: a parameter is written with one dash and a letter.
@@ -149,14 +151,15 @@ def problems(text):
 
 
 def importable_files():
-    for path in sorted(ROOT.rglob("*")):
-        if path.suffix not in {".md", ".txt", ".sh", ".ps1"} or not path.is_file():
-            continue
-        if SKIP_DIRS & set(path.relative_to(ROOT).parts):
-            continue
-        yield path
+    # Prune before walking. Other tests may create and remove their fake scripts under work/.
+    for folder, dirs, files in os.walk(ROOT):
+        dirs[:] = sorted(set(dirs) - SKIP_DIRS)
+        for name in sorted(files):
+            if Path(name).suffix in {".md", ".txt", ".sh", ".ps1"}:
+                yield Path(folder) / name
 
 
+@lru_cache(maxsize=None)
 def resolve_in_repo(token):
     """The script sources a documented path could name, from the repository root.
 
@@ -168,7 +171,7 @@ def resolve_in_repo(token):
     if "/" in cleaned:
         path = ROOT / cleaned
         return [path.read_text(encoding="utf-8-sig", errors="replace")] if path.is_file() else []
-    found = [p for p in ROOT.rglob(cleaned) if p.is_file() and not SKIP_DIRS & set(p.parts)]
+    found = [p for p in importable_files() if p.name == cleaned]
     return [p.read_text(encoding="utf-8-sig", errors="replace") for p in found]
 
 
@@ -185,7 +188,7 @@ class WindowsCommandTest(unittest.TestCase):
                 findings.append(f"{path.relative_to(ROOT)}: {problem}")
         self.assertEqual([], findings, "\n".join(findings))
         # Cannot pass by reading nothing: the repo documents plenty of these commands, against the
-        # tools, the launcher and the add-ons.
+        # tools and the launcher.
         self.assertGreaterEqual(read, 30, "the walk found almost no PowerShell commands")
         self.assertGreaterEqual(len(scripts), 5, "the walk resolved almost no scripts")
 

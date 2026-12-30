@@ -4,7 +4,7 @@
 Samsung?" is no: there is no ADB on retail firmware, so there is no `pm disable-user`, no shell, no
 screenshot, and no way to take Home. The ports are pinned open or closed here because that split is
 the whole argument, and because a later edit that moves 5555 into the open column would turn an
-honest "not supported" into a wrong one. The README has to keep sending Tizen readers to the page;
+honest "not supported" into a wrong one. docs/by-hand.md has to keep sending Tizen readers to the page;
 otherwise the only answer they get is "different system" with nowhere to go.
 
 Run from the repository root: python3 -m unittest discover -s tests -v
@@ -16,7 +16,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs" / "devices" / "samsung-tizen.md"
-README = ROOT / "README.md"
+BY_HAND = ROOT / "docs" / "by-hand.md"
 
 
 def page():
@@ -61,19 +61,19 @@ class SamsungTizenPageTest(unittest.TestCase):
         self.assertRegex(page(), r"(?i)one set, one firmware",
                          "one owner's report must not read like a platform-wide claim")
 
-    def test_readme_sends_tizen_readers_to_the_page(self):
-        text = README.read_text(encoding="utf-8")
-        self.assertIn("docs/devices/samsung-tizen.md", text,
-                      "the Supported TVs paragraph is where a Samsung owner looks")
+    def test_the_by_hand_page_sends_tizen_readers_to_the_page(self):
+        text = BY_HAND.read_text(encoding="utf-8")
+        self.assertIn("(devices/samsung-tizen.md)", text,
+                      "what the route needs is where a Samsung owner looks")
         self.assertRegex(text, r"(?i)samsung \(tizen\)")
 
 
 class PageLinksTest(unittest.TestCase):
-    def test_readme_links_resolve(self):
-        text = README.read_text(encoding="utf-8")
-        for target in sorted(set(re.findall(r"\]\((docs/devices/[^)#]+)\)", text))):
+    def test_the_by_hand_page_s_device_links_resolve(self):
+        text = BY_HAND.read_text(encoding="utf-8")
+        for target in sorted(set(re.findall(r"\]\((devices/[^)#]+)\)", text))):
             with self.subTest(target=target):
-                self.assertTrue((ROOT / target).is_file(), f"README points at a missing file: {target}")
+                self.assertTrue((ROOT / "docs" / target).is_file(), f"docs/by-hand.md points at a missing file: {target}")
 
 
 if __name__ == "__main__":

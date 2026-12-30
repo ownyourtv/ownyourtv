@@ -2,6 +2,9 @@
 
 No connection to a real TV. Delays model the two independent reports in #994;
 fixtures exercise component-specific ActivityManager binding evidence, not labels.
+
+OwnYourTV: it restarts the OwnYourTV on the TV (tools/launcher_package.py), the official app unless the fake TV
+has another; WhichApp covers the community app, LAUNCHER_PKG and both apps installed.
 """
 import contextlib
 import io
@@ -18,17 +21,19 @@ from unittest.mock import patch
 
 from tools import theme_restart as restart
 
-HOME = 'com.gathin.tvhome/.HomeKeyService'
-INPUT = 'com.gathin.tvhome/.InputKeyService'
+HOME = 'com.ownyourtv.launcher/.HomeKeyService'
+INPUT = 'com.ownyourtv.launcher/.InputKeyService'
 OTHER = 'com.example.mapper/.Service'
 EXTRA = 'com.example.reader/.Service'
+COMMUNITY = 'com.ownyourtv.launcher.community'
+COMMUNITY_HOME_KEY = COMMUNITY + '/com.gathin.tvhome.HomeKeyService'
 
 
 def service(component=HOME, user=0, connected=True):
     # ServiceRecord.dump/IntentBindRecord.dumpInService in AOSP Android 8/11/14.
     return f'''  * ServiceRecord{{a1 u{user} {component}}}
     intent={{cmp={component}}}
-    app=ProcessRecord{{b2 1234:com.gathin.tvhome/u{user}a101}}
+    app=ProcessRecord{{b2 1234:com.ownyourtv.launcher/u{user}a101}}
     Bindings:
     * IntentBindRecord{{c3 CREATE}}:
       intent={{cmp={component}}}
@@ -36,15 +41,17 @@ def service(component=HOME, user=0, connected=True):
       requested=true received={'true' if connected else 'false'} hasBound=true doRebind=false
       * Client AppBindRecord{{e5 ProcessRecord{{f6 222:system/1000}}}}
         Per-process Connections:
-          ConnectionRecord{{d7 u{user} CR com.gathin.tvhome/.HomeKeyService:@d4}}
+          ConnectionRecord{{d7 u{user} CR com.ownyourtv.launcher/.HomeKeyService:@d4}}
     All Connections:
-      ConnectionRecord{{d7 u{user} CR com.gathin.tvhome/.HomeKeyService:@d4}}
+      ConnectionRecord{{d7 u{user} CR com.ownyourtv.launcher/.HomeKeyService:@d4}}
 '''
 
 
 class TV:
     def __init__(self, saved=OTHER + ':' + HOME, delay=1, minimum_off=2, late=None,
-                 never=False, user=0, flag='1', home='com.gathin.tvhome/.MainActivity'):
+                 never=False, user=0, flag='1', home='com.ownyourtv.launcher/com.gathin.tvhome.MainActivity',
+                 installed=('com.ownyourtv.launcher',)):
+        self.installed = installed
         self.saved = saved
         self.value = saved
         self.flag = flag
@@ -70,7 +77,7 @@ class TV:
         self.now += duration
         if self.late is not None and self.now >= self.late:
             self.value = ':'.join(x for x in self.value.split(':')
-                                  if not x.startswith('com.gathin.tvhome/'))
+                                  if not x.startswith('com.ownyourtv.launcher/'))
             self.bound = set()
             self.late = None
         if self.ready is not None and self.now >= self.ready and not self.never:
@@ -97,9 +104,11 @@ class TV:
                 output += str(self.user)
             elif args[:3] == ['cmd', 'package', 'resolve-activity']:
                 output += self.home
+            elif args[:3] == ['pm', 'list', 'packages']:
+                output += ''.join(f'package:{name}\n' for name in self.installed if args[3] in name)
             elif args[:2] == ['am', 'force-stop']:
                 self.value = ':'.join(x for x in self.value.split(':')
-                                      if not x.startswith('com.gathin.tvhome/'))
+                                      if not x.startswith(args[-1] + '/'))
                 self.bound = set()
                 self.ready = None
             elif args[0] == 'settings':
@@ -122,13 +131,13 @@ class TV:
             elif args[:3] == ['dumpsys', 'activity', 'services']:
                 output += ''.join(service(x, user=self.user, connected=x in self.bound)
                                   for x in restart.components(self.value)
-                                  if x.startswith('com.gathin.tvhome/'))
+                                  if x.startswith(args[-1] + '/'))
         return output + '\n__CYT_THEME_RC__0\n'
 
 
 class BindingProbe(unittest.TestCase):
     def test_short_and_full_component_names(self):
-        for component in (HOME, 'com.gathin.tvhome/com.gathin.tvhome.HomeKeyService'):
+        for component in (HOME, 'com.ownyourtv.launcher/com.ownyourtv.launcher.HomeKeyService'):
             self.assertEqual(restart.bound_services(service(component), 0), set(restart.components(HOME)))
 
     def test_component_only_and_accessibility_action_bindings(self):
@@ -149,7 +158,7 @@ class BindingProbe(unittest.TestCase):
                               ('hasBound=true', 'hasBound=false'),
                               ('requested=true', 'requested=false'),
                               (':system/1000', ':com.example/10123'),
-                              ('app=ProcessRecord{b2 1234:com.gathin.tvhome/u0a101}', 'app=null'),
+                              ('app=ProcessRecord{b2 1234:com.ownyourtv.launcher/u0a101}', 'app=null'),
                               ('intent={cmp=', 'intent={act=com.example.Unrelated cmp=')]:
             with self.subTest(after=after):
                 self.assertFalse(restart.bound_services(service().replace(before, after), 0))
@@ -191,7 +200,7 @@ class Recovery(unittest.TestCase):
         self.assertTrue(set(restart.components(HOME + ':' + INPUT)) <= tv.bound)
 
     def test_no_helper_has_no_settings_writes_or_waits(self):
-        for saved in ('null', '', OTHER, 'com.gathin.tvhome.other/.Service'):
+        for saved in ('null', '', OTHER, 'com.ownyourtv.launcher.other/.Service'):
             with self.subTest(saved=saved):
                 tv = TV(saved=saved)
                 restart.restart(tv, tv.pause)
@@ -216,7 +225,7 @@ class Recovery(unittest.TestCase):
         tv = TV(home='com.google.android.apps.tv.launcherx/.HomeActivity')
         restart.restart(tv, tv.pause)
         start = next(x for x in tv.calls if x.startswith('am start '))
-        self.assertIn('-n com.gathin.tvhome/.MainActivity', start)
+        self.assertIn('-n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity', start)
         tv = TV()
         restart.restart(tv, tv.pause)
         start = next(x for x in tv.calls if x.startswith('am start '))
@@ -293,6 +302,75 @@ class Recovery(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 restart.restart(tv, tv.pause)
             self.assertFalse(any('force-stop' in x for x in tv.calls))
+
+
+class WhichApp(unittest.TestCase):
+    """OwnYourTV: the restart addresses one app, the one theme.sh pushed to, or the one on the TV."""
+
+    def test_the_community_app_is_restarted_with_its_own_helpers(self):
+        tv = TV(saved=OTHER + ':' + COMMUNITY_HOME_KEY + ':' + HOME, home='com.google.android.apps.tv.launcherx/.Home',
+                installed=(COMMUNITY,))
+        restart.restart(tv, tv.pause, package=COMMUNITY)
+        sent = [x.split('; rc=$?;', 1)[0] for x in tv.calls]
+        self.assertIn(f'am force-stop --user 0 {COMMUNITY}', sent)
+        start = next(x for x in sent if x.startswith('am start '))
+        self.assertIn(f'-n {COMMUNITY}/com.gathin.tvhome.MainActivity', start)
+        self.assertIn(f'dumpsys activity services {COMMUNITY}', sent)
+        self.assertFalse([x for x in sent if x.endswith(' com.ownyourtv.launcher')], 'nothing is sent for the official app')
+        self.assertEqual(tv.value, tv.saved, 'the official app\'s helper is left in the list as it was')
+
+    def run_main(self, tv, environ):
+        module = types.SimpleNamespace(connect=lambda: tv, connect_error=lambda error: None)
+        done, stderr = [], io.StringIO()
+        env = dict({k: v for k, v in os.environ.items() if k != 'LAUNCHER_PKG'}, **environ)
+        with patch.dict(sys.modules, tv=module), patch.dict(os.environ, env, clear=True), \
+                patch.object(restart, 'restart', side_effect=lambda dev, package=None: done.append(package)), \
+                contextlib.redirect_stderr(stderr):
+            code = restart.main([])
+        return code, done, stderr.getvalue()
+
+    def test_the_cli_restarts_the_app_on_the_tv(self):
+        for installed, home, expected in (
+                (('com.ownyourtv.launcher',), 'x/.y', 'com.ownyourtv.launcher'),
+                ((COMMUNITY,), 'x/.y', COMMUNITY),
+                ((), 'x/.y', 'com.ownyourtv.launcher'),
+                (('com.ownyourtv.launcher', COMMUNITY), COMMUNITY + '/com.gathin.tvhome.MainActivity', COMMUNITY)):
+            with self.subTest(installed=installed, home=home):
+                tv = TV(installed=installed, home=home)
+                code, done, _ = self.run_main(tv, {})
+                self.assertEqual((code, done), (0, [expected]))
+
+    def test_launcher_pkg_names_the_app_and_the_tv_is_not_asked(self):
+        tv = TV(installed=('com.ownyourtv.launcher',))
+        code, done, _ = self.run_main(tv, {'LAUNCHER_PKG': COMMUNITY})
+        self.assertEqual((code, done), (0, [COMMUNITY]))
+        self.assertFalse([x for x in tv.calls if x.startswith('pm list')])
+
+    def test_a_question_that_failed_or_was_cut_off_restarts_nothing(self):
+        """OwnYourTV: an error the TV printed instead of the package list, or an answer cut off before its marker,
+        is no answer: the official app is not restarted as a guess, with the community app on Home."""
+        for name, answer in (('an error with status 0', 'Error: the package service is not ready\n\n__CYT_THEME_RC__0\n'),
+                             ('cut off', f'package:{COMMUNITY}\n')):
+            with self.subTest(name):
+                tv = TV(installed=('com.ownyourtv.launcher', COMMUNITY), home=COMMUNITY + '/com.gathin.tvhome.MainActivity')
+                real = tv.shell
+                tv.shell = lambda command, read_timeout_s=None: (
+                    answer if command.startswith('pm list packages') else real(command, read_timeout_s))
+                code, done, stderr = self.run_main(tv, {})
+                self.assertEqual((code, done), (2, []))
+                self.assertIn('could not ask the TV which OwnYourTV it has', stderr)
+                self.assertIn('Nothing was restarted', stderr)
+                self.assertNotIn('Theme restart failed', stderr)
+                self.assertTrue(tv.closed)
+
+    def test_both_apps_and_home_on_neither_restart_nothing(self):
+        tv = TV(installed=('com.ownyourtv.launcher', COMMUNITY), home='com.google.android.apps.tv.launcherx/.Home')
+        code, done, stderr = self.run_main(tv, {})
+        self.assertEqual((code, done), (2, []))
+        self.assertIn('Both OwnYourTV apps are on this TV', stderr)
+        self.assertIn('Nothing was restarted', stderr)
+        self.assertNotIn('Theme restart failed', stderr)
+        self.assertTrue(tv.closed)
 
 
 class RemoteCycle(unittest.TestCase):

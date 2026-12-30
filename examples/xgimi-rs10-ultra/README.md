@@ -1,12 +1,14 @@
 # XGIMI RS10 Ultra projector (Android 9)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on an XGIMI RS10 Ultra projector (`ro.product.model=XGIMI TV`, `ro.product.device=pig_chivalrous`)
 on the MediaTek m7642 board, Android 9 / SDK 28, build `PPR2.180905.006.A1` (`xgimi10101741`), China
 GMUI 6 firmware. 4 GB RAM (`dumpsys meminfo` reports 3,714,636 kB total), 106 packages, none disabled
 from the factory.
 
 **How much testing is behind it:** one session on 2026-10-31 with four reboots, not the several days
-[CONTRIBUTING](../../CONTRIBUTING.md) asks for. Every package was applied in five batches with a
+[CONTRIBUTING](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md) asks for. Every package was applied in five batches with a
 screenshot between them; the launcher, HDMI 1/2, Settings, Wi-Fi and the app library were checked after
 the reboot.
 
@@ -63,7 +65,7 @@ tools\disable.ps1 -TvHost <tv ip> examples\xgimi-rs10-ultra\debloat.txt
 Install the launcher after the list. The stock home is disabled by the install script, not by the list:
 
 ```sh
-TV_HOST=<tv ip> HOME_KEY_SERVICE=1 RESTORE_KEY_SERVICES=1 STOCK_LAUNCHER=com.xgimi.home launcher/build-and-install.sh
+TV_HOST=<tv ip> HOME_KEY_SERVICE=1 STOCK_LAUNCHER=com.xgimi.home launcher/build-and-install.sh
 ```
 
 `stock_home_redirect=com.xgimi.home` in `config.json` and `HOME_KEY_SERVICE=1` hold Home:
@@ -109,7 +111,7 @@ GMUI 6 drops `com.gathin.tvhome/.HomeKeyService` from `enabled_accessibility_ser
 re-adds it from a BOOT_COMPLETED receiver. Without that helper, after a reboot re-enable it over ADB:
 
 ```sh
-settings put secure enabled_accessibility_services "com.xgimi.duertts/com.xgimi.duertts.MonitorService:com.gathin.tvhome/.HomeKeyService"
+settings put secure enabled_accessibility_services "com.xgimi.duertts/com.xgimi.duertts.MonitorService:com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService"
 settings put secure accessibility_enabled 1
 ```
 

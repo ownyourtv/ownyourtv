@@ -16,6 +16,10 @@ and a package the record calls absent that is installed and enabled now. Undo th
 It compares the TV with the list, not the record: the record holds what the TV looked like *before*
 cleanup, which is what restore needs, while the target here is the list itself.
 
+OwnYourTV: the launcher is either of the project's two application IDs, the official app's and a community
+build's (tools/recovery.py's CUSTOM_LAUNCHERS). Home on either is not drift. With both installed and Home on
+neither, --fix stops and asks for the [launcher package] argument: it never moves Home from one to the other.
+
 --fix runs the same safety checks as disable.sh before it disables anything (the Wi-Fi network
 setupwraith owns, the packages under the HDMI/AV inputs), because a firmware update is exactly the
 moment those come back into play: the update can turn setupwraith back on for a TV whose network it
@@ -26,7 +30,7 @@ Exit codes: 0 in sync (or fixed), 1 drift, an incomplete fix, or packages a safe
 a --fix may be partial, and the next check says what is left), a run with no TV_HOST set or no ADB
 client to read the TV with, or the command line asked for something this script does not do, which
 includes naming a launcher the TV does not have: not installed, or installed with no HOME activity
-(a disabled launcher, or an app that is not one). That last one matters: README.md tells an owner to
+(a disabled launcher, or an app that is not one). That last one matters: docs/firmware-updates.md tells an owner to
 run this from a weekly job and hear about it on exit 1, so a mistyped flag must not come back as
 drift, nor a mistyped launcher as "nothing drifted" or as drift no --fix can clear. A recovery record
 --fix cannot read or update is 2 as well, with nothing changed on the TV.
@@ -115,18 +119,34 @@ def launcher_to_use(dev, listed, preferred=None):
                   and not FALLBACK_HOME_RE.search(c) and not FACTORY_HOME_RE.search(home_of(c))]
     if not candidates:
         return None
-    own = [c for c in candidates if home_of(c) == recovery.CUSTOM_LAUNCHER]
+    own = [c for c in candidates if home_of(c) in recovery.CUSTOM_LAUNCHERS]
+    both = sorted({home_of(c) for c in own})
+    if len(both) > 1:
+        # OwnYourTV: both of this project's launchers answer HOME and Home is on neither. Which one the
+        # owner uses is not for --fix to guess, and it never moves Home from one of them to the other.
+        raise SystemExit(f"Home: both OwnYourTV launchers are installed ({' and '.join(both)}) and Home is on "
+                         f"neither, so --fix does not choose between them. Run it again with the one Home "
+                         f"should be on: check.py --fix <debloat list> <launcher package>. Nothing was "
+                         f"changed on the TV.")
     return own[0] if own else candidates[0]
 
 
-def expected_launcher(installed, preferred=None):
+def expected_launcher(installed, preferred=None, home=None):
     """The package Home should be on: the one asked for, else this repo's when it is installed.
 
     None when neither is installed: debloat without a launcher, where the stock launcher on Home is
     the intended state and only a Home on a listed package (or no Home at all) is drift.
+
+    OwnYourTV: this repo's launcher is either of its two application IDs (recovery.CUSTOM_LAUNCHERS). With
+    both installed, Home on either one is where it should be; with Home on neither, the answer names both
+    ("<one> or <other>"), which no Home matches, and --fix asks which one (launcher_to_use).
     """
-    wanted = preferred or recovery.CUSTOM_LAUNCHER
-    return wanted if wanted in installed else None
+    if preferred:
+        return preferred if preferred in installed else None
+    ours = [name for name in recovery.CUSTOM_LAUNCHERS if name in installed]
+    if home_of(home) in ours:
+        return home_of(home)
+    return " or ".join(ours) or None
 
 
 def inspect(dev, listed, preferred=None):
@@ -137,7 +157,7 @@ def inspect(dev, listed, preferred=None):
     # Home on a package the list disables is drift, and so is Home anywhere but the launcher we
     # expect: build-and-install.sh disables the stock launcher instead of naming it in the list, so
     # an update that turns it back on and hands it Home matches no line of the list at all (#434).
-    expected = expected_launcher(installed, preferred)
+    expected = expected_launcher(installed, preferred, home)
     home_drifted = (home is None or home_of(home) in set(listed)
                     or (expected is not None and home_of(home) != expected))
     return installed, disabled, home, back_on, gone, home_drifted, expected

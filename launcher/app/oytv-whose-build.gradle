@@ -1,0 +1,324 @@
+// OwnYourTV: whose build this is. Applied at the top of build.gradle, which reads the result of
+// oytvWhoseBuildHere() for the application id, the key (or that nothing signs), two of the ad SDK's six settings and
+// whether to declare two more.
+//
+//   -PoytvOfficial=true   the official build: application id com.ownyourtv.launcher, signed with the release key
+//                         (~/.ownyourtv/keystore.properties, or the file -PoytvKeystoreProperties names), whose
+//                         certificate must be the one in launcher/release-cert.sha256; no debug variant.
+//   -PoytvOfficial=true -PoytvUnsigned=true
+//                         the official build without a signature, for comparing a release with its source: everything
+//                         as in the official build, but no key is read (neither ~/.ownyourtv nor release-cert.sha256
+//                         is needed) and none may be given. No TV installs an unsigned APK.
+//   (default, or =false)  a community build: application id com.ownyourtv.launcher.community, or the one
+//                         -PlauncherApplicationId names (never the official one); signed with the debug key, or
+//                         the key -PoytvKeystoreProperties names (never ours). ~/.ownyourtv is not read.
+//
+// The release key's properties file holds storeFile (relative to that file), storePassword, keyAlias, keyPassword.
+// A key handed in another way (-Pandroid.injected.signing.*, Android Studio's "signed APK" dialog) overrides the
+// build's own choice: the official build stops, a community build stops when that key is ours.
+//
+// The live values. When none of -PoytvAdServer, -PoytvPlatform and -PoytvAdChannel is given (given empty counts as
+// given), the official build takes the platform and the sponsored screensaver's switch from
+// launcher/release-platform.txt and release-ad-screensaver.txt, and names no ad server and no channel: the ad SDK
+// carries its own, and they hold when the app declares none. As soon as one is given no live file is read and the
+// settings are as given, as in a community build, which always declares its ad server and channel, the empty ones
+// too (no ad server: no ads). A build that takes the live values stops when it is also given the test flag or
+// cleartext (a test build names its server; each of the two is then absent or exactly false, anything else stops) or
+// -PoytvAdScreensaver (the file decides it). Each live file is checked as
+// tools/release/release.py checks it (tests/test_whose_build.py holds the two equal). A community build never
+// reads them.
+//
+// oytvWhoseBuild is the decision itself, with no reading of its own: what it needs to read comes in as closures,
+// called only when the decision needs them (so a community build never reads a live file or ~/.ownyourtv).
+// It needs no Android plugin: tests/test_whose_build.py applies this file to a plain project.
+
+def OFFICIAL_ID = 'com.ownyourtv.launcher'
+def COMMUNITY_ID = 'com.ownyourtv.launcher.community'
+// The same form as tools/release/release.py's LIVE_ADDRESS (a whole-line match). An address is
+// https://, a host of labels joined by single dots (each 1 to 63 letters, digits and hyphens, no hyphen at
+// either end), and perhaps a port from 1 to 65535 with no leading zero; nothing after.
+def LIVE_ADDRESS = 'https://[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?'
+def LIVE_FILES = [platform: 'release-platform.txt', adScreensaver: 'release-ad-screensaver.txt']
+def ADDRESS_SETTINGS = ['oytvAdServer', 'oytvPlatform', 'oytvAdChannel']
+def INJECTED_STORE = 'android.injected.signing.store.file'
+def INJECTED_PASSWORD = 'android.injected.signing.store.password'
+def INJECTED_ALIAS = 'android.injected.signing.key.alias'
+def INJECTED_KEY_PASSWORD = 'android.injected.signing.key.password'
+// Every Gradle property the decision reads (tests/test_whose_build.py holds this list complete).
+def SETTINGS = ['oytvOfficial', 'oytvUnsigned', 'launcherApplicationId', 'oytvKeystoreProperties', 'oytvAdServer',
+                'oytvPlatform', 'oytvAdChannel', 'oytvAdTest', 'oytvAllowCleartext', 'oytvAdScreensaver',
+                INJECTED_STORE, INJECTED_PASSWORD, INJECTED_ALIAS, INJECTED_KEY_PASSWORD]
+// How a stop message names the official setting and the unsigned one, wherever each was given.
+def OFFICIAL_SETTING = ('oytvOfficial=true (given with -P, in a gradle.properties file or in the environment as '
+        + 'ORG_GRADLE_PROJECT_oytvOfficial)')
+def UNSIGNED_SETTING = ('oytvUnsigned=true (given with -P, in a gradle.properties file or in the environment as '
+        + 'ORG_GRADLE_PROJECT_oytvUnsigned)')
+// A release certificate's fingerprint, as launcher/release-cert.sha256 must hold it.
+def CERTIFICATE = '[0-9a-f]{64}'
+
+// What Python's str.strip() removes, so that a line is trimmed exactly as tools/release/release.py trims it: Java's
+// whitespace, and four characters Java does not count (no-break spaces and the next-line control).
+def isPythonSpace = { char ch -> Character.isWhitespace(ch) || ((int) ch) in [0x85, 0xA0, 0x2007, 0x202F] }
+def pythonStrip = { String line ->
+    int start = 0, end = line.length()
+    while (start < end && isPythonSpace(line.charAt(start))) start++
+    while (end > start && isPythonSpace(line.charAt(end - 1))) end--
+    line.substring(start, end)
+}
+
+// A line as it can be shown anywhere: what is not printable ASCII (a byte-order mark, say) as <U+FEFF>.
+def shownLine = { String line ->
+    line.collect { String ch -> (ch >= ' ' && ch <= '~') ? ch : String.format('<U+%04X>', (int) ch.charAt(0)) }.join('')
+}
+
+// The SHA-256 of the certificate under {alias} in the key store {store}, as lower-case hex: the fingerprint
+// apksigner prints for an APK signed with that key, and the form of launcher/release-cert.sha256.
+// The store's bytes are read here, by Groovy, so that Gradle sees the read: with the configuration cache a key store
+// replaced in place then invalidates the cache instead of being trusted from the last run.
+ext.oytvCertificateOf = { File store, String storePassword, String alias ->
+    if (!store.isFile()) throw new GradleException("OwnYourTV: the key store $store does not exist.")
+    byte[] bytes = store.bytes
+    def keyStore
+    try {
+        // A JKS store starts with 0xFEEDFEED; anything else is read as PKCS12, the JDK's default since 9.
+        boolean jks = bytes.length >= 4 && (bytes[0] & 0xFF) == 0xFE && (bytes[1] & 0xFF) == 0xED
+                && (bytes[2] & 0xFF) == 0xFE && (bytes[3] & 0xFF) == 0xED
+        keyStore = java.security.KeyStore.getInstance(jks ? 'JKS' : 'PKCS12')
+        keyStore.load(new ByteArrayInputStream(bytes), (storePassword ?: '').toCharArray())
+    } catch (Exception e) {
+        throw new GradleException("OwnYourTV: the key store $store cannot be opened (${e.class.simpleName}): is "
+                + "the store password right?")
+    }
+    def certificate = alias == null ? null : keyStore.getCertificate(alias)
+    if (certificate == null) {
+        throw new GradleException("OwnYourTV: the key store $store holds no certificate under the alias '$alias'.")
+    }
+    java.security.MessageDigest.getInstance('SHA-256').digest(certificate.encoded).encodeHex().toString()
+}
+
+// A key's properties file, read: [storeFile, storePassword, keyAlias, keyPassword], storeFile relative to the
+// properties file; null when there is no such file.
+ext.oytvReadKeystore = { File where ->
+    if (!where.isFile()) return null
+    def props = new Properties()
+    where.withInputStream { props.load(it) }
+    def store = new File(props.getProperty('storeFile', ''))
+    [storeFile: store.absolute ? store : new File(where.parentFile, store.path),
+     storePassword: props.getProperty('storePassword'), keyAlias: props.getProperty('keyAlias'),
+     keyPassword: props.getProperty('keyPassword')]
+}
+
+// The decision. {given}:
+//   settings                   the Gradle properties given, by name (a property given empty is there, as '')
+//   releaseCertificate         launcher/release-cert.sha256's line, or null when there is none
+//   defaultKeystoreProperties  ~/.ownyourtv/keystore.properties as a File (read only by the signed official build)
+//   liveLine                   { String fileName -> the live file's line, or null when it does not exist }
+//   keystore                   { File -> what oytvReadKeystore gives }
+//   certificateOf              { File store, String storePassword, String alias -> what oytvCertificateOf gives }
+// The result: official (boolean), unsigned (boolean: the official build without a signature), applicationId, key (null
+// for the debug key and when unsigned, else oytvReadKeystore's map with its certificate), live (whether the build takes
+// the live values), values (each as the resource gets it: [platform, adScreensaver] when live, the ad server and
+// channel then being the SDK's own; else [platform, adServer, adChannel, adScreensaver]), description (what the build
+// is and which key really signs, or that none does).
+// Anything that must not be built throws a GradleException that says what to do.
+ext.oytvWhoseBuild = { Map given ->
+    Map settings = given.settings ?: [:]
+    def stop = { String why -> throw new GradleException('OwnYourTV: ' + why) }
+    def releaseLine = given.releaseCertificate == null ? null : pythonStrip(given.releaseCertificate).toLowerCase()
+    // The release key's fingerprint, whenever a key has to be compared with it. A line of any other form stops the
+    // build: no certificate would ever equal it, and "not ours" would then hold for the release key too.
+    def release = { String what ->
+        if (!releaseLine) {
+            stop("launcher/release-cert.sha256 is missing or empty, so the build cannot tell whether $what is the "
+                    + 'release key.')
+        }
+        if (!(releaseLine ==~ CERTIFICATE)) {
+            stop("launcher/release-cert.sha256 must hold the release key's certificate fingerprint, 64 characters of "
+                    + "0-9a-f, and holds '${shownLine(releaseLine)}', so the build cannot tell whether $what is the "
+                    + 'release key.')
+        }
+        releaseLine
+    }
+
+    def officialSetting = settings.oytvOfficial
+    if (officialSetting != null && !(officialSetting in ['true', 'false'])) {
+        stop("the setting oytvOfficial (given with -P, in a gradle.properties file or in the environment) must be "
+                + "true or false, and is '${shownLine(officialSetting)}'. Without it the build is a community build.")
+    }
+    boolean official = officialSetting == 'true'
+
+    // The official build without a signature is what anyone can build to compare with a release. It takes no key,
+    // whichever way one is given.
+    def unsignedSetting = settings.oytvUnsigned
+    if (unsignedSetting != null && !(unsignedSetting in ['true', 'false'])) {
+        stop("the setting oytvUnsigned (given with -P, in a gradle.properties file or in the environment) must be "
+                + "true or false, and is '${shownLine(unsignedSetting)}'. Without it the release APK is signed.")
+    }
+    boolean unsigned = unsignedSetting == 'true'
+    if (unsigned && !official) {
+        stop("$UNSIGNED_SETTING is for the official build only, to compare it with a release: add "
+                + '-PoytvOfficial=true, or leave out oytvUnsigned=true (a community build is signed with the debug key '
+                + 'or a key of its own).')
+    }
+    if (unsigned && settings.containsKey('oytvKeystoreProperties')) {
+        stop("the official build asked for with $UNSIGNED_SETTING has no signature and takes no key, and a key was "
+                + 'named with -PoytvKeystoreProperties: leave out one of the two.')
+    }
+    if (unsigned && settings.containsKey(INJECTED_STORE)) {
+        stop("the official build asked for with $UNSIGNED_SETTING has no signature and takes no key, and a key was "
+                + "handed in through -P$INJECTED_STORE (Android Studio's \"signed APK\" dialog does that). Build it "
+                + 'from the command line, without that key.')
+    }
+
+    // A community build's key must not be ours.
+    def ours = { String certificate, String what ->
+        if (certificate == release(what)) {
+            stop("$what is the release key, which signs only the official build: build with $OFFICIAL_SETTING, "
+                    + 'or sign this community build with another key (or with none: the debug key).')
+        }
+    }
+
+    String applicationId
+    Map key = null
+    String signer
+    if (official) {
+        if (settings.containsKey('launcherApplicationId')) {
+            stop("the official build, asked for with $OFFICIAL_SETTING, is always $OFFICIAL_ID: leave out "
+                    + '-PlauncherApplicationId, or build a community build (without oytvOfficial=true) under that id.')
+        }
+        applicationId = OFFICIAL_ID
+        if (settings.containsKey(INJECTED_STORE)) {
+            stop("the official build, asked for with $OFFICIAL_SETTING, is signed with the release key only, and "
+                    + "a key was handed in through -P$INJECTED_STORE (Android Studio's \"signed APK\" dialog does "
+                    + 'that). Build the official build from the command line, or take oytvOfficial=true away.')
+        }
+        if (!unsigned) {
+            def named = settings.oytvKeystoreProperties
+            def where = named != null ? new File(named) : given.defaultKeystoreProperties
+            key = given.keystore.call(where)
+            if (key == null) {
+                stop(named != null ? "-PoytvKeystoreProperties names $where, which does not exist."
+                        : "the official build, asked for with $OFFICIAL_SETTING, is signed with the release key, and "
+                        + "this PC has none: $where does not exist (or name its properties file with "
+                        + '-PoytvKeystoreProperties=<file>). '
+                        + 'Without oytvOfficial=true the build is a community build under the debug key. '
+                        + 'To build the official app without a signature, for comparing with a release, add '
+                        + '-PoytvUnsigned=true.')
+            }
+            def ourCertificate = release('the key of ' + where)
+            key.certificate = given.certificateOf.call(key.storeFile, key.storePassword, key.keyAlias)
+            if (key.certificate != ourCertificate) {
+                stop("the official build is signed with the release key, and the key of $where is another one (its "
+                        + "certificate is ${key.certificate}, launcher/release-cert.sha256 says $ourCertificate).")
+            }
+            signer = "the release key (certificate ${key.certificate})"
+        }
+    } else {
+        if (settings.containsKey('launcherApplicationId')) {
+            applicationId = settings.launcherApplicationId
+            if (applicationId == OFFICIAL_ID) {
+                stop("$OFFICIAL_ID is the official build's id, and a community build never has it: name another "
+                        + "with -PlauncherApplicationId, or leave it out for $COMMUNITY_ID.")
+            }
+            if (!applicationId.trim()) {
+                stop('-PlauncherApplicationId is empty: name an application id, or leave it out.')
+            }
+        } else {
+            applicationId = COMMUNITY_ID
+        }
+        def named = settings.oytvKeystoreProperties
+        if (named != null) {
+            def where = new File(named)
+            key = given.keystore.call(where)
+            if (key == null) stop("-PoytvKeystoreProperties names $where, which does not exist.")
+            key.certificate = given.certificateOf.call(key.storeFile, key.storePassword, key.keyAlias)
+            ours(key.certificate, "the key of $where")
+            signer = "the key of $where (certificate ${key.certificate})"
+        } else {
+            signer = 'the debug key'
+        }
+    }
+    if (settings.containsKey(INJECTED_STORE)) {   // only a community build gets here
+        // The Android plugin takes a key handed in only with all four; with three it signs with the build's own.
+        [INJECTED_PASSWORD, INJECTED_ALIAS, INJECTED_KEY_PASSWORD].each { name ->
+            if (!settings.containsKey(name)) stop("-P$INJECTED_STORE is given without -P$name.")
+        }
+        def store = new File(settings[INJECTED_STORE])
+        def certificate = given.certificateOf.call(store, settings[INJECTED_PASSWORD], settings[INJECTED_ALIAS])
+        ours(certificate, "the key handed in through -P$INJECTED_STORE ($store)")
+        signer = "the key handed in through -P$INJECTED_STORE, $store (certificate $certificate)"
+    }
+
+    boolean live = official && !ADDRESS_SETTINGS.any { settings.containsKey(it) }
+    Map values
+    if (live) {
+        // The test flag and cleartext are each absent or exactly false here. build.gradle reads them with
+        // Boolean.parseBoolean, which takes anything but "true" in any case as false: -PoytvAdTest=1, =yes or = would
+        // otherwise make a real production build without a word.
+        ['oytvAdTest', 'oytvAllowCleartext'].each { name ->
+            def value = settings[name]
+            if (value == 'true') {
+                stop('this official build would take the live addresses (no -PoytvAdServer, -PoytvPlatform or '
+                        + '-PoytvAdChannel is given) and it is a test build (-PoytvAdTest or -PoytvAllowCleartext): '
+                        + 'a test build names its server. Give the test server\'s -PoytvAdServer (and -PoytvPlatform, '
+                        + '-PoytvAdChannel), or type the live ones to test against live on purpose.')
+            }
+            if (value != null && value != 'false') {
+                stop("the setting $name (given with -P, in a gradle.properties file or in the environment) must be "
+                        + "true or false, and is '${shownLine(value)}'. This official build takes the live values, so "
+                        + 'leave it out or give false; a test build gives true and names its server (-PoytvAdServer).')
+            }
+        }
+        if (settings.containsKey('oytvAdScreensaver')) {
+            stop('this official build takes the live values, and the sponsored screensaver\'s switch is one of '
+                    + 'them (launcher/release-ad-screensaver.txt): leave out -PoytvAdScreensaver, or give the '
+                    + 'addresses too.')
+        }
+        def address = 'one https address (https://host, perhaps a port, no path)'
+        def checked = { String field, String what, String pattern, String form ->
+            def name = LIVE_FILES[field]
+            def line = given.liveLine.call(name)
+            if (line == null) {
+                stop("launcher/$name does not exist, so there is no live $what: give the addresses on the command "
+                        + 'line (-PoytvAdServer, -PoytvPlatform, -PoytvAdChannel), or restore the file.')
+            }
+            line = pythonStrip(line)
+            if (!(line ==~ pattern)) stop("launcher/$name must hold $form, and holds '${shownLine(line)}'.")
+            line
+        }
+        values = [platform: checked('platform', 'platform address', LIVE_ADDRESS, address),
+                  adScreensaver: checked('adScreensaver', 'screensaver switch', 'true|false', 'true or false')]
+    } else {
+        // The rules of build.gradle's resValue lines when no live value is taken.
+        values = [platform: settings.containsKey('oytvPlatform') ? settings.oytvPlatform
+                          : (settings.oytvAdServer ?: ''),
+                  adServer: settings.oytvAdServer ?: '',
+                  adChannel: settings.oytvAdChannel ?: '',
+                  adScreensaver: String.valueOf(Boolean.parseBoolean(settings.oytvAdScreensaver ?: 'false'))]
+    }
+
+    def which = official ? 'official build' : 'community build'
+    def from = official ? (live ? ', the live values' : ', the values given on the command line') : ''
+    def signed = unsigned ? 'release APK unsigned, for checking a release against the source'
+            : "release APK signed with $signer"
+    [official: official, unsigned: unsigned, applicationId: applicationId, key: key, live: live, values: values,
+     description: "$which $applicationId$from; $signed".toString()]
+}
+
+// The decision for this project: its Gradle properties, its launcher/ files, this PC's ~/.ownyourtv.
+ext.oytvWhoseBuildHere = { ->
+    def lineOf = { File file -> file.isFile() ? file.getText('UTF-8') : null }
+    def settings = [:]
+    SETTINGS.each { name ->
+        def value = providers.gradleProperty(name).getOrNull()
+        if (value != null) settings[name] = value
+    }
+    oytvWhoseBuild([
+            settings: settings,
+            releaseCertificate: lineOf(rootProject.file('release-cert.sha256')),
+            defaultKeystoreProperties: new File(System.getProperty('user.home'), '.ownyourtv/keystore.properties'),
+            liveLine: { String name -> lineOf(rootProject.file(name)) },
+            keystore: oytvReadKeystore,
+            certificateOf: oytvCertificateOf,
+    ])
+}

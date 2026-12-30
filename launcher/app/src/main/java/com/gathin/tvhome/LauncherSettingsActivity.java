@@ -14,6 +14,15 @@ import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import com.ownyourtv.sdk.AdvertisingRow;
+import com.ownyourtv.launcher.EarningsRow;
+import com.ownyourtv.sdk.OwnYourTvSdk;
+import com.ownyourtv.launcher.HomeSetupRow;
+import com.ownyourtv.launcher.HomeTemplateChoice;
+import com.ownyourtv.launcher.RecoveryCodeRow;
+import com.ownyourtv.launcher.RichChoices;
+import com.ownyourtv.launcher.UpdateRow;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +48,12 @@ public final class LauncherSettingsActivity extends Activity {
     private TextView advancedChoice;
     private TextView followThemeChoice;
     private TextView openOnStartChoice;
+    private HomeTemplateChoice homeTemplate;   // OwnYourTV: the Home layout row
+    private AdvertisingRow adLevel;   // OwnYourTV: the Advertising row
+    private RecoveryCodeRow recoveryCode;   // OwnYourTV: the Recovery code row
+    private EarningsRow earningsRow;   // OwnYourTV: the Earnings row
+    private HomeSetupRow homeSetupRow;   // OwnYourTV: the Set up as Home row
+    private UpdateRow updateRow;   // OwnYourTV: the Software update row
     private int columns;
     private int rowsBelowDock;
     private int dockOpacity;
@@ -50,6 +65,7 @@ public final class LauncherSettingsActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_launcher_settings);
+        com.ownyourtv.launcher.SettingsFocusRoom.keep(this);   // OwnYourTV: a focused row keeps room from the screen's edges
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         Config config = Config.load(this);
         View reorderChoice = findViewById(R.id.reorderChoice);
@@ -72,7 +88,7 @@ public final class LauncherSettingsActivity extends Activity {
             columnChoices[i].setOnClickListener(v -> {
                 if (columns == value) return;
                 columns = value;
-                choices.edit().putInt("columns", value).apply();
+                choices.edit().putInt(homeTemplate.columnsKey("columns"), value).apply();   // OwnYourTV: Rich's own
                 changed();
                 refresh();
             });
@@ -84,7 +100,7 @@ public final class LauncherSettingsActivity extends Activity {
             rowChoices[i].setOnClickListener(v -> {
                 if (rowsBelowDock == value) return;
                 rowsBelowDock = value;
-                choices.edit().putInt(Config.ROWS_BELOW_DOCK_KEY, value).apply();
+                choices.edit().putInt(homeTemplate.rowsBelowKey(Config.ROWS_BELOW_DOCK_KEY), value).apply();   // OwnYourTV
                 changed();
                 refresh();
             });
@@ -113,6 +129,20 @@ public final class LauncherSettingsActivity extends Activity {
                 refresh();
             });
         }
+        // OwnYourTV: Home layout. A change rebuilds Home and reads the choices again, since Rich has its own columns
+        // and rows (the two rows above save to the chosen template's keys); the ad fetch follows it in onPause.
+        homeTemplate = new HomeTemplateChoice(choices,
+                new TextView[]{findViewById(R.id.oytv_home_clean), findViewById(R.id.oytv_home_rich)},
+                () -> { changed(); reloadChoices(); refresh(); });
+        // OwnYourTV: Advertising, saved apart from these choices. A change rebuilds Home with the new level.
+        adLevel = new AdvertisingRow(this, findViewById(R.id.oytv_ad_level_label), new TextView[]{
+                findViewById(R.id.oytv_ad_level_off), findViewById(R.id.oytv_ad_level_light),
+                findViewById(R.id.oytv_ad_level_balanced), findViewById(R.id.oytv_ad_level_increased)},
+                findViewById(R.id.oytv_ad_level_hint), () -> { changed(); refresh(); });
+        recoveryCode = new RecoveryCodeRow(this, findViewById(R.id.oytv_recovery_code_row));   // OwnYourTV
+        earningsRow = new EarningsRow(this, findViewById(R.id.oytv_earnings_row));   // OwnYourTV
+        homeSetupRow = new HomeSetupRow(this, findViewById(R.id.oytv_home_setup_row));   // OwnYourTV
+        updateRow = new UpdateRow(this, findViewById(R.id.oytv_update_row));   // OwnYourTV
         // Mirror text alignment without globally opting the launcher into RTL. Numeric rows
         // still need explicit ordering in Android's no-supportsRtl compatibility mode.
         if (getResources().getBoolean(R.bool.rtl_menu_bar))
@@ -122,6 +152,20 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(rowChoices);
             reverseRow(dockChoices);
             reverseRow(clockChoices);
+            reverseRow(homeTemplate.buttons());   // OwnYourTV
+            // OwnYourTV: the caption is not translated yet, so its own text direction would leave it on the left.
+            ((TextView) findViewById(R.id.oytv_home_layout_label)).setGravity(android.view.Gravity.RIGHT);
+            reverseRow(adLevel.buttons());   // OwnYourTV: the same for the Advertising row
+            ((TextView) findViewById(R.id.oytv_ad_level_label)).setGravity(android.view.Gravity.RIGHT);
+            ((TextView) findViewById(R.id.oytv_ad_level_hint)).setGravity(android.view.Gravity.RIGHT);
+            ((TextView) findViewById(R.id.oytv_recovery_code_row))   // OwnYourTV
+                    .setGravity(android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL);
+            ((TextView) findViewById(R.id.oytv_earnings_row))   // OwnYourTV
+                    .setGravity(android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL);
+            ((TextView) findViewById(R.id.oytv_home_setup_row))   // OwnYourTV
+                    .setGravity(android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL);
+            ((TextView) findViewById(R.id.oytv_update_row))   // OwnYourTV
+                    .setGravity(android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL);
         }
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
@@ -155,16 +199,11 @@ public final class LauncherSettingsActivity extends Activity {
         followThemeChoice = findViewById(R.id.followThemeChoice);
         followThemeChoice.setOnClickListener(v -> {
             if (!hasOnTvChoices()) return;
+            RichChoices.forget(choices);   // OwnYourTV: Rich's columns and rows back to their defaults too
             choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
                     .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
                     .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY).commit();
-            Config current = Config.load(this);
-            columns = current.columns;
-            rowsBelowDock = current.rowsBelowDock;
-            dockOpacity = current.dockOpacity;
-            clockFormat = current.clockFormat;
-            animations = current.animations;
-            advancedEffects = current.animations && current.advancedEffects;
+            reloadChoices();
             changed();
             refresh();
         });
@@ -173,8 +212,43 @@ public final class LauncherSettingsActivity extends Activity {
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
         refresh();
-        if (config.launcherSettingsButton) reorderChoice.requestFocus();
-        else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
+        homeTemplate.requestFocus();   // OwnYourTV: the first row
+    }
+
+    // OwnYourTV: back from setup or the recovery-code page, the level, its hint and the Recovery code row may have
+    // changed.
+    @Override
+    protected void onResume() {
+        super.onResume();
+        adLevel.reload();
+        recoveryCode.refresh();
+        earningsRow.refresh();   // OwnYourTV
+        homeSetupRow.refresh();   // OwnYourTV
+        updateRow.refresh();   // OwnYourTV
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        OwnYourTvSdk.settingsLeft(this);   // OwnYourTV: the ad fetch follows the Home layout left with, once
+    }
+
+    // OwnYourTV: the Software update row stops listening for the end of a check it asked for.
+    @Override
+    protected void onDestroy() {
+        updateRow.stop();   // OwnYourTV
+        super.onDestroy();
+    }
+
+    /** The choices as Config reads them now: after Follow theme, or a Home layout change (OwnYourTV). */
+    private void reloadChoices() {
+        Config current = Config.load(this);
+        columns = current.columns;
+        rowsBelowDock = current.rowsBelowDock;
+        dockOpacity = current.dockOpacity;
+        clockFormat = current.clockFormat;
+        animations = current.animations;
+        advancedEffects = current.animations && current.advancedEffects;
     }
 
     private void reverseRow(TextView[] views) {
@@ -285,6 +359,24 @@ public final class LauncherSettingsActivity extends Activity {
                 choices.getLong(Config.SETTINGS_REVISION_KEY, 0) + 1).apply();
     }
 
+    // OwnYourTV: for com.ownyourtv.launcher (its own dialogs, and LauncherHost for the SDK's pages), which cannot reach
+    // this package's LauncherLocale and Config. The same as attachBaseContext above and changed() without its result.
+    /** {@code base} in the launcher's configured language (LauncherLocale), for an activity's attachBaseContext. */
+    public static android.content.Context localized(android.content.Context base) {
+        return LauncherLocale.wrap(base);
+    }
+
+    /** The TV's Settings as the Settings row above and Home open them (SystemSettings), for "Set up as Home". */
+    public static Intent systemSettings(android.content.Context context) {
+        return SystemSettings.intent(context, Settings.ACTION_SETTINGS);
+    }
+
+    /** A choice was saved outside this page: Home rebuilds when it next resumes, as after changed(). */
+    public static void noteChange(android.content.Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
+        prefs.edit().putLong(Config.SETTINGS_REVISION_KEY, prefs.getLong(Config.SETTINGS_REVISION_KEY, 0) + 1).apply();
+    }
+
     private void setAdvanced(boolean enabled) {
         advancedEffects = enabled;
         choices.edit().putBoolean("advanced_effects", enabled).apply();
@@ -318,13 +410,16 @@ public final class LauncherSettingsActivity extends Activity {
                         : getString(R.string.wallpaper_theme_default)));
         openOnStartChoice.setText(getString(R.string.open_on_start_state, openOnStartLabel()));
         followThemeChoice.setSelected(!hasOnTvChoices());
+        homeTemplate.refresh();   // OwnYourTV
+        adLevel.refresh();   // OwnYourTV
     }
 
     private boolean hasOnTvChoices() {
         return choices.contains("columns") || choices.contains(Config.ROWS_BELOW_DOCK_KEY)
                 || choices.contains("animations") || choices.contains("advanced_effects")
                 || choices.contains(Config.WALLPAPER_CHOICE_KEY) || choices.contains(Config.DOCK_OPACITY_KEY)
-                || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY);
+                || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY)
+                || RichChoices.anySaved(choices);   // OwnYourTV
     }
 
     private void open(Intent intent) {

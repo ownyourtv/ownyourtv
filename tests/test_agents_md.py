@@ -1,10 +1,10 @@
-"""Keeps AGENTS.md honest: every path it names exists, and its numbers match the files they come from.
+"""Keeps our AGENTS.md honest: every path it names exists, and its ids, numbers and commands are the real ones.
 
-The workflows in docs/workflows/ hold the recipes AGENTS.md used to carry, so their paths are checked
-the same way: words in backticks from the repository root, links from the workflow's own folder.
+The workflows in docs/workflows/ hold the recipes AGENTS.md lists, so their paths are checked the same
+way: words in backticks from the repository root, links from the workflow's own folder.
 
-Coding agents follow AGENTS.md to the letter, so a renamed file or a moved gate turns into a confident
-wrong instruction. A path is anything in a link or in backticks that has a slash or a file extension;
+Coding agents follow AGENTS.md to the letter, so a renamed file or a wrong application id turns into a
+confident wrong instruction. A path is anything in a link or in backticks that has a slash or a file extension;
 templates such as `examples/<brand>-<model>/` and globs are skipped, and so are the local folders
 .gitignore names (`backup/`, `tools/venv`), which a fresh clone does not have yet. A bare file name
 such as `config.json` counts if a file of that name exists somewhere in the repo.
@@ -12,6 +12,7 @@ such as `config.json` counts if a file of that name exists somewhere in the repo
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
 import re
+import sys
 from pathlib import Path
 import unittest
 
@@ -19,8 +20,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 AGENTS = ROOT / "AGENTS.md"
 WORKFLOWS = ROOT / "docs" / "workflows"
-CI = ROOT / ".github" / "workflows" / "ci.yml"
+CONTRIBUTING = ROOT / "CONTRIBUTING.md"
 GRADLE = ROOT / "launcher" / "app" / "build.gradle"
+
+sys.path.insert(0, str(ROOT / "tools"))
+from launcher_package import COMMUNITY, OFFICIAL  # noqa: E402  the two application ids, where the tools keep them
 
 EXTENSION = re.compile(r"\.(md|py|sh|ps1|yml|yaml|gradle|xml|json|txt|jpg|png|java)$")
 TEMPLATE = re.compile(r"[<>*{}$=%]")
@@ -39,7 +43,7 @@ def ignored_prefixes():
 
     An entry only counted as a folder while it ended in `/`, so `tools/venv` - which .gitignore
     writes without one - was never in this list: the check then wanted `tools/venv/bin/pip` to
-    exist, which it does only because CI builds the venv before running the suite. A name whose
+    exist, which it does only on a computer that has made the venv. A name whose
     last part has no extension counts as a folder too, and on Windows that venv's `pip` lives in
     `Scripts/`, not `bin/`.
     """
@@ -115,13 +119,13 @@ class AgentsPathsTest(unittest.TestCase):
     def test_every_workflow_is_listed(self):
         for workflow in sorted(WORKFLOWS.glob("*.md")):
             with self.subTest(workflow=workflow.name):
-                self.assertIn(f"](docs/workflows/{workflow.name})", text(),
-                              f"AGENTS.md's Workflows section has no line for {workflow.name}")
+                self.assertTrue(f"](docs/workflows/{workflow.name})" in text(),
+                                f"AGENTS.md's Recipes section has no line for {workflow.name}")
 
     def test_it_names_paths_at_all(self):
         # A parser that silently finds nothing would make the test above pass for any text.
         paths = [p for _, p in named_paths()]
-        for expected in ("PROMPT.md", "tools/disable.sh", ".github/maintainer/MAINTAINER.md", "examples/README.md"):
+        for expected in ("PROMPT.md", "tools/disable.sh", "docs/building.md", "examples/README.md"):
             self.assertIn(expected, paths)
 
 
@@ -142,14 +146,6 @@ class AgentsSizeTest(unittest.TestCase):
 
 
 class AgentsNumbersTest(unittest.TestCase):
-    def test_apk_gate_matches_ci(self):
-        gate = int(re.search(r'test "\$size" -lt (\d+)', CI.read_text(encoding="utf-8")).group(1))
-        stated = re.findall(r"([\d,]+) B \((\d+) KB\)", text())
-        self.assertTrue(stated, "AGENTS.md no longer states the APK gate as 'N B (N KB)'")
-        for size, kb in stated:
-            self.assertEqual(int(size.replace(",", "")), gate, "AGENTS.md and ci.yml disagree on the APK gate")
-            self.assertEqual(int(kb), gate // 1024, "the KB figure next to the gate is wrong")
-
     def test_min_sdk_matches_build_gradle(self):
         min_sdk = re.search(r"^\s*minSdk\s+(\d+)", GRADLE.read_text(encoding="utf-8"), re.M).group(1)
         stated = re.findall(r"minSdk`?\D{0,6}(\d+)", text())
@@ -157,14 +153,41 @@ class AgentsNumbersTest(unittest.TestCase):
         for value in stated:
             self.assertEqual(value, min_sdk, "AGENTS.md and launcher/app/build.gradle disagree on minSdk")
 
-    def test_commands_are_the_ones_ci_runs(self):
-        ci = CI.read_text(encoding="utf-8")
+    def test_commands_are_the_ones_contributing_gives(self):
+        contributing = CONTRIBUTING.read_text(encoding="utf-8")
         for command in ("tools/venv/bin/python -m unittest discover -s tests -v",
-                        "./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease",
-                        "CLEANYOURTV_STRICT"):
+                        "./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease"):
             with self.subTest(command=command):
-                self.assertIn(command, ci, "ci.yml changed; update AGENTS.md and this test")
-                self.assertIn(command, text(), "AGENTS.md no longer gives the command CI runs")
+                self.assertTrue(command in contributing, f"CONTRIBUTING.md no longer gives `{command}`")
+                self.assertTrue(command in text(), f"AGENTS.md no longer gives `{command}`")
+
+
+class AgentsAppIdsTest(unittest.TestCase):
+    """Two apps of ours can be on one TV, so a command that names the wrong one changes the wrong app."""
+
+    # `com.gathin.tvhome` where a command takes an application id: a package manager or activity manager
+    # argument, or the short component `<id>/.MainActivity`. As the component after an id, as a protocol name
+    # and as the Java package it is right.
+    INHERITED_ID = re.compile(r"(?:am force-stop|pm \S+(?: --user \d+)?|cmd appops \S+|appops \S+)\s+com\.gathin\.tvhome\b"
+                              r"|com\.gathin\.tvhome/")
+
+    def test_it_names_the_ids_the_tools_use(self):
+        for name in (OFFICIAL, COMMUNITY):
+            with self.subTest(id=name):
+                self.assertTrue(f"`{name}`" in text(), f"AGENTS.md no longer names {name}")
+
+    def test_no_command_takes_the_java_package_for_an_application_id(self):
+        self.assertEqual([], self.INHERITED_ID.findall(text()))
+
+    def test_the_reader_of_commands_sees_one(self):
+        for wrong in ("am force-stop com.gathin.tvhome", "pm disable-user --user 0 com.gathin.tvhome",
+                      "am start -n com.gathin.tvhome/.MainActivity"):
+            with self.subTest(command=wrong):
+                self.assertTrue(self.INHERITED_ID.search(wrong))
+        for right in ("com.ownyourtv.launcher/com.gathin.tvhome.MainActivity",
+                      "am force-stop com.ownyourtv.launcher", "the Java package com.gathin.tvhome"):
+            with self.subTest(text=right):
+                self.assertFalse(self.INHERITED_ID.search(right))
 
 
 class AgentsEntryPointsTest(unittest.TestCase):
@@ -174,15 +197,13 @@ class AgentsEntryPointsTest(unittest.TestCase):
                 lines = (ROOT / name).read_text(encoding="utf-8").split("\n")
                 self.assertIn("@AGENTS.md", [l.strip() for l in lines], f"{name} must import AGENTS.md")
 
-    def test_people_docs_point_at_it(self):
-        for name in ("README.md", "CONTRIBUTING.md"):
-            with self.subTest(file=name):
-                self.assertIn("](AGENTS.md)", (ROOT / name).read_text(encoding="utf-8"))
+    def test_contributing_points_at_it(self):
+        self.assertIn("](AGENTS.md)", CONTRIBUTING.read_text(encoding="utf-8"))
 
     def test_cleaning_a_tv_comes_first(self):
         body = text()
         self.assertLess(body.index("PROMPT.md"), body.index("## Repo map"),
-                        "an agent cleaning a TV must be sent to PROMPT.md before the contributor sections")
+                        "an agent cleaning a TV must be sent to PROMPT.md before the sections on changing the repo")
 
 
 if __name__ == "__main__":

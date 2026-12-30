@@ -4,7 +4,7 @@ Two things went wrong in that file. When every candidate the audit found was alr
 already-disabled filter ran after the check for an empty list, so --write wrote a file of comments and
 empty headings, said "wrote 0 packages" and printed the commands to apply it, which tools/disable.sh
 then refused. And the header carried the TV's address from TV_HOST, in a file that
-docs/workflows/tv-list.md is how people share, while naming privacy.txt whatever file was written.
+people share, while naming privacy.txt whatever file was written.
 
 tools/tv.py is the fake from test_privacy_audit.py, so the real audit runs and only ADB is simulated.
 

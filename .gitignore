@@ -4,7 +4,14 @@ __pycache__/
 launcher/.gradle/
 launcher/build/
 launcher/app/build/
+launcher/update/build/
+launcher/setup/build/
 launcher/local.properties
+# OwnYourTV: the release key and its password never enter the repo (they live in ~/.ownyourtv).
+*.p12
+*.jks
+*.keystore
+keystore.properties
 # your own TV's dumps (serial, android_id, device names) stay local
 backup/
 # session screenshots and working notes (may show the Wi-Fi name or account avatar) stay local
@@ -21,3 +28,7 @@ bench-results/
 *.aab
 launcher/hs_err_pid*.log
 launcher/replay_pid*.log
+
+# Android Studio's own files, written when the launcher is opened in it: never part of a build.
+.idea/
+*.iml

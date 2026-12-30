@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OwnYourTV, D.b step 3: the box of a clean-up row (oytv_cleanup_row), as boards 10e and 10f draw it: a grey outline;
+     ticked (the row activated), filled blue; on the focused row's light fill, outlined or filled dark. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true" android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="4dp" />
+            <solid android:color="#FF1B1D21" />
+            <stroke android:width="2dp" android:color="#FF1B1D21" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="4dp" />
+            <stroke android:width="2dp" android:color="#FF1B1D21" />
+        </shape>
+    </item>
+    <item android:state_activated="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="4dp" />
+            <solid android:color="#FF8AB4F8" />
+            <stroke android:width="2dp" android:color="#FF8AB4F8" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="4dp" />
+            <stroke android:width="2dp" android:color="#FF9AA4B0" />
+        </shape>
+    </item>
+</selector>

@@ -15,8 +15,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 TROUBLE = ROOT / "docs" / "TROUBLESHOOTING.md"
-README = ROOT / "README.md"
-FAQ = ROOT / "docs" / "faq.md"
+BY_HAND = ROOT / "docs" / "by-hand.md"
 AQUA = ROOT / "examples" / "aqua-matrixtv-ee-50" / "debloat.txt"
 TITLE = "- **The TV restarts in a loop after a debloat**"
 
@@ -75,8 +74,7 @@ class HaierLoopBulletTest(unittest.TestCase):
         self.assertNotIn("`com.cltv.mal`**", self.loop, "the bold symptom must not name a cause")
 
     def test_bullet_says_the_list_may_be_the_backup(self):
-        self.assertIn("PROMPT.md", self.loop)
-        self.assertIn("before changing anything", self.loop)
+        self.assertIn("an agent saves before changing anything", self.loop)
         self.assertIn("may be the TV's state before the debloat", self.loop)
 
     def test_five_of_the_eight_are_factory_disabled_on_the_aqua(self):
@@ -102,22 +100,16 @@ class HaierLoopBulletTest(unittest.TestCase):
         self.assertIn("nothing was uninstalled", self.loop)
 
 
-class ReadmeSafetyAnswerTest(unittest.TestCase):
-    def test_readme_points_to_the_factory_reset_and_the_bullet(self):
-        # The README keeps the short answer and sends the reader to docs/faq.md for the rest.
-        text = README.read_text(encoding="utf-8")
-        answer = text.split("<b>Is this safe? Can it brick the TV?</b>", 1)[1].split("</details>", 1)[0]
+class ByHandRestoringTest(unittest.TestCase):
+    def test_the_restoring_section_points_to_the_factory_reset_and_the_bullet(self):
+        # The question itself left with upstream's FAQ; what to do when a TV no longer starts is here.
+        text = BY_HAND.read_text(encoding="utf-8")
+        answer = text.split("\n## Restoring your TV\n", 1)[1].split("\n## ", 1)[0]
         answer = re.sub(r"\s+", " ", answer)
-        for token in ("factory reset from its recovery menu", "docs/faq.md#is-this-safe-can-it-brick-the-tv"):
-            with self.subTest(token=token):
-                self.assertIn(token, answer)
-        faq = FAQ.read_text(encoding="utf-8")
-        long_answer = faq.split("## Is this safe? Can it brick the TV?", 1)[1].split("\n## ", 1)[0]
-        long_answer = re.sub(r"\s+", " ", long_answer)
         for token in ("factory reset from its recovery menu", "issues/1578", "issues/1592",
                       "(TROUBLESHOOTING.md#working-on-the-tv)"):
             with self.subTest(token=token):
-                self.assertIn(token, long_answer)
+                self.assertIn(token, answer)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 # XGIMI Vibe One (Google TV / Android 11 portable projector)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Model WM03H, device altai (same board as the MoGo 3 Pro and MoGo 4), MediaTek m7332, Android 11
 (SDK 30), build RTMA.250416.186.13970001, Canadian unit. 2 GB RAM. Applied and verified on a real
 unit on 2026-11-04, including reboots, in one session of a few hours rather than several days.
@@ -68,7 +70,7 @@ hold on this firmware, and exits before enabling the helper. That check is a fal
 enable the helper by hand and the redirect in `config.json` does the rest.
 
 ```bash
-tools/tv.py "settings put secure enabled_accessibility_services com.gathin.tvhome/.HomeKeyService; settings put secure accessibility_enabled 1"
+tools/tv.py "settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService; settings put secure accessibility_enabled 1"
 ```
 
 What held on this unit, with `com.google.android.apps.tv.launcherx` left **enabled** and

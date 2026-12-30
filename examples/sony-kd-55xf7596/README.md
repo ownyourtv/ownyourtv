@@ -1,5 +1,7 @@
 # Sony BRAVIA KD-55XF7596 (Android TV 9)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 **Model:** Sony KD-55XF7596 (2018, X75F series), EU firmware
 **Platform:** `BRAVIA_ATV3_4K_EU` / device `BRAVIA_ATV3_4K`, MediaTek mt5891 (`ro.build.product` still says `BRAVIA_ATV2`)
 **OS:** Android TV 9 (SDK 28), build `PTT1.190515.001.S54 672201`, security patch 2022-01-05

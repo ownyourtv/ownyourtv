@@ -171,6 +171,7 @@ class IndexAndPromptTest(unittest.TestCase):
         self.assertIn("BRAVIA 4K AE2", section)
         self.assertEqual(broken_links(EXAMPLES_README), [])
 
+    @unittest.skip("OwnYourTV: PROMPT.md is our own install prompt, not the upstream procedure this pinned (FORK.md)")
     def test_prompt_checks_density_before_the_grid(self):
         text = PROMPT.read_text(encoding="utf-8")
         self.assertIn("`wm density`", text)

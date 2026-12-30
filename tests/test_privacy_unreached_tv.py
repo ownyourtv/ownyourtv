@@ -1,7 +1,7 @@
 """tools/privacy.py answers a run that never got as far as the TV with 2, and says nothing was asked.
 
 The docstring gives 1 to a run that reached the TV and then failed and 2 to one that never got as far
-as the TV, and check.py (#2405), b64push.py (#2426), manage.py (#2692), trace.py (#2683),
+as the TV, and check.py (#2405), b64push.py (#2426), trace.py (#2683),
 theme_restart.py (#2763) and recovery.py (#2767) all answer an import-time refusal from tools/tv.py
 with 2 and a line saying what they did not do. privacy.py's connect() caught only ImportError, so the
 two refusals tv.py makes while it is being imported - no TV_HOST ("Set TV_HOST to your TV's IP

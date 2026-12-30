@@ -9,7 +9,7 @@ repository's default `live_tv_package` (`com.mediatek.wwtv.tvcenter`) names an a
 not ship.
 
 This is **not a debloat list** and not a tested list of any kind. Packages have been disabled on this
-unit, but not through the process the [TV list workflow](../workflows/tv-list.md) asks for, so nothing
+unit, but not through the process the [TV list workflow](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/docs/workflows/tv-list.md) asks for, so nothing
 below is offered as one.
 
 **Provenance of the identity block.** The set did not answer for this pass: `adb connect` to its LAN

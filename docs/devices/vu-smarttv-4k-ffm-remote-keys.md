@@ -1,5 +1,7 @@
 # VU SmartTV 4K FFM (MediaTek songshan, Android 11): remote shortcut buttons without launcherx and surviving standby
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 An owner report from 2026-11-07, with physical remote key captures on a VU SmartTV 4K FFM (retail model
 sold in India, official VU Bluetooth/IR remote). It belongs to the same MediaTek `songshan` (m7632) family
 as [`examples/hisense-smarttv-4k-ffm-android11`](../../examples/hisense-smarttv-4k-ffm-android11/debloat.txt),
@@ -89,13 +91,13 @@ Or in a pushed theme `config.json`:
 ### 2. Enable `InputKeyService`
 
 Check `settings get secure enabled_accessibility_services` first; if it lists other services, append
-`:com.gathin.tvhome/.InputKeyService` instead of replacing them.
+`:com.ownyourtv.launcher.community/com.gathin.tvhome.InputKeyService` instead of replacing them.
 
 ```bash
-cmd appops set com.gathin.tvhome AUTO_START allow 2>/dev/null || true
-cmd appops set com.gathin.tvhome APP_AUTO_START allow 2>/dev/null || true
+cmd appops set com.ownyourtv.launcher.community AUTO_START allow 2>/dev/null || true
+cmd appops set com.ownyourtv.launcher.community APP_AUTO_START allow 2>/dev/null || true
 appops write-settings 2>/dev/null || true
-settings put secure enabled_accessibility_services com.gathin.tvhome/.InputKeyService
+settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.InputKeyService
 settings put secure accessibility_enabled 1
 ```
 
@@ -108,9 +110,9 @@ accessibility services from `enabled_accessibility_services`.
 To make the service persistent:
 1. Grant `WRITE_SECURE_SETTINGS`:
    ```bash
-   pm grant com.gathin.tvhome android.permission.WRITE_SECURE_SETTINGS
+   pm grant com.ownyourtv.launcher.community android.permission.WRITE_SECURE_SETTINGS
    ```
-   (Or run `build-and-install.sh` with `RESTORE_KEY_SERVICES=1`).
+   (`build-and-install.sh` now grants it on every install.)
 2. Set `restore_key_services` to `true` in `config.xml` or `"restore_key_services": true` in `config.json`.
 
 With both in place, CleanYourTV automatically restores `InputKeyService` every time Home returns to the

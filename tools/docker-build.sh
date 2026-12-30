@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Build the launcher or an add-on inside Docker, so this computer needs no JDK or Android SDK.
-# Usage: tools/docker-build.sh [launcher | addons/<name>] [gradle task ...]
+# Build the launcher inside Docker, so this computer needs no JDK or Android SDK.
+# Usage: tools/docker-build.sh [launcher] [gradle task ...]
 #   tools/docker-build.sh                              the launcher, assembleRelease
-#   tools/docker-build.sh addons/weather         an add-on
 #   tools/docker-build.sh launcher testReleaseUnitTest lintRelease assembleRelease
-# The APK lands where a native build puts it (<project>/app/build/outputs/apk/release/).
+# The APK lands where a native build puts it (launcher/app/build/outputs/apk/release/).
 # Install the launcher with: SKIP_BUILD=1 TV_HOST=<tv ip> launcher/build-and-install.sh
 # Guide, signing key included: tools/docker-build.md
 set -euo pipefail
@@ -13,15 +12,15 @@ PROJECT="${1:-launcher}"
 [ $# -gt 0 ] && shift
 TASKS=("$@")
 [ ${#TASKS[@]} -gt 0 ] || TASKS=(assembleRelease)
-IMAGE="${IMAGE:-cleanyourtv-android-build}"
-GRADLE_VOLUME="${GRADLE_VOLUME:-cleanyourtv-gradle}"
+IMAGE="${IMAGE:-ownyourtv-android-build}"
+GRADLE_VOLUME="${GRADLE_VOLUME:-ownyourtv-gradle}"
 # Where the debug signing key lives inside the container. The default is the image's own, kept in the Gradle volume;
 # KEY_DIR picks another place in it, HOST_KEY_DIR mounts a folder from this computer (your ~/.android, say).
 KEY_DIR="${KEY_DIR:-/gradle/.android}"
 
 PROJECT="${PROJECT%/}"
 if [ ! -f "$ROOT/$PROJECT/settings.gradle" ] && [ ! -f "$ROOT/$PROJECT/settings.gradle.kts" ]; then
-  echo "ERROR: $PROJECT is not a Gradle project in this repository (try launcher or addons/<name>)." >&2
+  echo "ERROR: $PROJECT is not a Gradle project in this repository (try launcher)." >&2
   exit 1
 fi
 command -v docker >/dev/null || { echo "ERROR: docker is not installed or not on PATH." >&2; exit 1; }
@@ -59,7 +58,7 @@ fi
 # Desktop runs it under Rosetta or QEMU; on an x86-64 computer the flag changes nothing.
 PLATFORM=linux/amd64
 if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  echo "Building the $IMAGE image once (JDK 17, Android SDK 34, build-tools 34.0.0; a few minutes)..."
+  echo "Building the $IMAGE image once (JDK 21, Android SDK 34, build-tools 34.0.0; a few minutes)..."
   docker build --platform "$PLATFORM" -t "$IMAGE" "$ROOT/tools/docker"
 fi
 
@@ -76,7 +75,7 @@ case "$(uname -s)" in
     USER_ARGS=(--user "$(id -u):$(id -g)")
     ;;
 esac
-# The whole repository is mounted: an add-on's gradlew may call ../../launcher/gradlew.
+# The whole repository is mounted, not launcher/ alone: the build asks git which commit it is building.
 docker run --rm --platform "$PLATFORM" ${USER_ARGS[@]+"${USER_ARGS[@]}"} ${KEY_ARGS[@]+"${KEY_ARGS[@]}"} \
   -v "$SRC:/repo" -v "$GRADLE_VOLUME:/gradle" -w "/repo/$PROJECT" \
   -e ANDROID_USER_HOME="$KEY_DIR" \

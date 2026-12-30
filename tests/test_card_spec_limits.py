@@ -2,9 +2,8 @@
 
 The page calls itself "the contract between a module (the app) and the launcher", and a card author
 sizes a card against its two tables: the Fields table for a label and a caption, the Limits table for
-how many cards, events and attributes the launcher reads. `tests/test_addon_module_cards.py` compares
-the two lengths in the Fields table with `LABEL_MAX`/`CAPTION_MAX` and reads no other number in the
-page, so the six limits in the Limits table - cards read per refresh, cards shown, decisions
+how many cards, events and attributes the launcher reads. Once only the two lengths in the Fields table
+were compared with `LABEL_MAX`/`CAPTION_MAX`, so the six limits in the Limits table - cards read per refresh, cards shown, decisions
 remembered, XML events, nesting depth, attributes on `<card>` - and the decision file's own name,
 format version and logcat tag were stated in the page and in `Cards.java` and read from neither side.
 A launcher that lowered `MAX_SHOWN` to 6, or raised `MAX_RECORDS` to 256, left the page telling a card
@@ -27,9 +26,8 @@ SPEC = ROOT / "docs" / "specs" / "card.md"
 CARDS = ROOT / "launcher" / "app" / "src" / "main" / "java" / "com" / "gathin" / "tvhome" / "Cards.java"
 
 # The Limits table's first cell -> the constant in Cards.java that bounds the same thing. "Label and
-# caption length" is left out on purpose: tests/test_addon_module_cards.py already compares its two
-# numbers with LABEL_MAX and CAPTION_MAX, and a second reader of the same row would red the suite
-# twice for one edit.
+# caption length" is left out on purpose: spec_lengths() below reads the two numbers out of the Fields
+# table, and a second reader of the same numbers would red the suite twice for one edit.
 LIMIT_ROWS = {
     "Cards read per package list refresh": "MAX_DECLARED",
     "Cards shown as tiles": "MAX_SHOWN",
@@ -69,6 +67,15 @@ def limit_rows(section):
         if number:
             rows[what.replace("`", "")] = int(number.group(1))
     return rows
+
+
+def spec_lengths(page):
+    """(label, caption) maxima as the contract's Fields table states them."""
+    label = re.search(r"^\|\s*`label`\s*\|[^|]*\|\s*1 to (\d+) characters", page, re.M)
+    caption = re.search(r"^\|\s*`caption`\s*\|[^|]*\|[^|]*?Up to (\d+) characters", page, re.M)
+    if not label or not caption:
+        raise AssertionError("the Fields table of docs/specs/card.md states no label or no caption length")
+    return int(label.group(1)), int(caption.group(1))
 
 
 def java_text():
@@ -125,6 +132,14 @@ class ShippedSpecTest(unittest.TestCase):
                 self.assertEqual(rows[what], int_constant(java, name),
                                  "docs/specs/card.md says %r is %d and Cards.java's %s is %d"
                                  % (what, rows[what], name, int_constant(java, name)))
+
+    def test_the_label_and_caption_lengths_are_the_ones_the_launcher_takes(self):
+        label, caption = spec_lengths(SPEC.read_text(encoding="utf-8"))
+        java = java_text()
+        self.assertEqual(label, int_constant(java, "LABEL_MAX"),
+                         "docs/specs/card.md lets a label be %d characters and Cards.java takes another number" % label)
+        self.assertEqual(caption, int_constant(java, "CAPTION_MAX"),
+                         "docs/specs/card.md lets a caption be %d characters and Cards.java takes another number" % caption)
 
     def test_the_spec_number_is_the_one_the_launcher_reads(self):
         page = SPEC.read_text(encoding="utf-8")

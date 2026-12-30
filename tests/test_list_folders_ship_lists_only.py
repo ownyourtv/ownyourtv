@@ -1,10 +1,8 @@
 """A folder under `examples/` ships a list and its notes, never a script of its own.
 
-`docs/workflows/tv-list.md` step 6 is the recipe a list PR follows, and it says: "Do not add install or
-restore scripts, Private DNS or AdGuard setup, or `pm uninstall` steps: the folder only disables, and
-`tools/disable.sh` and `tools/restore.sh` do the rest." `AGENTS.md`'s hard rules ("no install or restore
-scripts, inside a list folder") and `docs/DOS-AND-DONTS.md`'s Don't column say the same, and
-`.github/maintainer/MAINTAINER.md` names `pm uninstall` steps in a list folder as rework.
+No install or restore scripts and no `pm uninstall` steps: the folder only disables, and `tools/disable.sh`
+and `tools/restore.sh` do the rest. `AGENTS.md`'s hard rules say the second half of it ("No `pm uninstall`
+in a list or a script").
 
 `examples/epson-ls800` was the one folder that did not keep to it. Its `restore.sh` re-enabled the list,
 reset the theme and rewrote the Inputs labels in one command, and it also ran
@@ -21,8 +19,7 @@ written in the test holds the walk itself: a folder with `restore.sh`, a script 
 `.ps1` and a script beside the list are each reported, and a folder carrying only what a list folder ships
 is quiet.
 
-The same step's last clause, `pm uninstall` steps, was named in that sentence and in `MAINTAINER.md`
-("`pm uninstall` steps in a list folder -> rework: keep the folder to disabling only") without a check:
+The rule against `pm uninstall` steps had no check:
 the walk above reads file suffixes, and a command sits inside the list's own comments. Two lists handed
 one out - `examples/xiaomi-mitv-mssp3` (`pm uninstall --user 0 com.mstar.netflixobserver`, in a header
 that also said the list only disables) and `examples/xiaomi-mitv-mssp3-android9` (the same for
@@ -93,18 +90,16 @@ class ListFoldersTest(unittest.TestCase):
     def test_no_folder_ships_a_script_of_its_own(self):
         found = scripts(EXAMPLES)
         self.assertEqual([], found,
-                         "a list folder ships a list, not a script: docs/workflows/tv-list.md step 6 says "
-                         "'Do not add install or restore scripts, Private DNS or AdGuard setup, or `pm "
-                         "uninstall` steps', and tools/disable.sh, tools/restore.sh and the launcher's own "
-                         "install script do everything a folder needs. Found: " + ", ".join(found))
+                         "a list folder ships a list, not a script: tools/disable.sh, tools/restore.sh and "
+                         "the launcher's own install script do everything a folder needs. Found: "
+                         + ", ".join(found))
 
     def test_no_list_hands_out_an_uninstall_step(self):
         found = uninstall_steps(EXAMPLES)
         self.assertEqual([], found,
                          "a list disables and re-enables, so its Undo line (tools/restore.sh) cannot put "
-                         "back what a `pm uninstall` removes: docs/workflows/tv-list.md step 6 asks for no "
-                         "`pm uninstall` steps and MAINTAINER.md marks them rework ('keep the folder to "
-                         "disabling only'). Found: " + ", ".join(found))
+                         "back what a `pm uninstall` removes (AGENTS.md's hard rules: no `pm uninstall` in a "
+                         "list). Found: " + ", ".join(found))
 
     def test_the_walk_reads_every_folder(self):
         # Without this, a walk that stopped finding folders would pass the test above by finding nothing.

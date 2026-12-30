@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OwnYourTV: the Earnings pill's coin (the mock of 22 Nov 2026), white like the other pill icons and tinted by the
+     pill (TopButton's drawableTint), 22dp like ic_wifi. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp" android:height="22dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M21.5,12A9.5,9.5 0,1 1,2.5 12A9.5,9.5 0,1 1,21.5 12Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M15,9.2c-0.5,-1 -1.6,-1.6 -3,-1.6c-1.8,0 -3,0.9 -3,2.2c0,3 6,1.6 6,4.5c0,1.3 -1.3,2.2 -3,2.2c-1.5,0 -2.6,-0.6 -3.1,-1.7M12,6v1.6M12,16.5V18" />
+</vector>

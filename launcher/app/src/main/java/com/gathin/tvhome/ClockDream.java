@@ -26,6 +26,7 @@ public class ClockDream extends DreamService {
     public void onDreamingStarted() {
         super.onDreamingStarted();
         scene.start();
+        com.ownyourtv.launcher.HomeUpdate.screensaverStarted(this);   // OwnYourTV: no update a minute into our own screensaver
     }
 
     @Override

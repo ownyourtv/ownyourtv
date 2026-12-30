@@ -1,6 +1,6 @@
 """Checks the fate each examples/README.md row claims for a package against that folder's list.
 
-The row's notes come from the folder's tv.json (tools/gen_tables.py writes the table from them), so
+The row's notes come from the folder's tv.json (tests/test_examples.py holds the table to them), so
 this reads them there: a list PR is checked before its row is generated.
 
 A row answers "what does this list do?" with a package name in backticks and one word

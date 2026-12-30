@@ -1,5 +1,7 @@
 # Philips TPM191E: device notes and additional observed unit states
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Checked on a Philips 50PUS8505, TP Vision TPM191E (`PH9M_EA_5599`), Android TV 12 / API 31, firmware `STT2.230526.001`. It shares the platform and firmware family of this folder's existing [`debloat.txt`](debloat.txt), but this was not a test of that full list.
 
 ## What was checked
@@ -198,7 +200,7 @@ checked again 7 November 2026. The household watches broadcast TV through an app
   for 0.42 s against `long_press_timeout` 400, and it logged
   `START u0 {act=android.intent.action.ALL_APPS pkg=com.android.tv.settings}`. This unit was set up before
   `home_long_press_home` existed, so it uses `app_keys` `KEYCODE_HOME:com.gathin.tvhome` with `-InputKeyService`
-  instead; a held Home has opened Home on the real remote since.
+  instead (with this repo's build `KEYCODE_HOME:home`); a held Home has opened Home on the real remote since.
 - The remote's TV button sends `KEYCODE_TV` (`key=170,scan=170`). With `-InputKeyService` it opens the sources
   drawer by default; `app_keys` `KEYCODE_TV:<package>` opened an app instead, checked on the real remote. Rakuten
   TV is 779, as on the sixth to ninth units, and `scan:779:<package>` worked too.

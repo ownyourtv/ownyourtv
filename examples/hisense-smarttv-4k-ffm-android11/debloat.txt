@@ -34,7 +34,7 @@
 # tv.assistant and hisense.alexa (no voice use); nothing else broke in that session. Notes from it:
 # - Standby (com.hisense.STR_SUSPEND) kills every third-party app except the one on screen
 #   ("PowerVtImp: kill 3rd app" in logcat), the launcher included, which takes its key helpers off. Install
-#   with restore_key_services on and -RestoreKeyServices / RESTORE_KEY_SERVICES=1 (docs/TROUBLESHOOTING.md,
+#   with restore_key_services on; every install grants the permission it needs (docs/TROUBLESHOOTING.md,
 #   "Accessibility helper enabled but the remote button does nothing").
 # - Its remote differs from the SmartRC below: Disney+ is keycode 607 (scancode 418) and Peacock 608
 #   (scancode 421); YouTube 293, Prime Video 295 and the gear 83 (scancode 598) match. The firmware logs

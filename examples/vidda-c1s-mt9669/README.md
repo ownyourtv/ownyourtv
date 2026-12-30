@@ -1,5 +1,7 @@
 # Vidda C1S and C1 (MT9669, Android 9, China JuUI)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 | File | What it is |
 |---|---|
 | `debloat.txt` | The list, tested on a C1S and on a C1 with the same build; its header has both units |

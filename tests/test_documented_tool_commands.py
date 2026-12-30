@@ -7,8 +7,8 @@ So a page that writes `tools/check.py --fix` hands the reader this:
     $ tools/check.py --fix list.txt
     bash: tools/check.py: Permission denied          (exit 126)
 
-and the card scripts, made executable instead, would be started by the first python3 on PATH rather
-than the venv docs/workflows/press.md has just installed Pillow into. A page that writes `"$PY" -I
+and a script made executable instead would be started by the first python3 on PATH rather than the venv
+that holds what it imports. A page that writes `"$PY" -I
 tools/tv.py ...` without ever setting PY is worse: the shell runs `"" -I tools/tv.py ...`, which is
 `bash: : command not found`, so nothing reaches the TV at all.
 
@@ -17,17 +17,14 @@ docs/workflows/, themes/README.md twice, examples/anker-nebula-mars-3-air/README
 docs/devices/skyworth-7t861-a23.md twice and examples/tcl-65c8l-google-tv/README.md), and eleven on
 four device notes ran on a `$PY` those pages never set (tcl-beyondtv4-uk-ar05, xiaomi-mitv-mftr0-hyperos3,
 xiaomi-mitv-mteq0-baymax, xiaomi-mitv4-ansm0). All of them name `tools/venv/bin/python -I tools/<x>.py`
-now, the form README.md's Tools table and docs/TROUBLESHOOTING.md's own
+now, the form docs/by-hand.md's Tools table and docs/TROUBLESHOOTING.md's own
 `tools/venv/bin/python -I tools/check.py <list>` already used; a page may still set `PY=` to the venv's
 Python and use `"$PY"` (examples/skyworth-7s60-a5 and docs/devices/xiaomi-mitv-aetp0-dofus do).
 
-The sweep reads the pages a reader follows - README*.md, docs/, themes/, examples/, addons/ - for a code
+The sweep reads the pages a reader follows - README*.md, docs/, themes/, examples/ - for a code
 span or a code-block line that runs a tool with an argument, and judges what stands in front of the
 script: a Python (its path or a variable the page sets to one), or the script's own 100755 mode. A span
-that is only the path (`tools/gen_tables.py`, which a maintainer runs after merging) is a mention, not a
-command. PROMPT.md and .github/maintainer/MAINTAINER.md run `tools/relay.py` and `tools/gen_tables.py`
-bare too and are the maintainer's files (AGENTS.md, "Safety rules ... CI and workflows"), so they are not
-in the sweep.
+that is only the path (`tools/oytv_notices_asset.py`, a build step) is a mention, not a command.
 
 Needs no TV and no interpreter: the modes are git's and the pages are read.
 
@@ -42,7 +39,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 # The pages a reader follows: the READMEs, the notes and workflows under docs/, and every folder page.
-PAGE_GLOBS = ("README*.md", "docs/**/*.md", "themes/**/*.md", "examples/**/*.md", "addons/**/*.md")
+PAGE_GLOBS = ("README*.md", "docs/**/*.md", "themes/**/*.md", "examples/**/*.md")
 
 SPAN = re.compile(r"`([^`\n]+)`")
 # The script a command runs, in the forms the pages use: tools/x.py, ./tools/x.py, tools\x.py.
@@ -178,7 +175,7 @@ class DocumentedCommandsTest(unittest.TestCase):
 class ReaderTest(unittest.TestCase):
     """The rule itself, on pages written here: a command is judged, a mention is not."""
 
-    MODES = {"tools/check.py": "100644", "tools/readme_card.py": "100644", "tools/tv.py": "100755"}
+    MODES = {"tools/check.py": "100644", "tools/flamechart.py": "100644", "tools/tv.py": "100755"}
 
     def test_a_bare_command_is_refused(self):
         problems = refusals("Run `tools/check.py --fix list.txt` on that list.", self.MODES, "page.md")
@@ -199,7 +196,7 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(1, len(problems), problems)
 
     def test_a_command_inside_a_code_block_is_judged_too(self):
-        problems = refusals("   ```bash\n   TV_HOST=<tv ip> tools/readme_card.py font.ttf card.jpg\n   ```",
+        problems = refusals("   ```bash\n   TV_HOST=<tv ip> tools/flamechart.py before after\n   ```",
                             self.MODES, "page.md")
         self.assertEqual(1, len(problems), problems)
         self.assertIn("page.md:2", problems[0])
@@ -208,8 +205,8 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual([], refusals("`tools/tv.py --probe` prints them.", self.MODES, "page.md"))
 
     def test_a_mention_without_an_argument_is_not_a_command(self):
-        for text in ("`tools/gen_tables.py`, which a maintainer runs after merging.",
-                     "| [`tools/readme_card.py`](tools/readme_card.py) | Draws the card. |"):
+        for text in ("`tools/oytv_notices_asset.py`, a build step.",
+                     "| [`tools/flamechart.py`](tools/flamechart.py) | Draws a flame chart. |"):
             self.assertEqual([], refusals(text, self.MODES, "page.md"), text)
 
     def test_a_script_the_tree_does_not_hold_is_named(self):

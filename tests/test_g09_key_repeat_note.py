@@ -153,6 +153,7 @@ class EntryPointsTest(unittest.TestCase):
                 self.assertIn(needle, section)
         self.assertEqual(TROUBLE.read_text(encoding="utf-8").count(heading), 1)
 
+    @unittest.skip("OwnYourTV: PROMPT.md is our own install prompt, not the upstream procedure this pinned (FORK.md)")
     def test_prompt_asks_before_enabling_a_helper(self):
         text = flat(PROMPT)
         self.assertIn("on a TCL G09 build (Google TV 12) ask me to hold volume up before", text,

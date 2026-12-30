@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OwnYourTV: the update dialog (com.ownyourtv.launcher.UpdatePromptActivity, P13; contract section 8.1), the guest
+     dialogs' small centred card over the dimmed screen behind: the title, then "Later" (first, focused) and
+     "Update now". No version number and no other text. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <LinearLayout
+        android:id="@+id/oytv_update_card"
+        style="@style/oytv_launcher_dialog_card"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/oytv_update_title"
+            style="@style/oytv_launcher_dialog_title"
+            android:text="@string/oytv_update_title" />
+
+        <LinearLayout
+            android:id="@+id/oytv_update_choices"
+            style="@style/oytv_launcher_dialog_choices">
+
+            <TextView
+                android:id="@+id/oytv_update_later"
+                style="@style/oytv_launcher_dialog_button"
+                android:text="@string/oytv_update_later" />
+
+            <TextView
+                android:id="@+id/oytv_update_now"
+                style="@style/oytv_launcher_dialog_button"
+                android:layout_marginStart="4dp"
+                android:text="@string/oytv_update_now" />
+        </LinearLayout>
+    </LinearLayout>
+</merge>

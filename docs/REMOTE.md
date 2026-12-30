@@ -2,7 +2,7 @@
 
 Everything in this repo assumes your computer and the TV are on the same Wi-Fi. When the TV is at a
 parent's or a friend's house, put a private [Tailscale](https://tailscale.com) link between your
-computer and their home. The TV then behaves exactly as if it were on your network: the prompt,
+computer and their home. The TV then behaves exactly as if it were on your network: the [prompt](../PROMPT.md),
 `tools/tv.py`, screenshots and the launcher install all work unchanged, with a `100.x.y.z` address
 instead of the local one. Tailscale's personal plan is free.
 
@@ -48,24 +48,24 @@ in their home forwards your connection to the TV's normal local address:
   Subnet router section, but it's read-only when you open it from a tagged device. Without SSH, a
   one-off Task Scheduler task (Control Panel → Task Scheduler → Create → Triggered Task →
   User-defined script, user root, then Run and delete it) runs
-  `/var/packages/Tailscale/target/bin/tailscale set --advertise-routes=192.168.1.0/24`; the
-  setting persists;
+  `/var/packages/Tailscale/target/bin/tailscale set --advertise-routes=<network>.0/24` (what goes in
+  place of `<network>` is below); the setting persists;
 - not a phone: the Android and iOS apps can't route their home network.
 
 The helper has to be in **your** tailnet, because shared machines don't carry their subnet routes
 into other tailnets. (If they already run a tailnet, at an office say, the reverse works too: they
 add you as a user, you add their tailnet as a second account in your Tailscale app and switch to
 it for the session.) Install Tailscale on it and send yourself the login link it shows; open it
-signed in to your account. Then advertise their home network (the first three numbers of the TV's
-address, from the TV's network settings):
+signed in to your account. Then advertise their home network. `<network>` is the first three numbers of
+the TV's address, from the TV's network settings: `192.168.1` for a TV at `192.168.1.50`.
 
 ```bash
 # Mac (standalone app without the CLI: /Applications/Tailscale.app/Contents/MacOS/Tailscale set ...)
-sudo tailscale set --advertise-routes=192.168.1.0/24
+sudo tailscale set --advertise-routes=<network>.0/24
 # Windows, PowerShell as administrator, after enabling IP forwarding
-tailscale set --advertise-routes=192.168.1.0/24
+tailscale set --advertise-routes=<network>.0/24
 # Linux, after enabling IP forwarding (https://tailscale.com/kb/1019/subnets)
-sudo tailscale set --advertise-routes=192.168.1.0/24
+sudo tailscale set --advertise-routes=<network>.0/24
 ```
 
 Approve the route in your admin console: Machines → the helper → Subnets → Edit. You then reach the
@@ -77,7 +77,8 @@ connect from another network.
 
 ## Connecting
 
-Ask them to turn on debugging exactly as in the [Quick start](../README.md#quick-start), then:
+Ask them to turn on debugging exactly as in
+[Before you start, on the TV](install/typed-commands.md#before-you-start-on-the-tv), then:
 
 ```bash
 TV_HOST=100.x.y.z tools/tv.py --probe
@@ -122,14 +123,14 @@ With option B, use the TV's local address instead of `100.x.y.z`.
   setup wizard (`dumpsys wifi | grep -o 'cname=[^ ]*'`, see
   [TROUBLESHOOTING.md](TROUBLESHOOTING.md)). If it says setupwraith, have them forget and re-join
   the network in Settings first.
-- **Ask, don't guess.** The prompt's checklist questions (which apps, the dock, casting, voice,
+- **Ask, don't guess.** The prompt's questions (which apps to switch off, casting, voice,
   updates) are theirs to answer, and so is what's plugged into the USB ports.
 - **Leave the restore script with them**, or at least keep it where you can run it the next time
   you're connected.
 
 ## Afterwards
 
-Close ADB as the [README](../README.md) FAQ "Isn't ADB access a security hole?" does, and check it
+Close ADB as in [Isn't ADB access a security hole?](by-hand.md#isnt-adb-access-a-security-hole), and check it
 before you remove the access: once the tunnel is gone, nobody can check from outside their home.
 `<tv ip>` is the address you connected to: `100.x.y.z`, or the TV's local address with option B.
 
@@ -152,7 +153,6 @@ before you remove the access: once the tunnel is gone, nobody can check from out
 3. Then remove the access: they revoke the share, or you remove the TV or the helper from your tailnet
    (or turn off its routes) in the admin console. Uninstall Tailscale from the TV unless they use it.
 
-Did this on a TV where something worked differently? Add a line here in a pull request, and keep
-`100.x.y.z` as the address in it: the numbers the TV's Tailscale app shows identify that one set, and a
-page naming them points every reader at somebody's home. `tests/test_doc_addresses.py` refuses a real one
-in the pages, lists and guides this repo ships.
+When you write down how a TV behaved, keep `100.x.y.z` as the address: the numbers the TV's Tailscale app
+shows identify that one set, and a page naming them points every reader at somebody's home.
+`tests/test_doc_addresses.py` refuses a real one in the pages, lists and guides this repo ships.

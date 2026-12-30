@@ -57,7 +57,7 @@ class ThemeExitStatusTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
         self.tools = self.base / "tools"
         self.tools.mkdir()
-        for name in ("theme.sh", "theme_restart.py"):
+        for name in ("theme.sh", "theme_restart.py", "launcher_package.py"):
             shutil.copy2(TOOLS / name, self.tools / name)
         (self.tools / "tv.py").write_text(FAKE_TV)
         venv = self.tools / "venv" / "bin"
@@ -78,7 +78,9 @@ class ThemeExitStatusTest(unittest.TestCase):
         if os.name != "posix" or not shutil.which("bash"):
             raise unittest.SkipTest("theme.sh is a POSIX script; it needs bash")
         env = {k: v for k, v in os.environ.items() if k != "TV_HOST"}
-        env.update({"TV_HOST": "192.0.2.10", "FAKE_LOG": str(self.log)})
+        # OwnYourTV: LAUNCHER_PKG names the app, so theme.sh does not ask this stub TV which OwnYourTV it has
+        # (tests/test_theme_push_ownership.py covers that question) and every call it makes is as before.
+        env.update({"TV_HOST": "192.0.2.10", "FAKE_LOG": str(self.log), "LAUNCHER_PKG": "com.ownyourtv.launcher"})
         env.update(env_overrides)
         for key, value in env_overrides.items():
             if value is None:
@@ -170,6 +172,25 @@ class ThemeExitStatusTest(unittest.TestCase):
         pushes = [line for line in self.tv_calls() if line.startswith("--push")]
         self.assertTrue(pushes, "the theme's config.json is pushed")
         self.assertTrue(any(str(self.theme / "config.json") in line for line in pushes), pushes)
+
+    def test_a_tv_that_refuses_the_connection_stops_with_2(self):
+        # OwnYourTV: without LAUNCHER_PKG (as every user runs it) the first thing sent is the question which
+        # OwnYourTV is on the TV (tools/launcher_package.py). A TV that refuses the connection there stops the run
+        # with 2 and the client's own words, before any file goes out.
+        (self.tools / "tv.py").write_text(
+            "import os, sys\n"
+            "def connect():\n"
+            "    raise ConnectionRefusedError(111, 'Connection refused')\n"
+            "def connect_error(error):\n"
+            "    return '192.0.2.10:5555 refused the connection: nothing listens for ADB there.'\n"
+            "if __name__ == '__main__':\n"
+            "    with open(os.environ['FAKE_LOG'], 'a') as log:\n"
+            "        log.write(' '.join(sys.argv[1:]) + '\\n')\n")
+        for args in ((str(self.theme),), ("--reset",)):
+            with self.subTest(args=args):
+                result = self.run_theme(*args, LAUNCHER_PKG=None)
+                self.assert_stopped(result, "refused the connection")
+                self.assertFalse([line for line in self.tv_calls() if line.startswith("--push")])
 
 
 if __name__ == "__main__":

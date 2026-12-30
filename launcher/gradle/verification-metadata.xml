@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- OwnYourTV: Gradle's dependency verification, kept to our own library. The ad SDK, com.ownyourtv:sdk, is taken
+     as one published file in the version launcher/sdk-version.txt names, and the build stops when the file or its
+     description is not the one published: these are the fingerprints the SDK's publication printed for that version
+     (its publication record, records/sdk-<version>.json, holds the same). Every other dependency (the Android plugin,
+     lint, AAPT2, AndroidX, dadb) is trusted as it was before this file existed. A new SDK version changes the
+     version line and this component together. -->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="^(?!com[.]ownyourtv$).*$" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="com.ownyourtv" name="sdk" version="0.2.5">
+         <artifact name="sdk-0.2.5.aar">
+            <sha256 value="d943cf124172f20021b8b5675310618afc4b458b093fce44f77dada3c3a6eb34" origin="our own published file"/>
+         </artifact>
+         <artifact name="sdk-0.2.5.module">
+            <sha256 value="f9ee37266196ad311e5f0c92389d5da005690f47523763f7d33e4ae1d673c090" origin="our own published file"/>
+         </artifact>
+         <artifact name="sdk-0.2.5.pom">
+            <sha256 value="9527d49fb190ff9e1324f8f5c12365762c39efc7e43398e0a457bbb91901fbcb" origin="our own published file"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

@@ -14,8 +14,7 @@ gives `192.168.1.50/`. Four command lines, and what they answered before this ch
 The odd ones out name a bug in the port; the middle two send the owner to the TV, the Wi-Fi and the
 router for a mistake in the argument. Neither a scheme nor a path is part of an address, so tv.py now
 says which one it was given, before the port is read and before anything reaches the network. It
-answers 2, the status tv.py keeps for a run refused before anything ran on the TV - and the one
-tools/manage.py reads as "nothing was asked of the TV" rather than a command the TV refused.
+answers 2, the status tv.py keeps for a run refused before anything ran on the TV.
 
 What this file pins: those four command lines, the address shapes that must still be taken as they are
 (the IPv6 in brackets, a host name, IP:port), and the two refusals that already named their own

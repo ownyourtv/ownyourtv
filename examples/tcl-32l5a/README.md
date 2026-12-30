@@ -1,5 +1,7 @@
 # TCL 32L5A (Android TV 11)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 **Device Model:** TCL 32L5A  
 **Platform:** C06 / C06_2K_GB  
 **OS Version:** Android TV 11 (SDK 30, build AR2101)  
@@ -86,7 +88,7 @@ To customize the 4 apps pinned to the dock at the bottom of the screen:
    ```
 3. Rebuild and reinstall with the command in section 4 to deploy the change.
 
-Alternatively, you can place a `config.json` on the TV under `/sdcard/Android/data/com.gathin.tvhome/files/config.json`:
+Alternatively, you can place a `config.json` on the TV under `/sdcard/Android/data/com.ownyourtv.launcher.community/files/config.json`:
 ```json
 {
   "dock_apps": [
@@ -104,7 +106,7 @@ Alternatively, you can place a `config.json` on the TV under `/sdcard/Android/da
 
 To set a custom wallpaper background:
 
-1. Place your JPEG image named `wallpaper.jpg` in `/sdcard/Android/data/com.gathin.tvhome/files/`.
+1. Place your JPEG image named `wallpaper.jpg` in `/sdcard/Android/data/com.ownyourtv.launcher.community/files/`.
 2. Push a `config.json` file to the same folder containing:
    ```json
    {

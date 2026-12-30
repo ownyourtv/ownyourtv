@@ -7,12 +7,12 @@ import android.content.IntentFilter;
 import android.os.UserManager;
 import android.service.notification.NotificationListenerService;
 
-/**
- * Starts this launcher's process after the firmware has killed it.
+/** Starts this launcher's process after the firmware has killed it.
  *
  * A notification listener keeps its approval across a force stop, and the system binds it again
  * once the process is gone. That rebind is what brings Home back on TCL and Xiaomi. No notification
- * is read. Enable with {@code cmd notification allow_listener com.gathin.tvhome/.GuardRevival}.
+ * is read. Enable with {@code cmd notification allow_listener <app id>/com.gathin.tvhome.GuardRevival}
+ * ({@code <app id>}: com.ownyourtv.launcher, the official app, or com.ownyourtv.launcher.community, a build of your own).
  */
 public class GuardRevival extends NotificationListenerService {
     private BroadcastReceiver unlocked;

@@ -1,5 +1,7 @@
 # Skyworth SWTV-22AE-FHD (umeda)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested setup for this Skyworth Google TV model.
 
 ## Device info
@@ -60,7 +62,7 @@ From repo root (on same Wi-Fi as TV):
 # Probe/verify
 TV_HOST=<tv ip> tools/venv/bin/python -I tools/tv.py --probe
 
-# Apply debloat (backs up to ~/.cleanyourtv/)
+# Apply debloat (backs up to ~/.ownyourtv-recovery/)
 TV_HOST=<tv ip> tools/disable.sh examples/skyworth-swtv-22ae-fhd/debloat.txt
 
 # Restore to original (uses backup + stock launcher)

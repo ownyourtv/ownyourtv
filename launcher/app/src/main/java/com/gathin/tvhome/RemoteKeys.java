@@ -371,6 +371,7 @@ final class RemoteKeys {
                         AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
                 break;
             case "screensaver":
+                com.ownyourtv.sdk.SponsoredScreensaver.startedByHand();   // OwnYourTV: a start by hand shows no ads
                 // The screensaver chosen in the TV's settings, through the system's "start now" shortcut; the
                 // launcher's own clock where the firmware has no such shortcut.
                 Intent dream = new Intent(Intent.ACTION_MAIN)

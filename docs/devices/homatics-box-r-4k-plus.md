@@ -1,5 +1,7 @@
 # Homatics Box R 4K Plus: encrypted ADB and first-session checks
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Observed on one Box R 4K Plus, reported by Android as SEI Robotics, product `SEI804HM`,
 device `YYJ`, Android TV 14 / SDK 34, build `UKG3.250803.001.8963`. These are observations
 from one setup session, not a several-day tested debloat list. The related

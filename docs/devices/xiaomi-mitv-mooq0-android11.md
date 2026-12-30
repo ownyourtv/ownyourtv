@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MOOQ0 (croods): P1 43-inch EU firmware
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Android TV 11, build `RTM4.220307.164.8835`, board `m7632`, 1.7 GiB RAM. The existing
 [MOOQ0 list](../../examples/xiaomi-mitv-mooq0/debloat.txt) targets Android TV 10. We applied a
 selected subset on this Android 11 build and the TV remained usable, including after a reboot. This

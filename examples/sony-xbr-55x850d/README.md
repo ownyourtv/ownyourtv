@@ -1,5 +1,7 @@
 # Sony BRAVIA XBR-55X850D
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Owner-tested on **Android TV 8.0.0 (API 26), Sony firmware 6.827**. Android reports
 the generic model name `BRAVIA 4K 2015`; do not use that label alone to match a set.
 A **Roku Ultra LT on HDMI** supplies streaming in this setup.

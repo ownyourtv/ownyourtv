@@ -15,12 +15,33 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
         tools:ignore="CoarseFineLocation" />
     <!-- Puts the remote's accessibility helpers back after a force stop of this app took them off the enabled
-         list (ServiceRepair). Granted with pm grant by build-and-install when a helper is enabled. -->
+         list (ServiceRepair). OwnYourTV: the ad SDK (com.ownyourtv:sdk) also uses it, and declares it in its own
+         manifest: its screensaver takeover makes the sponsored screensaver the TV's chosen one and sets the TV's
+         screensaver start delay, and gives both back. Granted with pm grant at every install, whatever the build's settings. -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <!-- YaOS (Yandex TV OS): HDMI, AV and the tuner all play in com.yandex.tv.live, whose activities require
          this permission (protection level normal, so it is granted at install). Ignored on other TVs. -->
     <uses-permission android:name="yandex.tv.permission.ACCESS_TV_SOURCE" />
+    <!-- OwnYourTV: the launcher installs its own updates (contract section 8; com.ownyourtv.launcher.UpdateJob in
+         process :update). Lets it hand a downloaded release to Android's installer; Android 12+ installs it without
+         asking only while "install unknown apps" is allowed for the launcher, which build-and-install allows with
+         appops. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- OwnYourTV: on Android 12+, asks Android to install the launcher's own update without the viewer's
+         confirmation where Android allows that; elsewhere Android asks, over the update dialog. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- OwnYourTV: the update check at start-up of the TV (com.ownyourtv.launcher.UpdateReceiver), and the daily
+         update job kept across reboots, which Android allows only with this permission. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- OwnYourTV: a permission of the app's own, signature level, so no other app can hold it: the update process's
+         word that the viewer's update check ended is taken only from a sender that holds it
+         (com.ownyourtv.launcher.HomeUpdate), which keeps another app from changing what the "Software update" row
+         says or closing the update dialog. -->
+    <permission
+        android:name="${applicationId}.oytv.permission.UPDATE_RUN_ENDED"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.oytv.permission.UPDATE_RUN_ENDED" />
 
     <!-- Android 11+ package visibility: lets the launcher list the TV apps it shows as tiles, and the
          apps that declare a module card (docs/specs/card.md). -->
@@ -71,12 +92,20 @@
     </queries>
 
     <application
-        android:label="@string/app_name"
+        android:label="@string/oytv_brand_name"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
         android:theme="@style/Theme.TvHome"
         android:allowBackup="false"
+        android:usesCleartextTraffic="${oytvAllowCleartext}"
         android:localeConfig="@xml/locales_config">
+
+        <!-- OwnYourTV: the launcher's answers to the ad SDK (com.ownyourtv.sdk.Host); without it no ads are shown. -->
+        <meta-data android:name="com.ownyourtv.sdk.HOST" android:value="com.ownyourtv.launcher.LauncherHost" />
+        <!-- OwnYourTV: where this build's ad SDK came from and which commit built it (app/oytv-stamp.gradle), which
+             tools/release/release.py reads. Nothing in the app reads them. -->
+        <meta-data android:name="com.ownyourtv.launcher.BUILD_SDK" android:value="${oytvBuildSdk}" />
+        <meta-data android:name="com.ownyourtv.launcher.BUILD_COMMIT" android:value="${oytvBuildCommit}" />
 
         <activity
             android:name=".MainActivity"
@@ -111,6 +140,42 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape" />
+        <!-- OwnYourTV: the update dialog (P13), opened only by com.ownyourtv.launcher.HomeDialogs when a version waits
+             for the viewer: a centred dialog in a translucent window over the dimmed screen, with no screenOrientation
+             (Android 8.0 crashes a translucent activity that requests one); never recreated by a change a TV goes
+             through (a remote reconnecting, the UI mode: configChanges), so a run asked for is not forgotten. -->
+        <activity
+            android:name="com.ownyourtv.launcher.UpdatePromptActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|uiMode|screenSize|screenLayout|orientation"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/oytv_launcher_dialog_theme" />
+        <!-- OwnYourTV: "Set up as Home" (D.b step 2), opened only by com.ownyourtv.launcher.HomeDialogs: a centred
+             dialog in a translucent window over the dimmed screen, with no screenOrientation (Android 8.0 crashes a
+             translucent activity that requests one); never recreated by a change a TV goes through (configChanges), so
+             a remote reconnecting cannot interrupt it while it waits for the TV. -->
+        <activity
+            android:name="com.ownyourtv.launcher.HomeSetupActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|uiMode|screenSize|screenLayout|orientation"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/oytv_launcher_dialog_theme" />
+        <!-- OwnYourTV: the update process (:update), apart from Home's, so that Android starts it by itself (at
+             start-up of the TV and daily) and a release whose Home fails can still be replaced (contract section 8):
+             the update jobs, and the receiver for start-up and for the installer's status. Neither is exported. -->
+        <service
+            android:name="com.ownyourtv.launcher.UpdateJob"
+            android:process=":update"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name="com.ownyourtv.launcher.UpdateReceiver"
+            android:process=":update"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <!-- The system input switcher (com.android.tv.action.VIEW_INPUTS), which is what the remote's Input
              button becomes through the TV's Live TV app or InputKeyService. Disabled here and switched on by
              MainActivity only while handle_view_inputs is true (config.xml or a theme), for sets whose stock
@@ -195,11 +260,25 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Screensaver: pick it in Settings, or `settings put secure screensaver_components
-             com.gathin.tvhome/.ClockDream` over adb. -->
+        <!-- Screensaver: pick it in Settings, or `settings put secure screensaver_components <app id>/com.gathin.tvhome.ClockDream`
+             over adb (<app id>: com.ownyourtv.launcher, the official app, or com.ownyourtv.launcher.community, a build of your own). -->
         <service
             android:name=".ClockDream"
             android:label="@string/dream_name"
+            android:exported="true"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <!-- OwnYourTV: the sponsored screensaver: the clock screensaver above, with a layer of full-screen ad pictures
+             (com.ownyourtv.launcher.SponsoredDream). The TV's chosen screensaver only while the ad SDK's screensaver
+             takeover makes it so, at Balanced and Increased. In the main process, like the clock. Its name is stored in
+             the TV's settings (screensaver_components) and never changes. -->
+        <service
+            android:name="com.ownyourtv.launcher.SponsoredDream"
+            android:label="@string/oytv_screensaver_name"
             android:exported="true"
             android:permission="android.permission.BIND_DREAM_SERVICE">
             <intent-filter>
@@ -218,9 +297,9 @@
 
         <!-- The remote's Input button (KEYCODE_TV or KEYCODE_TV_INPUT) opens the input switcher, and input_key_keycodes and
          app_keys (config.xml or a theme) bring back other remote buttons; see InputKeyService. -->
-        <!-- Bound again by the system after a force stop, which restarts Home on firmware that kills
-             third-party apps (TCL tc8000_ay30a2). It reads no notification.
-             cmd notification allow_listener com.gathin.tvhome/.GuardRevival -->
+        <!-- Bound again by the system after a force stop, which restarts Home on firmware that kills third-party apps (TCL
+             tc8000_ay30a2). It reads no notification. `cmd notification allow_listener <app id>/com.gathin.tvhome.GuardRevival`
+             (<app id>: com.ownyourtv.launcher, the official app, or com.ownyourtv.launcher.community, a build of your own) -->
         <service
             android:name=".GuardRevival"
             android:directBootAware="true"

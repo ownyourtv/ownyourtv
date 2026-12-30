@@ -17,7 +17,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = (ROOT / "docs" / "TROUBLESHOOTING.md").read_text(encoding="utf-8")
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+BY_HAND = (ROOT / "docs" / "by-hand.md").read_text(encoding="utf-8")
 PROMPT = (ROOT / "PROMPT.md").read_text(encoding="utf-8")
 KIRKWOOD = "UTTK.260317.003"
 
@@ -100,12 +100,13 @@ class KirkwoodNoteTest(unittest.TestCase):
         self.assertIn("pm enable --user 0 com.google.android.apps.tv.launcherx", self.crash)
         self.assertIn("FATAL EXCEPTION IN SYSTEM PROCESS", self.crash)
 
-    def test_the_readme_clause_covers_both_boxes(self):
-        clause = next(line for line in README.splitlines() if "costs phone casting" in line)
+    def test_the_by_hand_clause_covers_both_boxes(self):
+        clause = next(line for line in BY_HAND.splitlines() if "costs phone casting" in line)
         self.assertIn("Google TV Streamer", clause)
         self.assertIn("Chromecast", clause)
         self.assertIn("docs/TROUBLESHOOTING.md", clause)
 
+    @unittest.skip("OwnYourTV: PROMPT.md is our own install prompt, not the upstream procedure this pinned (FORK.md)")
     def test_the_prompt_asks_for_the_focused_app_before_claiming_success(self):
         self.assertIn("mFocusedApp", PROMPT)
         self.assertIn("set-home-activity", PROMPT)

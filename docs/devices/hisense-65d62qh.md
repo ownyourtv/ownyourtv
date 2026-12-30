@@ -1,5 +1,7 @@
 # Hisense 65D62QH (China, JuUI 9): debloat, and what a launcher swap costs
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Owner report for a China-market Hisense 65D62QH running 聚好看 JuUI 9. The tested package list for
 this unit lives in [`examples/hisense-65d62qh/debloat.txt`](../../examples/hisense-65d62qh/debloat.txt)
 and its launcher config in

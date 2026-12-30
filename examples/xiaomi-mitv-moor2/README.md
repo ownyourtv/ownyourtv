@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MOOR2: Home redirect with Google TV kept enabled
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on one MiTV-MOOR2, Google TV / Android 11, firmware
 `RTM5.220609.003.1300`, on 24 October 2026. Launcher v2.7 was built from
 [`c965ef4b`](https://github.com/Gathin23/cleanyourtv/commit/c965ef4b11acc0ab34d6964f1dda745904111a46).

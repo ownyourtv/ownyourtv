@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.library'
+}
+
+// OwnYourTV's update module: the launcher's own updates (the ad server contract, section 8). It asks
+// the platform which release is for this TV, downloads and checks the file, keeps its state in one folder and decides
+// when to install. It also makes the usage report that counts this TV without naming it. No UI and no resources; it
+// never depends on the launcher or on the ad SDK (com.ownyourtv:sdk), and the host passes everything in through
+// UpdateConfig.
+android {
+    namespace 'com.ownyourtv.update'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 26
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Test only (never in the APK): plain JVM tests, src/test. Android's org.json is a stub on the JVM, so the
+    // parser tests run against the real library.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20231013'
+}

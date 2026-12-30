@@ -120,7 +120,7 @@ class AuditTest(unittest.TestCase):
 
     def test_a_stock_tv_s_list_does_not_claim_the_microphone(self):
         # Before any list all five are on, so --write names feedbackconsent too, with its first
-        # evidence line, in a file that may be shared (docs/workflows/tv-list.md).
+        # evidence line, in a file that may be shared.
         self.tv(disabled=[])
         target = self.base / "privacy.txt"
         result = self.run_script("--write", str(target))

@@ -1,5 +1,7 @@
 # Motorola MT4310 (43", Newsan / Hisense hayward, Android TV 11)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 What was done on this TV on 2026-10-21, and how to change or undo it. Commands run from the repo root
 on Windows; replace `<tv ip>` with your TV's address.
 

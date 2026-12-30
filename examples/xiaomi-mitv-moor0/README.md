@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MOOR0 (`venom`, Google TV / Android 11)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on a **Xiaomi MiTV-MOOR0** (`ro.product.device = venom`, MediaTek, 1.8 GB RAM, 1920x1080 @ 320 dpi), Android 11 (SDK 30), firmware `RTM5.220609.003.1246`.
 
 ## Apply and undo

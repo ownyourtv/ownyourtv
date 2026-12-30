@@ -56,7 +56,7 @@ no `RecoveryActivity`.
 ## Sleep timer
 
 The TV's own power-off timer is in Settings > System > Power & energy ("Device power-off timer"). The
-[Sleep Timer add-on](../../addons/sleep-timer/) works on this set too, as a card on the launcher's Home.
+[Sleep Timer add-on](https://github.com/Gathin23/cleanyourtv/tree/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/addons/sleep-timer) works on this set too, as a card on the launcher's Home.
 
 ## Close ADB afterwards
 

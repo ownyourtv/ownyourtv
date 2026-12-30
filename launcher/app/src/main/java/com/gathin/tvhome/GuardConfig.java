@@ -4,9 +4,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-/**
- * Opt in to leaving the home helper while the screen is off.
- * {@code adb shell am broadcast -a com.gathin.tvhome.GUARD -n com.gathin.tvhome/.GuardConfig --ez guard_off_in_standby true}
+/** Opt in to leaving the home helper while the screen is off.
+ * {@code adb shell am broadcast -a com.gathin.tvhome.GUARD -n <app id>/com.gathin.tvhome.GuardConfig --ez guard_off_in_standby true}
+ * ({@code <app id>}: com.ownyourtv.launcher, the official app, or com.ownyourtv.launcher.community, a build of your own)
  */
 public class GuardConfig extends BroadcastReceiver {
     @Override

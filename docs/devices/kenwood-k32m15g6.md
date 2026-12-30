@@ -14,7 +14,7 @@ Observed on one television on 2026-11-05. This is a single-session report with o
 
 The saved Wi-Fi network initially belonged to `com.google.android.tungsten.setupwraith`. The owner forgot it and rejoined from Android Settings first. Only after the network owner became the system was setupwraith disabled using the repository's guarded tools. Disabling `com.google.android.apps.tv.launcherx` after confirming the new Home then let CleanYourTV take Home. One reboot retained Home and the disabled states.
 
-Use the existing [Home guards and recovery tools](../../CONTRIBUTING.md); this note adds no force flags or installer. Keep Android Settings, input services, the keyboard, Play services and firmware updates enabled.
+Use the existing [Home guards and recovery tools](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md); this note adds no force flags or installer. Keep Android Settings, input services, the keyboard, Play services and firmware updates enabled.
 
 ## Packages changed in this session
 

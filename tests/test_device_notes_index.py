@@ -18,7 +18,7 @@ The files are read below docs/devices/ rather than one level: a note that displa
 in a folder of its own beside them, and docs/devices/xiaomi-mitv-mteq0/xiaomi-mitv-mteq0.md was such
 a note and was linked from nothing, which reading one level could not see.
 
-The examples table is generated from each folder's tv.json (tools/gen_tables.py), so the links in a
+The examples table is each folder's tv.json (tests/test_examples.py), so the links in a
 tv.json's "tv" and "notes" count as links on examples/README.md: a list PR is checked before its row is
 generated.
 
@@ -64,7 +64,7 @@ def destinations(text):
 
 
 def tv_json_cells(root):
-    """{folder: the text of its tv.json's "tv" and "notes"}, the cells tools/gen_tables.py puts in its row."""
+    """{folder: the text of its tv.json's "tv" and "notes"}, the cells of its row."""
     out = {}
     for path in sorted(Path(root).glob("examples/*/tv.json")):
         data = json.loads(path.read_text(encoding="utf-8"))

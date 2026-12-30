@@ -5,7 +5,7 @@
                                                  <theme folder>/config.json, keeping every other key
     race_calendar.py <theme folder> --season 2027
 
-Then push the theme as usual: tools/theme.sh <theme folder>. The launcher never goes online; this script is
+Then push the theme as usual: tools/theme.sh <theme folder>. The launcher does not fetch it; this script is
 the only thing that does, once, on your computer. The data comes from Jolpica (https://jolpi.ca), the free
 community successor to the Ergast API: no key, no account. Run it again when F1 moves a session or a new
 season starts. Races that are already over are left out. The theme folder has to exist (config.json in it is
@@ -182,7 +182,7 @@ def main():
                       f"a theme's config.json is one JSON object of keys, so wrap it in {{}} or start the "
                       f"file again and run it.")
     endpoint = API.format(season=args.season)
-    request = urllib.request.Request(endpoint, headers={"User-Agent": "cleanyourtv"})
+    request = urllib.request.Request(endpoint, headers={"User-Agent": "ownyourtv"})
     # The one online step in this repository, on a laptop that may be offline, behind a proxy that
     # answers for it, or running on the day the API is down: each of those ended in a traceback that
     # named neither what was being fetched nor that the theme was left alone.

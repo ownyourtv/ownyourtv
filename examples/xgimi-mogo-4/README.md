@@ -1,10 +1,12 @@
 # XGIMI MoGo 4 (Google TV 14 portable projector)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Model `WK08K`, device `altai`, MediaTek, 1.8 GB RAM, firmware `UKNV.260612.001.15630599`, French
 unit. Both halves work: the debloat list and the Clean Your TV launcher as Home.
 
 **Tested on 24 October 2026, one session of a few hours including one reboot** — not the several
-days [CONTRIBUTING](../../CONTRIBUTING.md) asks for. Every entry below was applied and checked on
+days [CONTRIBUTING](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md) asks for. Every entry below was applied and checked on
 the real unit; what is not proven is that nothing surfaces after days of use.
 
 Same board as [`xgimi-mogo-3-pro`](../xgimi-mogo-3-pro/), one firmware build older, so that list
@@ -108,10 +110,10 @@ To switch, two `settings` writes either way:
 # helper off: volume ramps, the stock launcher will take Home back
 tools/tv.py "settings put secure enabled_accessibility_services ''; settings put secure accessibility_enabled 0"
 # helper on
-tools/tv.py "settings put secure enabled_accessibility_services com.gathin.tvhome/.HomeKeyService; settings put secure accessibility_enabled 1"
+tools/tv.py "settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService; settings put secure accessibility_enabled 1"
 ```
 
-`am force-stop com.gathin.tvhome`, a cleaner app and `tools/theme.sh` all drop the helper; `theme.sh`
+`am force-stop com.ownyourtv.launcher.community`, a cleaner app and `tools/theme.sh` all drop the helper; `theme.sh`
 puts it back.
 
 ## Remote buttons

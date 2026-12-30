@@ -1,5 +1,7 @@
 # TCL 65" C8L Google TV
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Cleaned up on 24 October 2026, on a real unit in one session. Board **G17** (MediaTek tcl9655), product
 `G17_4K_GB`, Android 14, firmware `UTT2.250416.001 AU08`. A newer board than the C7L (G08); this list was
 checked package by package against the unit with `dumpsys`. Replace `<tv ip>` below with your TV's IP.
@@ -62,7 +64,7 @@ setupwraith can then be disabled. Its HOME components could not be disabled on t
 2. Switch the screensaver to the launcher's clock (dreamx is in the list):
 
    ```
-   TV_HOST=<tv ip> tools/tv.py 'settings put secure screensaver_components com.gathin.tvhome/.ClockDream'
+   TV_HOST=<tv ip> tools/tv.py 'settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream'
    ```
 
 3. Build the launcher and make it Home (JDK 17, Android SDK 34). This disables launcherx with its
@@ -82,7 +84,7 @@ setupwraith can then be disabled. Its HOME components could not be disabled on t
 5. Turn on the key helper so the remapped buttons work (see the trade-off below):
 
    ```
-   TV_HOST=<tv ip> INPUT_KEY_SERVICE=1 RESTORE_KEY_SERVICES=1 launcher/build-and-install.sh
+   TV_HOST=<tv ip> INPUT_KEY_SERVICE=1 launcher/build-and-install.sh
    TV_HOST=<tv ip> tools/theme.sh examples/tcl-65c8l-google-tv
    ```
 
@@ -135,7 +137,7 @@ Private DNS to an ad-blocking resolver works on this TV (it does not block YouTu
 ## After a firmware update
 
 ```
-TV_HOST=<tv ip> tools/venv/bin/python -I tools/check.py examples/tcl-65c8l-google-tv/debloat.txt com.gathin.tvhome
+TV_HOST=<tv ip> tools/venv/bin/python -I tools/check.py examples/tcl-65c8l-google-tv/debloat.txt com.ownyourtv.launcher.community
 ```
 
 Add `--fix` after `check.py` to re-disable whatever came back and put the launcher back on Home.
@@ -149,7 +151,7 @@ TV_HOST=<tv ip> tools/tv.py 'settings delete secure screensaver_components'
 
 The first line turns every disabled app back on and makes the Google TV home Home again. The second puts
 Google's screensaver back. To remove the new launcher as well, run
-`tools/tv.py 'pm uninstall com.gathin.tvhome'`.
+`tools/tv.py 'pm uninstall com.ownyourtv.launcher.community'`.
 
 ## When you're done
 

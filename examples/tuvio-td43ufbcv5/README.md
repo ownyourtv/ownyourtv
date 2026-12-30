@@ -1,5 +1,7 @@
 # Tuvio TD43UFBCV5 / TD50UFBCV5 (Google TV 14, AI PONT)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 The 43" and 50" models share Changhong's `DVB96` product, `central` board, MediaTek `m7632`
 (armv7l), Google TV 14 (API 34) and firmware `UKNV.260506.001`. The original TD43 notes remain
 in `debloat.txt`; the TD50 is a second tested unit, not a separate list.
@@ -44,7 +46,7 @@ Check `dumpsys wifi | grep -o 'cname=[^ ]*'` before disabling it. If it owns the
 3. Only then proceed with the last batch. Otherwise disabling setupwraith takes Wi-Fi and ADB
    down together. `tools/disable.sh` checks this too.
 
-Follow the repository's [TV procedure](../../PROMPT.md), keeping its backup and Home guards.
+Follow the repository's [TV procedure](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/PROMPT.md), keeping its backup and Home guards.
 Install the replacement launcher and verify it before the stock-Home batch; never disable the
 stock launcher without a working replacement. On this firmware `set-home-activity` can print
 "Success" while `launcherx` still owns Home. After the guarded handover, set Home again and

@@ -1,5 +1,7 @@
 # Acer AR55AR2851UDPRO 55" (Android TV 14): debloated, with the launcher on the Home button
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 SCBC device `R4`, Realtek `rtd2851m`, Android TV 14 / SDK 34, build `UKR1.260308`, India. Done over network ADB
 on 2026-10-24, with a screenshot after every batch, three cold boots (power cable out for 30 s) and the real
 remote.
@@ -70,4 +72,4 @@ tools/restore.sh examples/acer-ar55ar2851udpro/debloat.txt
 tools/theme.sh --reset
 ```
 
-Uninstall the launcher (`pm uninstall com.gathin.tvhome`) to give the Home button back to the stock home.
+Uninstall the launcher (`pm uninstall com.ownyourtv.launcher.community`) to give the Home button back to the stock home.

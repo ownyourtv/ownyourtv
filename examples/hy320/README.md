@@ -1,5 +1,7 @@
 # HY320 Projector — CleanYourTV Setup
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 ## Device
 - **Model**: HY320 projector (t950s_be311, Google-certified Android TV)
 - **Android**: 13 (SDK 33)
@@ -36,7 +38,7 @@ one of the launchers `build-and-install.sh` recognises: without it the script st
 launcher this script knows". Home is then set by hand, and the stock launcher stays as a fallback:
 
 ```sh
-TV_HOST=<tv ip> tools/venv/bin/python tools/tv.py 'cmd package set-home-activity com.gathin.tvhome/.MainActivity'
+TV_HOST=<tv ip> tools/venv/bin/python tools/tv.py 'cmd package set-home-activity com.ownyourtv.launcher.community/com.gathin.tvhome.MainActivity'
 ```
 
 ## Change dock apps or order

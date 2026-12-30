@@ -1,5 +1,7 @@
 # JMGO N1S 4K projector (S91A, lonavla, MediaTek m7632)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Google TV on Android 14 (SDK 34), firmware `UKNV.260415.001`. `ro.product.model` is `S91A`, `ro.product.device`
 `lonavla`, `ro.product.manufacturer` `JMGO`. The panel is 3840x2160, with a stock `wm size` override of 1920x1080
 at 320 dpi: that is the firmware's own setting, not something left over from a session.

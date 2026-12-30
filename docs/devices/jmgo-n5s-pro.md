@@ -1,5 +1,7 @@
 # JMGO N5s Pro: a China LunaOS projector, ADB without a prompt, and a launcher-only session
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 The JMGO N5s Pro (坚果 N5s Pro) is a China-market LED projector on JMGO's own LunaOS, not Google TV.
 Android calls it `K990CN` on a MediaTek board. The closest relative in [`examples/`](../../examples/) is the
 [N1S `holan`](../../examples/jmgo-n1s-holan/debloat.txt), but that unit runs Google TV 14 in Australia, so

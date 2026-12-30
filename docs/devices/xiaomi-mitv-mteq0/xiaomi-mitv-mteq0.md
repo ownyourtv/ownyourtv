@@ -1,5 +1,7 @@
 # Xiaomi MiTV-MTEQ0: package-name Home allowlist and the vendor settings app
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on MiTV-MTEQ0 (`baymax`, Android 10 / API 29), HyperOS build `22.6.27.2363`.
 Stock Home is `com.mitv.tvhome/.MainActivityUserMode`. This is a launcher-only record;
 no debloat list was applied.

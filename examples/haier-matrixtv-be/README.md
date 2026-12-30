@@ -1,5 +1,7 @@
 # Haier MatrixTV BE (Google TV 14)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One Haier MatrixTV BE on firmware `UKNV.260313.001` was checked from 31 October to
 1 November 2026. This was a short trial with one reboot, not a multi-day soak.
 The owner reported that Home, streaming, Live TV, HDMI, Wi-Fi and the physical
@@ -63,7 +65,8 @@ two buttons have the same Android scancode but different Android keycodes.
 
 Do **not** map Android scan 240 to Settings or Live TV: both gear and
 three-line buttons use it. The working configuration maps keycode 83 to
-`com.gathin.tvhome/.QuickSettingsActivity` and Linux scan 225 to Live TV in
+`com.ownyourtv.launcher.community/com.gathin.tvhome.QuickSettingsActivity` (tested as CleanYourTV's
+`com.gathin.tvhome/.QuickSettingsActivity`) and Linux scan 225 to Live TV in
 `app_keys`. `settings_key_panel: true` is also set. A mapping to the
 `settings` action opened full TV Settings instead of the quick panel while
 InputKeyService was the active helper.
@@ -78,7 +81,7 @@ The on-screen Home Settings chip was separately fixed in the owner's local
 launcher build to honor `settings_key_panel`. That one-line launcher fix is
 not in this TV-list folder; on the unmodified upstream launcher, the chip
 still opens full TV Settings. The physical gear mapping above works with
-the upstream launcher and the example config.
+the upstream launcher and the example config, when it names that launcher's id.
 
 ## Other observations
 

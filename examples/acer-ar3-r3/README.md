@@ -1,5 +1,7 @@
 # Acer R3 (Android TV 14): debloated, with the launcher on the Home button
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 SCBC device `R3`, Realtek `rtd2841a` (board `rt2841a`), Android TV 14 / SDK 34, build `UKR1.251116`,
 incremental `1236`, India. Done over network ADB, with a screenshot before and after the debloat
 batch, after the launcher handover, and one cold boot.
@@ -72,18 +74,18 @@ normally, and `tile_menu`'s Move still works (hold OK, arrow keys carry the tile
 ### Bluetooth Connect add-on (optional, personal choice)
 
 The launcher has no built-in Bluetooth pill. On the tested unit the
-[Bluetooth Connect](../../addons/bluetooth-connect/) add-on (`com.gathin.btconnect`) was installed
+[Bluetooth Connect](https://github.com/Gathin23/cleanyourtv/tree/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/addons/bluetooth-connect) add-on (`com.gathin.btconnect`) was installed
 as a personal convenience, purely by the owner's own choice and not part of the debloat or launcher
 steps above: it lists paired speakers with their connection state, and OK connects or disconnects.
 Skip this section entirely if you have no need for it; nothing else in this list or `config.json`
 depends on it. Verified on the tested unit: opening the tile shows the paired speaker with a working
-Connect row.
+Connect row. The script is in CleanYourTV's repository (the folder linked above), not in this one:
 
 ```bash
 TV_HOST=<tv ip> addons/bluetooth-connect/install.sh
 ```
 
-(On Windows, without a POSIX shell: build with `addons/bluetooth-connect`'s own `gradlew`, then
+(On Windows, without a POSIX shell: build with that folder's own `gradlew`, then
 `tools/b64push.py` the APK, `pm install -r` it over `tools/tv.py`, and grant
 `BLUETOOTH_CONNECT` with `pm grant com.gathin.btconnect android.permission.BLUETOOTH_CONNECT`.)
 
@@ -115,7 +117,7 @@ TV_HOST=<tv ip> tools/restore.sh examples/acer-ar3-r3/debloat.txt
 TV_HOST=<tv ip> tools/theme.sh --reset
 ```
 
-Uninstall the launcher (`pm uninstall com.gathin.tvhome`) to give the Home button back to the stock
+Uninstall the launcher (`pm uninstall com.ownyourtv.launcher.community`) to give the Home button back to the stock
 launcher (`pm enable --user 0 com.google.android.tvlauncher` first, since it was disabled as part of
 the handover). If you installed the optional Bluetooth Connect add-on, `pm uninstall
 com.gathin.btconnect` removes it too; it is unrelated to the rest of the undo.

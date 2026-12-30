@@ -1,5 +1,7 @@
 # HQ HQS32NKH 32": Android 14, Toptech board, HiSilicon Hi3751V553
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One unit, sold in Brazil under the HQ brand ("HQ screen" on the stock home), tested during one session on
 2026-11-04 with two owner-initiated restarts. This records observations, not a several-day debloat list.
 The rear label reads `Modelo: HQS32NKH`, "TELA smart 32"", made by Bel Micro Tecnologia S/A. Android does not

@@ -3,24 +3,13 @@
 docs/modules.md hands an app one contract: a `meta-data` named `com.gathin.tvhome.games` whose value is
 the authority of a read-only provider, a query on `content://<authority>/turns`, and seven columns
 answered by name - the launcher passes them as the projection, so a column renamed on one side comes
-back as a null column on the TV rather than as an error anywhere. Three files carry that contract in
-this tree: the page, `GameDay.java` (COLUMNS, META, the `turns` path, TURN_DEFAULT and the 10-120
-clamp) and `addons/game-day`, the add-on the page ends by naming (`GamesProvider.COLUMNS`, its
-manifest's meta-data and provider, and the three numbers in `Repository`). Nothing read any of them.
+back as a null column on the TV rather than as an error anywhere. Two files carry that contract in
+this tree: the page and `GameDay.java` (COLUMNS, META, the `turns` path, TURN_DEFAULT and the 10-120
+clamp). The app that answers it, Game Day, is one of CleanYourTV's add-ons and is not in this repo.
 
-Reproduced on fe9ad320 with one edit on each side, the kind a rename is:
-
-    # GamesProvider.COLUMNS: "calendar" -> "source", the launcher still asks for "calendar"
-    # AndroidManifest.xml: the games meta-data value -> io.github.justinnewman.gameday.files
-    # docs/modules.md:        "10 to 120" -> "5 to 120", Repository still clamps at 10
-
-`python3 -m unittest discover -s tests` stayed at 2451 tests OK (skipped=18): the add-on would have
-shipped a panel that shows nothing on Home and rotates at 30 seconds whatever the person set, with a
-green suite on both sides of the wire.
-
-What is read here is the wire contract only - names, their order, the authority, the path and the three
-numbers. The prose around the table is not pinned, and a page that stops stating the numbers fails a
-test below rather than reading as "nothing to check".
+What is read here is the wire contract only - names, their order, the path and the three numbers. The
+prose around the table is not pinned, and a page that stops stating the numbers fails a test below
+rather than reading as "nothing to check".
 
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
@@ -33,10 +22,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs" / "modules.md"
 JAVA_DIR = ROOT / "launcher" / "app" / "src" / "main" / "java" / "com" / "gathin" / "tvhome"
 GAME_DAY = JAVA_DIR / "GameDay.java"
-ADDON = ROOT / "addons" / "game-day"
-PROVIDER = ADDON / "app" / "src" / "main" / "java" / "io" / "github" / "justinnewman" / "gameday" / "GamesProvider.java"
-REPOSITORY = ADDON / "app" / "src" / "main" / "java" / "io" / "github" / "justinnewman" / "gameday" / "Repository.java"
-MANIFEST = ADDON / "app" / "src" / "main" / "AndroidManifest.xml"
 
 # GameDay.java: the meta-data name, the projection, the clamped default and the path.
 META_CONSTANT = re.compile(r'\bString\s+META\s*=\s*"([^"]+)"')
@@ -51,11 +36,6 @@ TABLE_ROW = re.compile(r"^\s*\|\s*(.+?)\s*\|", re.M)
 CELL_NAMES = re.compile(r"`([a-z][a-z0-9_]*)`")
 PATH_IN_QUERY = re.compile(r"content://<authority>/([A-Za-z0-9_]+)")
 DOC_SECONDS = re.compile(r"Seconds per turn,\s*(\d+)\s*to\s*(\d+);\s*anything else means\s*(\d+)")
-
-# The add-on's manifest, read as text: one meta-data and one provider hold the whole handover.
-META_DATA = re.compile(r'<meta-data\s+android:name="([^"]+)"\s+android:value="([^"]+)"')
-PROVIDER_TAG = re.compile(r"<provider\b[^>]*>")
-ATTRIBUTE = re.compile(r'android:(\w+)="([^"]*)"')
 
 
 def game_day_section(body):
@@ -114,25 +94,13 @@ def columns_of(text):
     return QUOTED.findall(match.group(1))
 
 
-def provider_for(manifest_body, authority):
-    """The <provider> tag whose android:authorities is AUTHORITY, as a {attribute: value} dict, or None."""
-    for tag in PROVIDER_TAG.findall(manifest_body):
-        attributes = dict(ATTRIBUTE.findall(tag))
-        if attributes.get("authorities") == authority:
-            return attributes
-    return None
-
-
 class TheContractTest(unittest.TestCase):
-    """The page, the launcher and the add-on, read against each other."""
+    """The page and the launcher, read against each other."""
 
     @classmethod
     def setUpClass(cls):
         cls.docs = read(DOCS)
         cls.game_day = read(GAME_DAY)
-        cls.provider = read(PROVIDER)
-        cls.repository = read(REPOSITORY)
-        cls.manifest = read(MANIFEST)
 
     def test_the_page_states_the_columns_the_launcher_asks_for(self):
         asked = columns_of(self.game_day)
@@ -147,14 +115,6 @@ class TheContractTest(unittest.TestCase):
                          "the page names the same columns in another order, and GameDay.java reads them by "
                          f"position: launcher {asked}, page {stated}")
 
-    def test_the_addon_answers_the_columns_the_launcher_asks_for(self):
-        asked = columns_of(self.game_day)
-        answered = columns_of(self.provider)
-        self.assertIsNotNone(answered, "addons/game-day's GamesProvider.java declares no String[] COLUMNS")
-        self.assertEqual(asked, answered,
-                         "addons/game-day answers columns the launcher does not read, or is missing one it "
-                         f"does: launcher {asked}, GamesProvider {answered}")
-
     def test_the_turns_path_is_the_one_the_launcher_builds(self):
         on_the_tv = APPENDED_PATH.findall(self.game_day)
         self.assertIn("turns", on_the_tv,
@@ -164,43 +124,20 @@ class TheContractTest(unittest.TestCase):
         self.assertEqual(stated.group(1), "turns",
                          f"docs/modules.md sends the reader to /{stated.group(1)}, GameDay.java asks /turns")
 
-    def test_the_meta_data_name_is_one_on_all_three_sides(self):
+    def test_the_meta_data_name_is_the_same_on_both_sides(self):
         constant = META_CONSTANT.search(self.game_day)
         self.assertIsNotNone(constant, "GameDay.java states no String META")
         name = constant.group(1)
-        meta_data = dict(META_DATA.findall(self.manifest))
-        self.assertIn(name, meta_data,
-                      f"addons/game-day's manifest names no meta-data called {name}: "
-                      f"{sorted(meta_data)} - the launcher reads that one and nothing else")
         self.assertIn(f'android:name="{name}"', "\n".join(game_day_section(self.docs)),
                       f"docs/modules.md does not name {name} in its code block, so an app following the "
                       "page hands Home nothing to read")
 
-    def test_the_addon_names_a_provider_of_its_own(self):
-        authority = dict(META_DATA.findall(self.manifest))[META_CONSTANT.search(self.game_day).group(1)]
-        provider = provider_for(self.manifest, authority)
-        self.assertIsNotNone(provider,
-                             f"addons/game-day's meta-data points at {authority} and its manifest declares no "
-                             "provider with that authority: the launcher resolves one and ignores another app's")
-        self.assertEqual("true", provider.get("exported"),
-                         f"the provider for {authority} is not exported, so the launcher cannot query it")
-        # The add-on has a second exported provider, the setup script's door behind WRITE_SECURE_SETTINGS.
-        # An authority that names that one answers a query with its own columns, and the panel stays empty.
-        answering = re.search(r"class\s+(\w+)\s+extends\s+ContentProvider", self.provider)
-        self.assertIsNotNone(answering, "GamesProvider.java declares no class extending ContentProvider")
-        self.assertTrue(provider.get("name", "").endswith(answering.group(1)),
-                        f"the meta-data names {authority}, which {provider.get('name')} answers, not "
-                        f"{answering.group(1)}: that is the class holding COLUMNS and /turns")
-        self.assertTrue(authority.startswith("io.github.justinnewman.gameday"),
-                        f"{authority} is not the add-on's own package: GameDay.create() drops an authority "
-                        "another app holds")
-
-    def test_turn_seconds_is_the_same_range_on_all_three_sides(self):
+    def test_turn_seconds_is_the_same_range_on_both_sides(self):
         default = TURN_DEFAULT.search(self.game_day)
         self.assertIsNotNone(default, "GameDay.java states no int TURN_DEFAULT")
         clamp = TURN_CLAMP.search(self.game_day)
         self.assertIsNotNone(clamp,
-                             "GameDay.java no longer states `s >= N && s <= N`; the range the add-on may set "
+                             "GameDay.java no longer states `s >= N && s <= N`; the range an app may set "
                              "is not read")
         launcher = (int(clamp.group(1)), int(clamp.group(2)), int(default.group(1)))
         stated = doc_seconds(self.docs)
@@ -209,11 +146,6 @@ class TheContractTest(unittest.TestCase):
         self.assertEqual(launcher, stated,
                          f"docs/modules.md states (low, high, default) {stated} and GameDay.java keeps "
                          f"{launcher}: a person sets a value the launcher silently replaces with 30")
-        addon = tuple(int(re.search(rf"\bTURN_{name}\s*=\s*(\d+)", self.repository).group(1))
-                      for name in ("MIN", "MAX", "DEFAULT"))
-        self.assertEqual(launcher, addon,
-                         f"addons/game-day's settings allow {addon} and the launcher keeps {launcher}: the "
-                         "add-on's own settings screen offers a turn length Home ignores")
 
     def test_the_columns_are_seven_and_have_no_duplicate(self):
         asked = columns_of(self.game_day)
@@ -276,18 +208,6 @@ class ReaderTest(unittest.TestCase):
     def test_the_declaration_is_read_in_order(self):
         self.assertEqual(["top_line", "word"], columns_of('private static final String[] COLUMNS = {"top_line", "word"};'))
         self.assertIsNone(columns_of('static final String META = "com.gathin.tvhome.games";'))
-
-    def test_the_provider_tag_is_found_by_authority(self):
-        manifest = ('<meta-data android:name="com.gathin.tvhome.games" android:value="com.example.games" />\n'
-                    '<provider android:name=".FilesProvider" android:authorities="com.example.files" android:exported="true" />\n'
-                    '<provider android:name=".GamesProvider" android:authorities="com.example.games" android:exported="true" />')
-        self.assertEqual({"name": ".GamesProvider", "authorities": "com.example.games", "exported": "true"},
-                         provider_for(manifest, "com.example.games"))
-        self.assertIsNone(provider_for(manifest, "com.example.nothing"))
-        self.assertFalse(provider_for(manifest, "com.example.files").get("permission", ""))
-
-    def test_a_manifest_without_the_meta_data_names_no_authority(self):
-        self.assertEqual({}, dict(META_DATA.findall('<provider android:name=".GamesProvider" />')))
 
 
 if __name__ == "__main__":

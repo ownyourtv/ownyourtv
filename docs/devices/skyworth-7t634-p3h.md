@@ -131,7 +131,7 @@ existing vendor-source support: the Inputs button listed HDMI1, HDMI2, 视频 (A
   background's opacity: 100% was opaque; 30% was about 30% opaque. It did not fade app icons or the
   entire desktop.
 - With a custom application ID, theme pushes, the config directory and ThemeProvider must all use
-  the installed ID (`content://<application-id>.theme/`). Preserve locale, lunar date and
+  the installed ID (`content://<application-id>.theme/`). Preserve locale and
   `coocaa_sources` when applying a theme's config. The tested photo theme was later removed from
   use; photo themes do not establish video-screensaver support.
 

@@ -55,4 +55,4 @@ need nothing, being off already. The list this set now ships does not take them:
 `com.google.android.youtube.tvmusic`, leaves Netflix commented out, and touches no Vestel or
 MediaTek package, so an owner who wants the telemetry and the retail demo off as well adds those
 lines by hand, with the Cosmos list as the tested starting point. The folder is provisional until
-that owner reports a reboot, the way [docs/workflows/tv-list.md](../workflows/tv-list.md) asks.
+that owner reports a reboot, the way [docs/workflows/tv-list.md](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/docs/workflows/tv-list.md) asks.

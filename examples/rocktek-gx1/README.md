@@ -1,5 +1,7 @@
 # RockTek GX1
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on RockTek GX1 (`UHD Google TV STB`), Google TV 14, firmware `UTT1.250214.001.C1.0.4_20251128`.
 
 ## Device profile

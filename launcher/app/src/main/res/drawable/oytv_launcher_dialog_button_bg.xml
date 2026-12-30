@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OwnYourTV: the launcher's own copy of the ad pages' button look (values/ownyourtv.xml says why), for the
+     buttons and rows of its own dialogs: Google TV's focus style. A 48dp pill inside the view's 3dp inset: 10% white
+     at rest; focused (or pressed), filled #E8EAED with a 3dp ring of the same colour at 28% around it. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <layer-list>
+            <item>
+                <shape android:shape="rectangle">
+                    <corners android:radius="27dp" />
+                    <solid android:color="#47E8EAED" />
+                </shape>
+            </item>
+            <item android:top="3dp" android:bottom="3dp" android:left="3dp" android:right="3dp">
+                <shape android:shape="rectangle">
+                    <corners android:radius="24dp" />
+                    <solid android:color="#FFE8EAED" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:state_pressed="true">
+        <inset android:inset="3dp">
+            <shape android:shape="rectangle">
+                <corners android:radius="24dp" />
+                <solid android:color="#FFE8EAED" />
+            </shape>
+        </inset>
+    </item>
+    <item>
+        <inset android:inset="3dp">
+            <shape android:shape="rectangle">
+                <corners android:radius="24dp" />
+                <solid android:color="#1AFFFFFF" />
+            </shape>
+        </inset>
+    </item>
+</selector>

@@ -67,7 +67,7 @@
 #   disabled at the factory; `pm disable-user` on them fails with "Shell cannot change component
 #   state". Don't add them to a restore list either.
 # - Disabling dreamx leaves screensaver_components pointing at it. Point it at the launcher's clock:
-#   settings put secure screensaver_components com.gathin.tvhome/.ClockDream
+#   settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
 # - Animation scales already ship at 0.5x on this build.
 # - Disable in small batches, and wait before walking away. A run that disabled 21 packages in one
 #   batch had every one report "new state", then the device rebooted: 19 of the 21 were back

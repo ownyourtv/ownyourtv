@@ -1,5 +1,7 @@
 # Grundig Android UHD TV (Arçelik, `kunyang`)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 | | |
 |---|---|
 | Model | Grundig Android UHD TV, product `GxGrNM`, device `kunyang`, manufacturer ARCELIK, Turkey |
@@ -20,7 +22,7 @@
   The stock input panel is `com.mediatek.wwtv.tvcenter/.nav.inputpanel.InputsPanelActivity`.
 - **Remote buttons:** Home, Input, Settings and the app buttons all work with the stock launcher disabled, with no
   `HOME_KEY_SERVICE` or `INPUT_KEY_SERVICE`. The real buttons were pressed on the remote, not injected.
-- **Screensaver:** set it to `com.gathin.tvhome/.ClockDream` before disabling `com.google.android.backdrop`. Backdrop
+- **Screensaver:** set it to `com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream` before disabling `com.google.android.backdrop`. Backdrop
   held about 160 MB resident.
 - **Private DNS** works on this set.
 

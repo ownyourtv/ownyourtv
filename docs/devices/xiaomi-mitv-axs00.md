@@ -64,7 +64,7 @@ getevent -pl                                     # which input device is sending
 with `tools/tv.py --screenshot shots/home.png` so the launcher and any ad rows are on record. Keep
 the TV app, the input/source menu, remote and Bluetooth pairing, the on-screen keyboard, Play Store
 and Play Services enabled; disable with `pm disable-user --user 0`, never uninstall. The full
-procedure and its safety rules are in [`PROMPT.md`](../../PROMPT.md) and
+procedure and its safety rules are in [`PROMPT.md`](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/PROMPT.md) and
 [`docs/TROUBLESHOOTING.md`](../TROUBLESHOOTING.md).
 
 This note omits the unit's serial number, network addresses and any account details; only the model,

@@ -11,7 +11,7 @@
 # `pm disable-user --user 0` works the same way. This box has no Hoppr package.
 #
 # Screensaver: backdrop is the default dream. Point it at another one before disabling it:
-#   settings put secure screensaver_components com.gathin.tvhome/.ClockDream
+#   settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
 #
 # Remote: the Netflix key (STEM_1) cannot be remapped. The firmware takes it before the launcher's
 # accessibility helper sees it, tested with the real remote while Netflix was disabled. YouTube, Prime

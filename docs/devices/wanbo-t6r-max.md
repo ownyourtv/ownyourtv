@@ -1,5 +1,7 @@
 # Wanbo T6R Max projector (MediaTek MT5862)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Android 9 (SDK 28), firmware `mt5862_bga_1g_tr-userdebug 9 PPR2.180905.006.A1 TVOS-04.16.031.01.12`
 (userdebug/dev-keys), about 820 MB of RAM, 1920x1080 at 320 dpi. `ro.product.model` and `ro.product.device` are
 both `T6R`, `ro.product.manufacturer` is `MediaTek`; nothing in `getprop` says Wanbo.

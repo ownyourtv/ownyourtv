@@ -1,5 +1,7 @@
 # TCL 55C725
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 TCL's 55" QLED from the C725 series (device `BeyondTV4`, product `G03_4K_GB`, model string "Smart TV Pro",
 Realtek `rtd288o`, software family R51MT05), 2 GB RAM, 10 GB `/data`. Android TV 11 (SDK 30) running the
 Google TV launcher (`launcherx`), build `RP1A.200622.001`, software `V8-R51MT05-LF1V620`. Italian unit, on
@@ -25,7 +27,7 @@ TV_HOST=<tv-ip> tools/theme.sh <your theme folder>      # with the config.json b
 
 Set the screensaver before dreamx goes:
 `tools/tv.py 'settings put secure screensaver_components com.android.dreams.basic/.Colors'`
-(or `com.gathin.tvhome/.ClockDream`). Then check that the remote-button service is **bound**, not just enabled
+(or `com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream`). Then check that the remote-button service is **bound**, not just enabled
 (see Quirks): `tools/tv.py 'dumpsys accessibility' | grep 'Bound services'`.
 
 ## Undo
@@ -219,7 +221,7 @@ starting.
 
 - **The button service can stay enabled but unbound** after the launcher is reinstalled and the theme pushed:
   `enabled_accessibility_services` lists it, and `dumpsys accessibility` shows `Bound services:{}`. Android binds
-  it again only when the list changes, so set it to `""` and then back to `com.gathin.tvhome/.HomeKeyService`.
+  it again only when the list changes, so set it to `""` and then back to `com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService`.
 - **Sideloading works.** Every user-installed app here is a split APK. Reinstalling one with an install session
   that writes all its parts (`pm install-create -r` / `install-write` / `install-commit`) succeeded, and so did
   the launcher. The launcher's base64 transfer passed its md5 check here, unlike on the 43C645.

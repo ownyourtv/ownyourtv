@@ -1,5 +1,7 @@
 # Anker Nebula Mars 3 Air (Google TV 14): debloated, with an Apple TV style home
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Model D2325 (firmware name `Nebula_Mars_2_V2`, device `taihang`, ANKER board, MediaTek m7332),
 Google TV 14 / Android 14, SDK 34, build `UKNV.260210.001`. Done over network ADB on 2026-10-22
 and 2026-10-23, with a screenshot after every step, one reboot in between and the real remote.

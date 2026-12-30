@@ -1,31 +1,28 @@
 # Security
 
-CleanYourTV talks to TVs over ADB and installs a launcher on them, so a security bug here can
-reach people's living rooms. Please report anything you find privately, not in a public issue.
+If you find a security problem in OwnYourTV, write to **support@ownyourtv.com** with "Security" in the subject. Please
+do not open a public issue or pull request for it.
 
-## How to report
+This covers the launcher in this repo, the advertising SDK it uses, the tools and prompts here, and our servers and
+websites under `ownyourtv.com`.
 
-Use GitHub's private vulnerability reporting: open the
-[Security tab](https://github.com/Gathin23/cleanyourtv/security) and choose **Report a vulnerability**.
-Only the maintainer sees the report. If that doesn't work for you, email
-[hello@itsgathin.com](mailto:hello@itsgathin.com) with "Security" in the subject.
+## What to include
 
-Please include what is affected (the prompt, a tool in `tools/`, the launcher, a debloat list),
-the steps to reproduce it, and what an attacker could do with it.
+- what is affected: the app and its version ("Software update" in Launcher settings shows it in the official app), a
+  tool, a prompt, or the address of a server;
+- the steps that show the problem;
+- what somebody could do with it;
+- the TV's model and Android version, when it happens on a TV.
 
-## What counts
-
-- The launcher (`com.gathin.tvhome`) doing something it shouldn't: reaching the network, exposing
-  data to other apps, or being made to open something it shouldn't.
-- The tools (`tools/tv.py`, `disable.sh`, `restore.sh`, `theme.sh`, `recovery.py`) running commands
-  on a device or computer they weren't pointed at, or mishandling paths and input.
-- A debloat list or the prompt leading to a TV that can't be restored with `tools/restore.sh`.
-- Anything in a pull request that runs code on a contributor's or maintainer's machine.
-
-ADB itself is powerful by design. Turning on USB or network debugging lets any computer on your
-network ask to connect, and the TV asks you to allow it. Turn debugging off when you're done.
+Leave out other people's data, and your own TV's recovery code, keys and passwords. If you came across somebody's data,
+say so and stop there.
 
 ## What happens next
 
-You'll get a reply within a few days. Fixes go into `main` with credit to you, unless you'd rather
-stay anonymous. Please give a fix a reasonable chance to ship before you publish details.
+We answer every report. Please give us a fair chance to fix the problem before you publish the details. If you would
+like credit in the fix's commit message, tell us the name to use.
+
+## Debugging on a TV
+
+ADB is powerful by design: with debugging on, a computer on your network can ask the TV for access. Switch it off when
+you are done ([how, and how to check it](docs/by-hand.md#isnt-adb-access-a-security-hole)).

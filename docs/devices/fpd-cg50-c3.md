@@ -1,13 +1,15 @@
 # FPD CG50-C3: a one-day list, and a remote with two buttons Android never maps
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 The `FPD CG50-C3` is a 50-inch set sold in Canada. The brand is not the builder: `ro.product.model`
 is `EcoTV Pro A`, device `hongkong`, product `FPD_4KHA0`, on a MediaTek SoC. The owner ran
-[`PROMPT.md`](../../PROMPT.md) with Claude Code on Windows 11 (the PowerShell scripts and `tools/tv.py`)
+[`PROMPT.md`](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/PROMPT.md) with Claude Code on Windows 11 (the PowerShell scripts and `tools/tv.py`)
 and reports that the debloat, the launcher install, the HOME handover, the remote remap and AdGuard
 Private DNS all worked, with ADB closed at the end.
 
 He also says when: the list was applied the day he wrote #475. So **this is not an `examples/` list**.
-[`CONTRIBUTING.md`](../../CONTRIBUTING.md) asks for a few days of living with a list before it goes there,
+[`CONTRIBUTING.md`](https://github.com/Gathin23/cleanyourtv/blob/294d3d59dc2514e69fed557f46c1ecdfb87a95ec/CONTRIBUTING.md) asks for a few days of living with a list before it goes there,
 and nothing here was reboot-soaked or repeated on a second unit. The package block below is his, quoted
 as he posted it; the sections after it are the parts that carry to another set, which is why the file
 exists at all.

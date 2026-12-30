@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OwnYourTV resources. Prefixed oytv_ and not translatable, so the upstream string files stay as they are. -->
+<resources>
+    <string name="oytv_brand_name" translatable="false">OwnYourTV</string>
+    <!-- The sponsored screensaver's name, as the TV's screensaver list shows it (com.ownyourtv.launcher.SponsoredDream). -->
+    <string name="oytv_screensaver_name" translatable="false">OwnYourTV</string>
+
+    <!-- The sponsored tile on Home (com.ownyourtv.launcher.HomeAdHost), in the free band between the header and the
+         dock: on the side away from the dock title (right; left in Hebrew), its top under the header, its bottom
+         clear of the dock's focus zoom. A band lower than oytv_ad_tile_min_band hides it (logged on oytv-home).
+         One fixed size whatever the columns and rows below the dock (user, 11 Nov 2026): while the tile is active
+         (a level chosen, a layout with a dock row) the band is kept at least its margins plus oytv_ad_tile_height
+         high (HomeBand), the tile stands on its bottom margin over the dock, and rows that do not fit go below the
+         fold. Smaller only where the band cannot hold it: HomeBand never pushes the dock row off screen. -->
+    <dimen name="oytv_ad_tile_min_band">120dp</dimen>
+    <!-- The tile's fixed height: 736x414 px at 1080p (HomeSlotSizesTest). -->
+    <dimen name="oytv_ad_tile_height">207dp</dimen>
+    <dimen name="oytv_ad_tile_margin_top">8dp</dimen>
+    <dimen name="oytv_ad_tile_margin_bottom">16dp</dimen>
+    <!-- From the grid's edge: about where the outer dock tile's edge sits with 4 columns on a 1080p TV. -->
+    <dimen name="oytv_ad_tile_margin_side">24dp</dimen>
+    <!-- Kept between the dock title (the focused app's name) and the tile; covers the title's 12dp slide. -->
+    <dimen name="oytv_ad_tile_title_gap">32dp</dimen>
+    <!-- The dock title is never squeezed below this to make room for the tile: the tile hides instead. -->
+    <dimen name="oytv_ad_tile_title_min_width">160dp</dimen>
+    <!-- The grid scroll over which the tile fades out: less than one row, so it never shows behind the dock. -->
+    <dimen name="oytv_ad_tile_fade_distance">96dp</dimen>
+
+    <!-- The Rich home's sponsored banner (HomeAdHost, HomeBannerGeometry): 4:1 across the free band above the dock,
+         always full width (the grid less the side margins: 1596x399 px at 1080p), centred, standing on the heading
+         strip over the dock, whatever the columns and rows below the dock (user, 11 Nov 2026). While the banner is
+         active the band is kept at least its top margin, the full-width banner and the strip high (HomeBand), and
+         rows that do not fit go below the fold. Smaller only where the band cannot hold it: HomeBand never pushes the
+         dock row off screen. A band lower than oytv_ad_banner_min_band hides it (logged on oytv-home). -->
+    <dimen name="oytv_ad_banner_min_band">120dp</dimen>
+    <dimen name="oytv_ad_banner_margin_top">8dp</dimen>
+    <!-- From the grid's edge: where the outer dock tiles' edges sit with 4 columns (the grid's 10dp padding plus half
+         the gap between two tiles), so the banner spans the dock's tiles exactly. -->
+    <dimen name="oytv_ad_banner_margin_side">25dp</dimen>
+    <!-- The grid scroll over which the banner fades out: less than one row, so it never shows behind the dock. -->
+    <dimen name="oytv_ad_banner_fade_distance">96dp</dimen>
+
+    <!-- The Rich home's heading strip ("Your applications", com.ownyourtv.launcher.HeadingStrip), at the bottom of the
+         band under the banner, counted in the banner's fit and reserve whether or not a banner shows. From the top: the
+         gap under the banner, the heading's line box (its text, oytv_rich_heading_text_size, is drawn inside it), the
+         gap under the heading, and clearance above the dock for the focused dock tile's zoom and glass (the dock row's
+         own 6dp offset and 8dp item padding take most of that). Total 48dp, all inside the band Rich keeps. -->
+    <dimen name="oytv_rich_heading_text_size">18sp</dimen>
+    <dimen name="oytv_rich_heading_gap_above">12dp</dimen>
+    <dimen name="oytv_rich_heading_height">24dp</dimen>
+    <dimen name="oytv_rich_heading_gap_below">8dp</dimen>
+    <dimen name="oytv_rich_heading_clearance">4dp</dimen>
+    <!-- The heading (com.ownyourtv.launcher.RichHeadingDecoration) moves with the dock row and fades out over this much
+         grid scroll, so it is gone before the rows that scroll up reach it. -->
+    <dimen name="oytv_rich_heading_fade_distance">48dp</dimen>
+    <!-- Rich without a banner shows the dock title (the big app name) above the heading. Upstream puts the title's
+         bottom 26dp above the band's bottom (MainActivity.showHero: 40dp above the dock tile, which sits 6dp
+         (DockDecoration) plus 8dp (item_app's padding) under it); the shelf is lifted so the title ends
+         oytv_rich_title_gap above the heading's line box: 24 + 8 + 4 + 10 - 26 = 20dp (RichHeadingDecoration). -->
+    <dimen name="oytv_rich_title_above_row">26dp</dimen>
+    <dimen name="oytv_rich_title_gap">10dp</dimen>
+    <!-- The room upstream keeps above the dock for the dock title when rows below the dock squeeze the band
+         (AppAdapter.TITLE_ROOM_DP; HomeSlotSizesTest checks they match). Rich keeps its band at least this plus the
+         title's lift, ad or none, so the lifted name stays inside the band (HomeAdHost, HomeBand). -->
+    <dimen name="oytv_rich_title_room">104dp</dimen>
+    <string name="oytv_rich_heading" translatable="false">Your applications</string>
+
+    <!-- Launcher settings: the Home template (com.ownyourtv.launcher.HomeTemplate). -->
+    <string name="oytv_home_layout" translatable="false">Home layout</string>
+    <string name="oytv_home_layout_clean" translatable="false">Clean</string>
+    <string name="oytv_home_layout_rich" translatable="false">Rich</string>
+
+
+    <!-- Launcher settings: the Advertising row's caption, and the Recovery code row under it (RecoveryCodeRow, shown
+         only on an enrolled TV). The row's level names, hints and pages are the ad SDK's (its own
+         values/ownyourtv.xml); upstream's settings layout names its four level names from there. -->
+    <string name="oytv_ad_level" translatable="false">Advertising</string>
+    <string name="oytv_recovery_code_row" translatable="false">Recovery code</string>
+
+    <!-- The launcher's own copy of the ad SDK's dialog look (oytv_dialog_*, in the SDK's values/ownyourtv.xml), for
+         its own dialogs ("Set up as Home", HomeSetupActivity; the update dialog, UpdatePromptActivity) and the clean-up's
+         rows (oytv_cleanup_row): the same values under the launcher's names, so that the launcher's dialogs name nothing
+         of the ad pages' look and the ad pages nothing of the launcher's. Only what those dialogs use; the drawables and
+         the colour list are copies of the SDK's files of the same folder (drawable/oytv_launcher_dialog_*.xml,
+         color/oytv_launcher_dialog_button_text.xml). A copy changes only together with its original (the SDK's
+         repository holds the two equal). -->
+    <color name="oytv_launcher_dialog_dim">#A803060C</color>
+    <style name="oytv_launcher_dialog_theme" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@color/oytv_launcher_dialog_dim</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+    </style>
+    <dimen name="oytv_launcher_dialog_margin">24dp</dimen>
+    <dimen name="oytv_launcher_dialog_width">448dp</dimen>
+    <dimen name="oytv_launcher_dialog_width_code">640dp</dimen>
+    <dimen name="oytv_launcher_dialog_padding">28dp</dimen>
+    <dimen name="oytv_launcher_dialog_title_size">26sp</dimen>
+    <dimen name="oytv_launcher_dialog_choices_gap">25dp</dimen>
+    <style name="oytv_launcher_dialog_card">
+        <item name="android:layout_width">@dimen/oytv_launcher_dialog_width</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">center</item>
+        <item name="android:layout_marginTop">@dimen/oytv_launcher_dialog_margin</item>
+        <item name="android:layout_marginBottom">@dimen/oytv_launcher_dialog_margin</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">@dimen/oytv_launcher_dialog_padding</item>
+        <item name="android:clipToPadding">false</item>
+        <item name="android:background">@drawable/oytv_launcher_dialog_card</item>
+        <item name="android:elevation">16dp</item>
+    </style>
+    <style name="oytv_launcher_dialog_title">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#FFE8EAED</item>
+        <item name="android:textSize">@dimen/oytv_launcher_dialog_title_size</item>
+    </style>
+    <style name="oytv_launcher_dialog_message">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:textColor">#FFB4BCC6</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineSpacingExtra">5sp</item>
+    </style>
+    <style name="oytv_launcher_dialog_button">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">54dp</item>
+        <item name="android:paddingStart">27dp</item>
+        <item name="android:paddingEnd">27dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:background">@drawable/oytv_launcher_dialog_button_bg</item>
+        <item name="android:textColor">@color/oytv_launcher_dialog_button_text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+    <style name="oytv_launcher_dialog_choices">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">@dimen/oytv_launcher_dialog_choices_gap</item>
+        <item name="android:layout_marginStart">-3dp</item>
+        <item name="android:layout_marginEnd">-3dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">end|center_vertical</item>
+    </style>
+    <style name="oytv_launcher_dialog_row">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">23dp</item>
+        <item name="android:paddingEnd">23dp</item>
+        <item name="android:paddingTop">11dp</item>
+        <item name="android:paddingBottom">11dp</item>
+        <item name="android:background">@drawable/oytv_launcher_dialog_button_bg</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+
+    <!-- P10, the earnings: the Earnings pill in Home's top bar (MainActivity, com.ownyourtv.launcher.EarningsPill), the
+         gear menu's row with top_menu and the Launcher settings row (EarningsRow). The page they open and its texts are
+         the ad SDK's (its own values/ownyourtv.xml). English only until P15. -->
+    <string name="oytv_earnings" translatable="false">Earnings</string>
+
+    <!-- P13, the launcher's own updates (contract section 8.1, "When it is installed"): the dialog over Home where Android
+         wants the viewer's confirmation (com.ownyourtv.launcher.UpdatePromptActivity). English only until P15. -->
+    <string name="oytv_update_title" translatable="false">A new version of OwnYourTV is ready</string>
+    <string name="oytv_update_later" translatable="false">Later</string>
+    <string name="oytv_update_now" translatable="false">Update now</string>
+    <!-- The "Software update" row of Launcher settings (com.ownyourtv.launcher.UpdateRow, UpdateRowRules): the installed
+         version, and after a press how the check went. %1$s is the version name, %2$d the version code, both as Android
+         states them. English only until P15. -->
+    <string name="oytv_update_row_version" translatable="false">Software update: version %1$s (%2$d)</string>
+    <string name="oytv_update_row_checking" translatable="false">Software update: checking…</string>
+    <string name="oytv_update_row_up_to_date" translatable="false">Software update: up to date, version %1$s (%2$d)</string>
+    <string name="oytv_update_row_failed" translatable="false">Software update: could not check, try again later</string>
+
+    <!-- D.b step 2, "Set up as Home" (com.ownyourtv.launcher.HomeSetupActivity, HomeSetupPage, HomeSetupRow): the
+         approved texts, word for word. English only until P15. -->
+    <string name="oytv_home_setup_intro_title" translatable="false">Make OwnYourTV your home screen</string>
+    <string name="oytv_home_setup_intro_text" translatable="false">OwnYourTV can open when you press Home, in place of the TV\'s own home screen. Nothing is uninstalled, and you can put the TV\'s own home screen back at any time. It takes a few minutes and one restart.</string>
+    <string name="oytv_home_setup_not_now" translatable="false">Not now</string>
+    <string name="oytv_home_setup_continue" translatable="false">Continue</string>
+    <string name="oytv_home_setup_back" translatable="false">Back</string>
+    <string name="oytv_home_setup_close" translatable="false">Close</string>
+    <string name="oytv_home_setup_try_again" translatable="false">Try again</string>
+    <string name="oytv_home_setup_check_again" translatable="false">Check again</string>
+    <string name="oytv_home_setup_debugging_title" translatable="false">Switch on USB debugging</string>
+    <string name="oytv_home_setup_debugging_1" translatable="false">Open Settings, then About. On Android TV: Settings &gt; Device Preferences &gt; About. On Google TV: Settings &gt; System &gt; About.</string>
+    <string name="oytv_home_setup_debugging_2" translatable="false">Select Build seven times (on Google TV it is called Android TV OS build), until the TV says you are a developer.</string>
+    <string name="oytv_home_setup_debugging_3" translatable="false">Go back and open Developer options (under Device Preferences, or under System on Google TV). Switch on \"USB debugging\".</string>
+    <string name="oytv_home_setup_debugging_text" translatable="false">If your TV also shows \"Network debugging\", switch that on too. This page moves on by itself.</string>
+    <string name="oytv_home_setup_open_settings" translatable="false">Open Settings</string>
+    <string name="oytv_home_setup_allow_title" translatable="false">The TV will ask you one question</string>
+    <string name="oytv_home_setup_allow_text" translatable="false">It asks \"Allow USB debugging?\". The \"computer\" it names is OwnYourTV on this TV. Tick \"Always allow from this computer\", then choose Allow.</string>
+    <string name="oytv_home_setup_allow_waiting" translatable="false">Waiting for your answer to the TV\'s question…</string>
+    <string name="oytv_home_setup_not_allowed_title" translatable="false">The TV did not allow it</string>
+    <string name="oytv_home_setup_not_allowed_text" translatable="false">Choose Allow on the TV\'s question, with \"Always allow from this computer\" ticked.</string>
+    <string name="oytv_home_setup_tick_title" translatable="false">One more time, with the box ticked</string>
+    <string name="oytv_home_setup_tick_text" translatable="false">It worked, but \"Always allow from this computer\" was not ticked. The TV will ask once more: tick the box, then choose Allow.</string>
+    <string name="oytv_home_setup_wifi_title" translatable="false">First, one step in the TV\'s Wi-Fi settings</string>
+    <string name="oytv_home_setup_wifi_text" translatable="false">Your Wi-Fi network was saved by the TV\'s setup helper. Switching the helper off would make the TV forget the network. In Settings, open Network, forget your Wi-Fi network and join it again. Then come back here.</string>
+    <string name="oytv_home_setup_computer_title" translatable="false">This TV needs a computer for this</string>
+    <string name="oytv_home_setup_wifi_no_owner_text" translatable="false">OwnYourTV could not check this TV\'s Wi-Fi settings. With a computer it takes about ten minutes:</string>
+    <string name="oytv_home_setup_cannot_text" translatable="false">OwnYourTV cannot make itself the home screen on this TV by itself. With a computer it takes about ten minutes:</string>
+    <string name="oytv_home_setup_address" translatable="false">ownyourtv.com/install</string>
+    <string name="oytv_home_setup_stopped_title" translatable="false">The home screen switch did not finish</string>
+    <string name="oytv_home_setup_stopped_text" translatable="false">OwnYourTV could not get ready on this TV, so nothing was switched off.</string>
+    <string name="oytv_home_setup_restart_once" translatable="false">Restart the TV once.</string>
+    <string name="oytv_home_setup_interrupted_title" translatable="false">Setup was interrupted</string>
+    <string name="oytv_home_setup_interrupted_text" translatable="false">The connection to the TV was lost. To go on from where it stopped, open Launcher settings and choose \"Set up as Home\".</string>
+    <string name="oytv_home_setup_unreadable_title" translatable="false">OwnYourTV cannot go on here</string>
+    <string name="oytv_home_setup_unreadable_text" translatable="false">Its saved notes about this TV cannot be read, so it changes nothing. To get the TV\'s own home screen back: Settings, Apps, show system apps, the TV\'s home screen app, Enable. Or use a computer:</string>
+    <string name="oytv_home_setup_not_taken_over_title" translatable="false">Put it back from a computer</string>
+    <string name="oytv_home_setup_not_taken_over_text" translatable="false">This TV was set up from a computer, so it is put back from there:</string>
+    <string name="oytv_home_setup_confirm_title" translatable="false">Make OwnYourTV your home screen?</string>
+    <string name="oytv_home_setup_confirm_text" translatable="false">This switches off:</string>
+    <string name="oytv_home_setup_confirm_home" translatable="false">The TV\'s own home screen</string>
+    <string name="oytv_home_setup_confirm_helper" translatable="false">The TV\'s setup helper</string>
+    <string name="oytv_home_setup_confirm_after_helper" translatable="false">Nothing is uninstalled. Some app buttons on the remote may stop working, and casting to this TV may stop working. You can put everything back in Launcher settings.</string>
+    <string name="oytv_home_setup_confirm_after" translatable="false">Nothing is uninstalled. Some app buttons on the remote may stop working. You can put everything back in Launcher settings.</string>
+    <string name="oytv_home_setup_confirm_action" translatable="false">Make OwnYourTV my Home</string>
+    <string name="oytv_home_setup_setting_up" translatable="false">Setting up…</string>
+    <string name="oytv_home_setup_finishing" translatable="false">Finishing…</string>
+    <string name="oytv_home_setup_line_start" translatable="false">Checking that OwnYourTV starts</string>
+    <string name="oytv_home_setup_line_preparing" translatable="false">Preparing</string>
+    <string name="oytv_home_setup_line_helper" translatable="false">Switching off the setup helper</string>
+    <string name="oytv_home_setup_line_switching" translatable="false">Switching the home screen</string>
+    <string name="oytv_home_setup_line_checking" translatable="false">Checking</string>
+    <string name="oytv_home_setup_tick" translatable="false">✓</string>
+    <string name="oytv_home_setup_keep_on" translatable="false">Keep the TV on.</string>
+    <string name="oytv_home_setup_putting_back" translatable="false">Putting the TV\'s home screen back…</string>
+    <string name="oytv_home_setup_restart_title" translatable="false">Restart the TV once</string>
+    <string name="oytv_home_setup_restart_text" translatable="false">The setup helper is switched off. The TV now has to restart once. Afterwards its own home screen comes up: open OwnYourTV again to finish.</string>
+    <string name="oytv_home_setup_restart_now" translatable="false">Restart now</string>
+    <string name="oytv_home_setup_restarting" translatable="false">Restarting…</string>
+    <string name="oytv_home_setup_restart_not_done" translatable="false">The TV did not restart. Choose Restart now again.</string>
+    <string name="oytv_home_setup_restart_refused" translatable="false">OwnYourTV did not restart the TV, to be safe: the TV\'s setup screen is in front. Press Home, then open OwnYourTV again.</string>
+    <string name="oytv_home_setup_done_title" translatable="false">All set</string>
+    <string name="oytv_home_setup_done_text" translatable="false">OwnYourTV is your home screen. USB debugging is no longer needed: switch it off now.</string>
+    <string name="oytv_home_setup_keep_it_on" translatable="false">Keep it on</string>
+    <string name="oytv_home_setup_switch_it_off" translatable="false">Switch it off</string>
+    <string name="oytv_home_setup_debugging_off" translatable="false">USB debugging is off.</string>
+    <string name="oytv_home_setup_still_on_title" translatable="false">USB debugging is still on</string>
+    <string name="oytv_home_setup_still_on_text" translatable="false">Switch off \"USB debugging\" in Developer options (under Device Preferences, or under System on Google TV). Then check again.</string>
+    <string name="oytv_home_setup_switching_off" translatable="false">Switching USB debugging off…</string>
+    <string name="oytv_home_setup_put_back_title" translatable="false">Put the TV\'s home screen back?</string>
+    <string name="oytv_home_setup_put_back_text" translatable="false">The TV\'s own home screen and its setup helper are switched on again. For this, USB debugging has to be on, and the TV will ask \"Allow USB debugging?\" once more.</string>
+    <string name="oytv_home_setup_put_it_back" translatable="false">Put it back</string>
+    <string name="oytv_home_setup_back_title" translatable="false">The TV\'s own home screen is back</string>
+    <string name="oytv_home_setup_back_text" translatable="false">OwnYourTV is still installed as an app.</string>
+    <string name="oytv_home_setup_back_failed_text" translatable="false">OwnYourTV could not be made the home screen on this TV, so everything was put back. Restart the TV once.</string>
+    <string name="oytv_home_setup_not_back_title" translatable="false">The TV\'s own home screen is not fully back</string>
+    <string name="oytv_home_setup_not_back_text" translatable="false">Putting it back did not finish. To try once more, open Launcher settings in OwnYourTV and choose \"Set up as Home\". Or use a computer:</string>
+    <string name="oytv_home_setup_row_set_up" translatable="false">Set up as Home</string>
+    <string name="oytv_home_setup_row_put_back" translatable="false">Put the TV\'s home screen back</string>
+
+    <!-- D.b step 3, the clean-up and the remote's app buttons (HomeSetupPage's clean-up offer, its "Working" lines, Done's
+         counts, and the put-back's two changed texts): the approved boards 10e to 10i, 11e and 11f, word for word. A
+         count is a plural: the boards show the "other" form; the "one" form only says it of one app. The offer's rows
+         are the asset's labels (launcher/setup/src/main/assets/oytv-cleanup.json). English only until P15. -->
+    <string name="oytv_cleanup_offer_title" translatable="false">Switch off apps this TV does not need?</string>
+    <string name="oytv_cleanup_offer_text" translatable="false">The tested list for this TV switches off %1$s: tracking and usage reports, and the maker\'s recommendations and extras. Nothing is uninstalled. The remote\'s app buttons are set up again. You can put everything back in Launcher settings.</string>
+    <plurals name="oytv_cleanup_apps" translatable="false">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="oytv_cleanup_also" translatable="false">Also switch off:</string>
+    <string name="oytv_cleanup_keep_everything" translatable="false">Keep everything</string>
+    <string name="oytv_cleanup_switch_them_off" translatable="false">Switch them off</string>
+    <string name="oytv_cleanup_working" translatable="false">Switching off apps…</string>
+    <string name="oytv_cleanup_line_checking_apps" translatable="false">Checking the apps</string>
+    <string name="oytv_cleanup_line_switching" translatable="false">Switching off apps</string>
+    <string name="oytv_cleanup_line_buttons" translatable="false">Setting up the remote\'s buttons</string>
+    <string name="oytv_cleanup_done_text" translatable="false">OwnYourTV is your home screen. %1$s\nUSB debugging is no longer needed: switch it off now.</string>
+    <plurals name="oytv_cleanup_done_off" translatable="false">
+        <item quantity="one">%1$d app was switched off.</item>
+        <item quantity="other">%1$d apps were switched off.</item>
+    </plurals>
+    <plurals name="oytv_cleanup_done_refused" translatable="false">
+        <item quantity="one">%1$d could not be switched off; it stays on.</item>
+        <item quantity="other">%1$d could not be switched off; they stay on.</item>
+    </plurals>
+    <string name="oytv_cleanup_put_back_text" translatable="false">The TV\'s own home screen and its setup helper are switched on again, and so are the apps OwnYourTV switched off. The remote\'s buttons go back to how they were. For this, USB debugging has to be on, and the TV will ask \"Allow USB debugging?\" once more.</string>
+    <!-- Board 11d's text, when the put-back stopped in the clean-up's part: the settings row reads "Put the TV's home
+         screen back" then (approved by the owner, 7 Dec 2026). -->
+    <string name="oytv_cleanup_not_back_text" translatable="false">Putting it back did not finish. To try once more, open Launcher settings in OwnYourTV and choose \"Put the TV\'s home screen back\". Or use a computer:</string>
+    <string name="oytv_cleanup_notes_lost_text" translatable="false">OwnYourTV could not read its notes about the apps it switched off, so some may still be off. To switch one on: Settings, Apps, show system apps, the app, Enable.</string>
+</resources>

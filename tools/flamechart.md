@@ -26,7 +26,7 @@ with exit 2 before the engine starts, so drawing the chart cannot overwrite a re
 | `--highlight REGEX` | `^(activityResume\|RV OnBindView)$` | Slice names to draw magenta and total. Children of a match count once. |
 | `--window` | `first-frame` | `first-frame`: launcher start to first frame drawn. `start:MS`: a fixed span from the start. `all`: the whole recording (always for `nav`). |
 | `--threads` | `main,RenderThread` | Lanes, by thread name in the launcher's process. |
-| `--package` | `com.gathin.tvhome` | The launcher's package. A fork built under another one - [SHOWCASE.md](../SHOWCASE.md) lists several - draws nothing without it: the lanes are that package's threads, so the run stops at `no <package> process in the trace`. |
+| `--package` | `com.ownyourtv.launcher` | The launcher's package, the official release's by default. A build of this repo has `com.ownyourtv.launcher.community` unless it is the official build (`-PoytvOfficial=true`), so pass that. A build under another id draws nothing without it: the lanes are that package's threads, so the run stops at `no <package> process in the trace`. |
 | `--out` | | The PNG to write; required. |
 | `--labels` | `Before,After` | The panels' labels, comma-separated and in the order of the traces; a panel past the last one is named `Run 3`, `Run 4`. |
 | `--title` | `Launcher: start to first frame` | The title, top left. |

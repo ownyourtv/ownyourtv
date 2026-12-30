@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The connection to the TV's own ADB on 127.0.0.1 (a socket, so Android asks for INTERNET). Merged into the host
+         app, which declares it already. The assistant's dialog is the host's (the launcher's manifest); Setup has no
+         boot receiver and no job: it runs only with the viewer at the dialog. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+</manifest>

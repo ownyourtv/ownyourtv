@@ -8,6 +8,10 @@ first and writes through the provider; cp stays as the fallback for firmware wit
 
 These tests run the real tools/theme.sh against a stub tools/tv.py whose "TV shell" is /bin/sh on this machine
 and a stub `content` command standing in for the provider, so the command order is what a TV would see.
+
+OwnYourTV: theme.sh pushes to the OwnYourTV on the TV, which tools/launcher_package.py names from the stub `pm`
+and `cmd` here (FAKE_INSTALLED, FAKE_HOME), and hands the same ID to theme_restart.py. The official app is the
+one installed unless a test says otherwise; WhichOwnYourTvTest covers the community app and both together.
 """
 import json
 import os
@@ -21,7 +25,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
-DEVICE_DIR = "/sdcard/Android/data/com.gathin.tvhome/files"
+DEVICE_DIR = "/sdcard/Android/data/com.ownyourtv.launcher/files"
+COMMUNITY = "com.ownyourtv.launcher.community"
+COMMUNITY_DIR = f"/sdcard/Android/data/{COMMUNITY}/files"
 STAGE = "/data/local/tmp/cyt-theme"
 
 # --push copies like tv.py does; shell commands run on this machine after the device paths are rewritten.
@@ -34,11 +40,15 @@ import sys
 LOG = os.environ["FAKE_LOG"]
 DIR = os.environ["FAKE_DIR"]
 TMP = os.environ["FAKE_STAGE"]
-DEVICE_DIR = "/sdcard/Android/data/com.gathin.tvhome/files"
+# The files folder of either OwnYourTV is the one stand-in folder.
+DEVICE_DIRS = ("/sdcard/Android/data/com.ownyourtv.launcher/files",
+               "/sdcard/Android/data/com.ownyourtv.launcher.community/files")
 
 
 def local(command):
-    return command.replace(DEVICE_DIR, DIR).replace("/data/local/tmp/cyt-theme", TMP)
+    for device_dir in DEVICE_DIRS:
+        command = command.replace(device_dir, DIR)
+    return command.replace("/data/local/tmp/cyt-theme", TMP)
 
 
 class Device:
@@ -47,8 +57,12 @@ class Device:
     def shell(self, command, read_timeout_s=None):
         with open(LOG, "a") as f:
             f.write(json.dumps({"shell": command}) + "\n")
-        return subprocess.run(["/bin/sh", "-c", local(command)],
-                              capture_output=True, text=True).stdout
+        out = subprocess.run(["/bin/sh", "-c", local(command)],
+                             capture_output=True, text=True).stdout
+        if os.environ.get("FAKE_CUT") and command.startswith("pm list packages"):
+            # An answer cut off before its end: the exit-status marker the checked question asks for is lost.
+            out = out.split("\n__CYT_THEME_RC__", 1)[0]
+        return out
 
     def close(self):
         pass
@@ -76,7 +90,7 @@ else:
     Device().shell(" ".join(args))
 '''
 
-# Stands in for `content write/delete` against content://com.gathin.tvhome.theme, which on a TV runs inside
+# Stands in for `content write/delete` against content://com.ownyourtv.launcher.theme, which on a TV runs inside
 # the launcher's process and so creates files owned by the launcher. FAKE_NO_PROVIDER models firmware or a
 # launcher version without the provider. A real `content` reports an exception from the provider as text ("Error
 # while accessing provider" and a stack trace): FAKE_PROVIDER_ERROR is a provider that is not there, and a write
@@ -98,15 +112,15 @@ if os.environ.get("FAKE_NO_CONTENT_WRITE") and args[0] == "write":
     print("[ERROR] Unsupported operation: write")
     sys.exit(0)
 if os.environ.get("FAKE_PROVIDER_ERROR"):
-    print("Error while accessing provider:com.gathin.tvhome.theme")
-    print("java.lang.IllegalStateException: Could not find provider: com.gathin.tvhome.theme")
+    print("Error while accessing provider:com.ownyourtv.launcher.theme")
+    print("java.lang.IllegalStateException: Could not find provider: com.ownyourtv.launcher.theme")
     sys.exit(0)
 action, uri = args[0], args[args.index("--uri") + 1]
-path = os.path.join(os.environ["FAKE_DIR"], uri.split("com.gathin.tvhome.theme/", 1)[1])
+path = os.path.join(os.environ["FAKE_DIR"], uri.split(".theme/", 1)[1])
 if action == "write":
     shell_dirs = os.environ["FAKE_SHELL_DIRS"]
     if os.path.exists(shell_dirs) and os.path.dirname(path) in open(shell_dirs).read().splitlines():
-        print("Error while accessing provider:com.gathin.tvhome.theme")
+        print("Error while accessing provider:com.ownyourtv.launcher.theme")
         print("java.io.FileNotFoundException: open failed: EACCES (Permission denied)")
         sys.exit(0)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -128,7 +142,7 @@ class ThemePushTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.base, ignore_errors=True)
         self.tools = self.base / "tools"
         self.tools.mkdir()
-        for name in ("theme.sh", "b64push.py", "theme_restart.py"):
+        for name in ("theme.sh", "b64push.py", "theme_restart.py", "launcher_package.py"):
             shutil.copy2(TOOLS / name, self.tools / name)
         (self.tools / "tv.py").write_text(FAKE_TV)
         venv = self.tools / "venv" / "bin"
@@ -159,7 +173,12 @@ class ThemePushTest(unittest.TestCase):
         for name, body in {
             "am": 'if [ "$FAKE_RESTART_FAIL" = 1 ]; then exit 1; fi; if [ "$1" = get-current-user ]; then echo 0; fi',
             "settings": 'if [ "$3" = get ]; then echo null; fi',
-            "cmd": 'echo com.gathin.tvhome/.MainActivity',
+            "cmd": 'echo "${FAKE_HOME:-com.ownyourtv.launcher/com.gathin.tvhome.MainActivity}"',
+            # `pm list packages <text>`: the installed packages whose name holds the text. FAKE_PM_ERROR is a pm that
+            # prints an error instead, and ends with FAKE_PM_STATUS (0, as Android 8's pm does, when not given).
+            "pm": 'if [ -n "$FAKE_PM_ERROR" ]; then echo "$FAKE_PM_ERROR"; exit "${FAKE_PM_STATUS:-0}"; fi; '
+                  'for p in ${FAKE_INSTALLED-com.ownyourtv.launcher}; do '
+                  'case "$p" in *"$3"*) echo "package:$p" ;; esac; done',
         }.items():
             command = self.bin / name
             command.write_text('#!/bin/sh\n' + body + '\n')
@@ -178,7 +197,7 @@ class ThemePushTest(unittest.TestCase):
     def run_theme(self, *args, **env):
         if os.name != "posix" or not shutil.which("bash"):
             raise unittest.SkipTest("theme.sh is a POSIX script; it needs bash")
-        full = {k: v for k, v in os.environ.items() if k != "TV_HOST"}
+        full = {k: v for k, v in os.environ.items() if k not in ("TV_HOST", "LAUNCHER_PKG")}
         full.update({"TV_HOST": "192.0.2.10", "FAKE_LOG": str(self.log), "FAKE_DIR": str(self.device),
                      "FAKE_STAGE": str(self.stage), "FAKE_CONTENT_LOG": str(self.content_log),
                      "FAKE_SHELL_DIRS": str(self.shell_dirs),
@@ -217,7 +236,7 @@ class ThemePushTest(unittest.TestCase):
                         f"a file the shell owns stops the provider truncating it: {put}")
         self.assertLess(put.index("content write"), put.index("cp "),
                         f"cp creates a shell-owned file on Android 14: {put}")
-        self.assertIn(["write", "--uri", "content://com.gathin.tvhome.theme/config.json"],
+        self.assertIn(["write", "--uri", "content://com.ownyourtv.launcher.theme/config.json"],
                       self.provider_calls())
         self.assertNotIn(f"cp {self.stage}-config.json {DEVICE_DIR}/config.json", " | ".join(self.shell_commands()),
                          "the provider is available, so cp must not run")
@@ -249,7 +268,7 @@ class ThemePushTest(unittest.TestCase):
                          "the provider creates wallpapers/ as the launcher; mkdir leaves it to the shell")
         self.assertEqual((self.device / "wallpapers" / "dusk.jpg").read_bytes(), b"\xff\xd8dusk",
                          "the picture has to land on the TV, not only be reported as applied")
-        self.assertIn(["write", "--uri", "content://com.gathin.tvhome.theme/wallpapers/dusk.jpg"],
+        self.assertIn(["write", "--uri", "content://com.ownyourtv.launcher.theme/wallpapers/dusk.jpg"],
                       self.provider_calls())
 
     def test_a_reset_does_not_leave_a_shell_owned_wallpapers_folder_behind(self):
@@ -318,7 +337,7 @@ class ThemePushTest(unittest.TestCase):
         for name, data in images.items():
             with self.subTest(name=name):
                 self.assertEqual((previous / name).read_bytes(), data)
-                self.assertIn(["write", "--uri", f"content://com.gathin.tvhome.theme/wallpapers/{name}"],
+                self.assertIn(["write", "--uri", f"content://com.ownyourtv.launcher.theme/wallpapers/{name}"],
                               self.provider_calls())
 
     def test_mixed_case_image_extension_still_checks_the_filename(self):
@@ -383,7 +402,7 @@ class ThemePushTest(unittest.TestCase):
         self.assertIn("Unsupported operation", put, "Android 8/9 exit 0 without writing; cp has to run then")
         self.assertIn("Error while accessing provider", put, "so does a provider that throws, as in theme.sh")
         self.assertLess(put.index("mkdir -p"), put.index("cp $t $dir/$name"), "cp needs the folder: " + put)
-        clear = next(line for line in script.splitlines() if line.startswith("$clearWallpapers = "))
+        clear = next(line for line in script.splitlines() if line.strip().startswith("$clearWallpapers = "))
         self.assertNotIn("mkdir", clear, "a folder the shell makes is one the launcher cannot write into")
 
     def test_reset_clears_the_wallpaper_collection(self):
@@ -416,7 +435,7 @@ class ThemePushTest(unittest.TestCase):
         reset_commands = self.shell_commands()
 
         clear = [c for c in push_commands
-                 if "content delete --uri content://com.gathin.tvhome.theme/wallpapers 2>/dev/null" in c]
+                 if "content delete --uri content://com.ownyourtv.launcher.theme/wallpapers 2>/dev/null" in c]
         self.assertEqual(len(clear), 1, f"a push empties the collection first: {push_commands}")
         self.assertIn(f"{DEVICE_DIR}/wallpapers/*.[jJ][pP][gG]", clear[0])
         self.assertIn(f"{DEVICE_DIR}/wallpapers/*.[wW][eE][bB][pP]", clear[0],
@@ -424,7 +443,7 @@ class ThemePushTest(unittest.TestCase):
         joined = " | ".join(reset_commands)
         self.assertIn(clear[0], joined,
                       "the reset has to run the very same clear, or the two paths drift apart again")
-        self.assertIn(f"content delete --uri content://com.gathin.tvhome.theme/wallpapers/captions.txt", joined)
+        self.assertIn(f"content delete --uri content://com.ownyourtv.launcher.theme/wallpapers/captions.txt", joined)
 
     def test_the_windows_script_clears_the_collection_on_reset(self):
         """theme.ps1 cannot run here, so the -Reset branch is pinned as text against theme.sh."""
@@ -432,10 +451,137 @@ class ThemePushTest(unittest.TestCase):
         reset = next(line for line in script.splitlines() if line.strip().startswith("Invoke-Tv tv.py \"mkdir -p $dir"))
         self.assertIn("$(Drop 'wallpapers/captions.txt')", reset)
         self.assertIn("$clearWallpapers", reset, "one shared clear, as in theme.sh")
-        clear = next(line for line in script.splitlines() if line.startswith("$clearWallpapers = "))
+        clear = next(line for line in script.splitlines() if line.strip().startswith("$clearWallpapers = "))
         self.assertIn("rm -f $dir/wallpapers/*.[jJ][pP][gG]", clear)
         self.assertIn("content delete --uri $uri/wallpapers", clear)
         self.assertNotIn("captions", clear, "the captions file is dropped on its own line, as in theme.sh")
+
+
+
+class WhichOwnYourTvTest(unittest.TestCase):
+    """OwnYourTV: the theme goes to the OwnYourTV on the TV, asked once, and Home is restarted for that same app."""
+
+    setUp = ThemePushTest.setUp
+    run_theme = ThemePushTest.run_theme
+    shell_commands = ThemePushTest.shell_commands
+    provider_calls = ThemePushTest.provider_calls
+
+    MARKER = "; rc=$?; printf '\\n__CYT_THEME_RC__%s\\n' \"$rc\""
+
+    def asks(self):
+        """The package-list questions, without the exit-status marker each is asked with."""
+        return [c[:-len(self.MARKER)] if c.endswith(self.MARKER) else c
+                for c in self.shell_commands() if c.startswith("pm list packages")]
+
+    def sent(self):
+        """The commands the TV got. The stub tools/tv.py logs an empty one each time a script imports it."""
+        return [c for c in self.shell_commands() if c]
+
+    def test_the_official_app_is_asked_for_once_and_restarted(self):
+        result = self.run_theme(str(self.theme))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.asks(), ["pm list packages com.ownyourtv.launcher"],
+                         "theme.sh asks once; theme_restart.py takes the answer from LAUNCHER_PKG")
+        joined = " | ".join(self.shell_commands())
+        self.assertIn("am force-stop --user 0 com.ownyourtv.launcher;", joined)
+        self.assertNotIn(COMMUNITY, joined)
+
+    def test_the_community_app_when_it_is_the_one_installed(self):
+        for args in ((str(self.theme),), ("--reset",)):
+            with self.subTest(args=args):
+                if self.log.exists():
+                    self.log.unlink()
+                result = self.run_theme(*args, FAKE_INSTALLED=COMMUNITY,
+                                        FAKE_HOME=f"{COMMUNITY}/com.gathin.tvhome.MainActivity")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                joined = " | ".join(self.shell_commands())
+                self.assertIn(f"{COMMUNITY_DIR}/theme_revision", joined)
+                self.assertNotIn(DEVICE_DIR + "/", joined, "nothing may go to the official app's folder")
+                self.assertIn(["write", "--uri", f"content://{COMMUNITY}.theme/theme_revision"], self.provider_calls())
+                self.assertIn(f"am force-stop --user 0 {COMMUNITY};", joined, "the same app is restarted")
+                self.assertEqual(len(self.asks()), 1)
+        self.assertEqual((self.device / "config.json").exists(), False, "the reset ran last and removed it")
+
+    def test_both_apps_with_home_on_one_of_them_takes_that_one(self):
+        result = self.run_theme(str(self.theme), FAKE_INSTALLED=f"com.ownyourtv.launcher {COMMUNITY}",
+                                FAKE_HOME=f"{COMMUNITY}/com.gathin.tvhome.MainActivity")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(["write", "--uri", f"content://{COMMUNITY}.theme/config.json"], self.provider_calls())
+        self.assertEqual((self.device / "config.json").read_bytes(), self.config)
+
+    def test_both_apps_and_home_on_neither_sends_nothing(self):
+        (self.device / "config.json").write_bytes(b'{"background": "#000000"}')
+        for args in ((str(self.theme),), ("--reset",)):
+            with self.subTest(args=args):
+                result = self.run_theme(*args, FAKE_INSTALLED=f"com.ownyourtv.launcher {COMMUNITY}",
+                                        FAKE_HOME="com.google.android.tvlauncher/.MainActivity")
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn("Both OwnYourTV apps are on this TV", result.stderr)
+                self.assertIn("LAUNCHER_PKG", result.stderr)
+                self.assertIn("Nothing was sent to the TV.", result.stderr)
+                self.assertEqual(self.provider_calls(), [])
+                self.assertEqual((self.device / "config.json").read_bytes(), b'{"background": "#000000"}')
+                self.assertFalse([c for c in self.sent()
+                                  if not c.startswith(("pm list packages", "cmd package resolve-activity"))],
+                                 "only the two questions may reach the TV")
+
+    def test_the_question_is_asked_the_checked_way(self):
+        result = self.run_theme(str(self.theme))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual([c for c in self.shell_commands() if c.startswith("pm list packages")],
+                         ["pm list packages com.ownyourtv.launcher" + self.MARKER])
+
+    def test_an_answer_that_failed_or_was_cut_off_sends_nothing(self):
+        """An error the TV printed instead of the list, or an answer cut off, is no answer: with both apps on the
+        TV and the community one Home, guessing "neither" would push to, or reset, the official app."""
+        (self.device / "config.json").write_bytes(b'{"background": "#000000"}')
+        both = dict(FAKE_INSTALLED=f"com.ownyourtv.launcher {COMMUNITY}",
+                    FAKE_HOME=f"{COMMUNITY}/com.gathin.tvhome.MainActivity")
+        for name, env in (("an error with status 0", dict(FAKE_PM_ERROR="Error: the package service is not ready")),
+                          ("an error with a failed status", dict(FAKE_PM_ERROR="cmd: Failure calling service package",
+                                                                 FAKE_PM_STATUS="255")),
+                          ("an error that is not a refusal's word",
+                           dict(FAKE_PM_ERROR="Exception occurred while executing:")),
+                          ("cut off", dict(FAKE_CUT="1"))):
+            for args in ((str(self.theme),), ("--reset",)):
+                with self.subTest(name, args=args):
+                    if self.log.exists():
+                        self.log.unlink()
+                    result = self.run_theme(*args, **both, **env)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn("could not ask the TV which OwnYourTV it has", result.stderr)
+                    self.assertIn("Nothing was sent to the TV.", result.stderr)
+                    self.assertEqual(self.provider_calls(), [])
+                    self.assertEqual((self.device / "config.json").read_bytes(), b'{"background": "#000000"}')
+                    self.assertFalse([c for c in self.sent() if not c.startswith("pm list packages")],
+                                     "only the question may reach the TV")
+
+    def test_launcher_pkg_names_it_without_asking(self):
+        result = self.run_theme(str(self.theme), LAUNCHER_PKG=COMMUNITY)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.asks(), [])
+        self.assertIn(["write", "--uri", f"content://{COMMUNITY}.theme/config.json"], self.provider_calls())
+        refused = self.run_theme(str(self.theme), LAUNCHER_PKG="x; reboot")
+        self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+        self.assertIn("not a package name", refused.stderr)
+
+    def test_the_windows_script_asks_once_before_the_tv_and_hands_it_to_the_restart(self):
+        """theme.ps1 cannot run here, so its order is pinned as text."""
+        script = (TOOLS / "theme.ps1").read_text(encoding="utf-8")
+        lines = script.splitlines()
+        self.assertNotIn("com.ownyourtv.launcher", script, "the ID comes from tools/launcher_package.py")
+        self.assertIn("    $found = & $py -I launcher_package.py", lines)
+        # Each path asks before its first call to tv.py, and the restart gets the answer for its call only.
+        for first in ('    Invoke-Tv tv.py "mkdir -p $dir 2>/dev/null; $(Drop', 'Invoke-Tv tv.py "mkdir -p $dir 2>/dev/null; true"'):
+            at = next(i for i, line in enumerate(lines) if line.startswith(first))
+            before = [line.strip() for line in lines[:at] if line.strip() and not line.strip().startswith("#")]
+            self.assertEqual(before[-1], ". Use-LauncherOnTv", first)
+        # Put back in a finally, so a Ctrl+C or a throw during the restart leaves the session as it was.
+        restarts = [i for i, line in enumerate(lines)
+                    if line.strip() == "try { & $py -I theme_restart.py } finally { $env:LAUNCHER_PKG = $launcherPkgBefore }"]
+        self.assertEqual(len(restarts), 2)
+        for at in restarts:
+            self.assertEqual(lines[at - 1].strip(), "$env:LAUNCHER_PKG = $pkg")
 
 
 if __name__ == "__main__":

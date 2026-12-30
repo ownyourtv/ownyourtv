@@ -1,5 +1,7 @@
 # TCL 75QM751G (QM7, 2024): the QM6K list on the same G08 board
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 One owner's report ([#453](https://github.com/Gathin23/cleanyourtv/issues/453)), applied and
 checked on the same day and **not** lived with for several days, so this is not a list of its own.
 Run [`examples/tcl-qm6k-google-tv/debloat.txt`](../../examples/tcl-qm6k-google-tv/debloat.txt) —

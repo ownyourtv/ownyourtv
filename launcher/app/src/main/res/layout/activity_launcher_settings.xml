@@ -21,6 +21,87 @@
             android:textColor="#FFFFFFFF"
             android:textSize="34sp" />
 
+        <!-- OwnYourTV: the Home template (com.ownyourtv.launcher.HomeTemplateChoice). -->
+        <TextView
+            android:id="@+id/oytv_home_layout_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="@string/oytv_home_layout"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/oytv_home_clean" style="@style/SettingsColumnChoice" android:text="@string/oytv_home_layout_clean" />
+            <TextView android:id="@+id/oytv_home_rich" style="@style/SettingsColumnChoice" android:text="@string/oytv_home_layout_rich" />
+        </LinearLayout>
+
+        <!-- OwnYourTV: the advertising level (com.ownyourtv.sdk.AdvertisingRow); gone in a build with no ad server. -->
+        <TextView
+            android:id="@+id/oytv_ad_level_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="@string/oytv_ad_level"
+            android:textColor="#FFFFFFFF"
+            android:textSize="20sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/oytv_ad_level_off" style="@style/SettingsColumnChoice" android:text="@string/oytv_ad_level_off" />
+            <TextView android:id="@+id/oytv_ad_level_light" style="@style/SettingsColumnChoice" android:text="@string/oytv_ad_level_light" />
+            <TextView android:id="@+id/oytv_ad_level_balanced" style="@style/SettingsColumnChoice" android:text="@string/oytv_ad_level_balanced" />
+            <TextView android:id="@+id/oytv_ad_level_increased" style="@style/SettingsColumnChoice" android:text="@string/oytv_ad_level_increased" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/oytv_ad_level_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:textColor="#FFACB8C1"
+            android:textSize="14sp" />
+
+        <!-- OwnYourTV: the earnings page (com.ownyourtv.launcher.EarningsRow); shown only while the TV has an identity. -->
+        <TextView
+            android:id="@+id/oytv_earnings_row"
+            style="@style/SettingsRow"
+            android:layout_marginTop="14dp"
+            android:text="@string/oytv_earnings"
+            android:visibility="gone" />
+
+        <!-- OwnYourTV: the recovery code (com.ownyourtv.launcher.RecoveryCodeRow); shown only on an enrolled TV. -->
+        <TextView
+            android:id="@+id/oytv_recovery_code_row"
+            style="@style/SettingsRow"
+            android:layout_marginTop="14dp"
+            android:text="@string/oytv_recovery_code_row"
+            android:visibility="gone" />
+
+        <!-- OwnYourTV: "Set up as Home" or "Put the TV's home screen back" (com.ownyourtv.launcher.HomeSetupRow); hidden
+             when OwnYourTV is Home and Setup did not change this TV. Its label is set in code. -->
+        <TextView
+            android:id="@+id/oytv_home_setup_row"
+            style="@style/SettingsRow"
+            android:layout_marginTop="14dp"
+            android:visibility="gone" />
+
+        <!-- OwnYourTV: "Software update" (com.ownyourtv.launcher.UpdateRow); shown only in a build with an updater. -->
+        <TextView
+            android:id="@+id/oytv_update_row"
+            style="@style/SettingsRow"
+            android:layout_marginTop="14dp"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/reorderChoice"
             style="@style/SettingsRow"

@@ -8,7 +8,7 @@ or no tools/venv stopped with tv.py's own words and 1. 1 is the status this scri
 that read the TV and then failed (a record that cannot be read or updated, a TV that answered no
 packages), which is the opposite diagnosis: nothing was asked of the TV at all.
 
-tools/tv.py's connect_error() already words those failures - check.py, privacy.py, manage.py,
+tools/tv.py's connect_error() already words those failures - check.py, privacy.py,
 bench.py, trace.py and theme_restart.py print that sentence and exit 2 - and connect_error()'s own
 docstring carried recovery.py --save as the one caller still letting them through. reach() is that
 caller, and the shapes below are what it answers, end to end: the real client against a port on this
@@ -148,7 +148,7 @@ class Tree:
                               timeout=120)
 
     def record(self):
-        files = list((self.home / ".cleanyourtv").glob("recovery-*.json"))
+        files = list((self.home / ".ownyourtv-recovery").glob("recovery-*.json"))
         return json.loads(files[0].read_text()) if files else None
 
 
@@ -175,7 +175,7 @@ class UnreachedTvTest(unittest.TestCase):
         result = tree.run("--save", str(tree.list_path), host="127.0.0.1", port=1)
         self.assertEqual(2, result.returncode, result.stdout + result.stderr)
         self.assertIn("refused the connection: nothing listens for ADB there", result.stderr)
-        self.assertIn("cleanyour.tv/not-android", result.stderr,
+        self.assertIn("https://ownyourtv.com/faq/", result.stderr,
                       "the page for a set with no ADB is part of tv.py's sentence")
         self.assertIn(NOTHING, result.stderr)
         self.assertNotIn("Traceback", result.stderr)

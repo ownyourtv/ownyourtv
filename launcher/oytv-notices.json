@@ -1,0 +1,307 @@
+{
+  "about": "Every third-party component inside the launcher's release APK, with its licence, but those the ad SDK carries: their notices travel inside the SDK's own file, as its asset oytv-sdk-notices.txt, which reaches the APK beside this one. tools/oytv_notices_asset.py turns this list into the APK's asset launcher/app/src/main/assets/oytv-notices.txt, and the release build fails when a 'maven' entry differs from what the release runtime classpath links (launcher/app/oytv-notices.gradle). Names, addresses and licences of the Maven modules are their POMs' own; a copyright line is given only where a file on this machine states one, and it must appear in the component's notice file.",
+  "licences": {
+    "Apache-2.0": "Apache License 2.0",
+    "MIT": "MIT License",
+    "OFL-1.1": "SIL Open Font License 1.1"
+  },
+  "notices": {
+    "apache-2.0": {
+      "title": "Apache License, Version 2.0",
+      "file": "launcher/LICENSE-APACHE-2.0.txt"
+    },
+    "cleanyourtv": {
+      "title": "CleanYourTV (MIT License)",
+      "file": "LICENSE"
+    },
+    "fluent-emoji": {
+      "title": "Fluent Emoji (MIT License)",
+      "file": "launcher/ICONS-LICENSE-FLUENT-EMOJI.txt"
+    },
+    "material-icons": {
+      "title": "Material icons (Apache License 2.0)",
+      "file": "launcher/ICONS-LICENSE-MATERIAL.txt"
+    },
+    "outfit": {
+      "title": "Outfit font (SIL Open Font License 1.1)",
+      "file": "launcher/FONT-LICENSE-OFL.txt"
+    }
+  },
+  "components": [
+    {
+      "name": "CleanYourTV",
+      "paths": ["launcher/app"],
+      "licence": "MIT",
+      "notice": "cleanyourtv",
+      "copyright": "Copyright (c) 2026 Gathin",
+      "home": "https://github.com/Gathin23/cleanyourtv"
+    },
+    {
+      "name": "Fluent Emoji",
+      "paths": [
+        "launcher/app/src/main/res/drawable-nodpi/halloween_bat.webp",
+        "launcher/app/src/main/res/drawable-nodpi/halloween_ghost.webp",
+        "launcher/app/src/main/res/drawable-nodpi/halloween_pumpkin_dark.webp",
+        "launcher/app/src/main/res/drawable-nodpi/halloween_pumpkin_lit.webp"
+      ],
+      "licence": "MIT",
+      "notice": "fluent-emoji",
+      "copyright": "Copyright (c) Microsoft Corporation.",
+      "home": "https://github.com/microsoft/fluentui-emoji"
+    },
+    {
+      "name": "Material icons",
+      "paths": [
+        "launcher/app/src/main/res/drawable/ic_av.xml",
+        "launcher/app/src/main/res/drawable/ic_ethernet.xml",
+        "launcher/app/src/main/res/drawable/ic_input.xml",
+        "launcher/app/src/main/res/drawable/ic_livetv.xml",
+        "launcher/app/src/main/res/drawable/ic_lock.xml",
+        "launcher/app/src/main/res/drawable/ic_lock_open.xml",
+        "launcher/app/src/main/res/drawable/ic_picture.xml",
+        "launcher/app/src/main/res/drawable/ic_settings.xml",
+        "launcher/app/src/main/res/drawable/ic_swap_vert.xml",
+        "launcher/app/src/main/res/drawable/ic_wifi.xml"
+      ],
+      "licence": "Apache-2.0",
+      "notice": "material-icons",
+      "copyright": "Material Design icons by Google",
+      "home": "https://github.com/google/material-design-icons"
+    },
+    {
+      "name": "Outfit",
+      "paths": ["launcher/app/src/main/res/font/outfit.ttf"],
+      "licence": "OFL-1.1",
+      "notice": "outfit",
+      "copyright": "Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)",
+      "home": "https://github.com/Outfitio/Outfit-Fonts"
+    },
+    {
+      "name": "Android Support Library Annotations",
+      "maven": "androidx.annotation:annotation:1.2.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/jetpack/androidx/releases/annotation#1.2.0"
+    },
+    {
+      "name": "Experimental annotation",
+      "maven": "androidx.annotation:annotation-experimental:1.1.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/jetpack/androidx/releases/annotation#1.1.0"
+    },
+    {
+      "name": "Android Arch-Common",
+      "maven": "androidx.arch.core:core-common:2.1.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/topic/libraries/architecture/index.html"
+    },
+    {
+      "name": "Android Arch-Runtime",
+      "maven": "androidx.arch.core:core-runtime:2.1.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/topic/libraries/architecture/index.html"
+    },
+    {
+      "name": "Android Support Library collections",
+      "maven": "androidx.collection:collection:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "AndroidX Futures",
+      "maven": "androidx.concurrent:concurrent-futures:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/topic/libraries/architecture/index.html"
+    },
+    {
+      "name": "Android Support Library compat",
+      "maven": "androidx.core:core:1.7.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/jetpack/androidx/releases/core#1.7.0"
+    },
+    {
+      "name": "Core Kotlin Extensions",
+      "maven": "androidx.core:core-ktx:1.5.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/jetpack/androidx/releases/core#1.5.0"
+    },
+    {
+      "name": "Android Support Library Custom View",
+      "maven": "androidx.customview:customview:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "androidx.customview:poolingcontainer",
+      "maven": "androidx.customview:customview-poolingcontainer:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/jetpack/androidx/releases/customview#1.0.0"
+    },
+    {
+      "name": "Android Support Library Document File",
+      "maven": "androidx.documentfile:documentfile:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "Android Support DynamicAnimation",
+      "maven": "androidx.dynamicanimation:dynamicanimation:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "Android Support Library core utils",
+      "maven": "androidx.legacy:legacy-support-core-utils:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "Android Lifecycle-Common",
+      "maven": "androidx.lifecycle:lifecycle-common:2.3.1",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.3.1"
+    },
+    {
+      "name": "Android Lifecycle LiveData",
+      "maven": "androidx.lifecycle:lifecycle-livedata:2.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/topic/libraries/architecture/index.html"
+    },
+    {
+      "name": "Android Lifecycle LiveData Core",
+      "maven": "androidx.lifecycle:lifecycle-livedata-core:2.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/topic/libraries/architecture/index.html"
+    },
+    {
+      "name": "Android Lifecycle Runtime",
+      "maven": "androidx.lifecycle:lifecycle-runtime:2.3.1",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/jetpack/androidx/releases/lifecycle#2.3.1"
+    },
+    {
+      "name": "Android Lifecycle ViewModel",
+      "maven": "androidx.lifecycle:lifecycle-viewmodel:2.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/topic/libraries/architecture/index.html"
+    },
+    {
+      "name": "Android Support Library loader",
+      "maven": "androidx.loader:loader:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "Android Support Library Local Broadcast Manager",
+      "maven": "androidx.localbroadcastmanager:localbroadcastmanager:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "Android Support Library Print",
+      "maven": "androidx.print:print:1.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "Android Support RecyclerView",
+      "maven": "androidx.recyclerview:recyclerview:1.3.2",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://developer.android.com/jetpack/androidx/releases/recyclerview#1.3.2"
+    },
+    {
+      "name": "VersionedParcelable",
+      "maven": "androidx.versionedparcelable:versionedparcelable:1.1.1",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://developer.android.com/tools/extras/support-library.html"
+    },
+    {
+      "name": "Guava ListenableFuture only",
+      "maven": "com.google.guava:listenablefuture:1.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://github.com/google/guava",
+      "note": "Its POM names no licence or address; both are its parent's, com.google.guava:guava-parent:26.0-android."
+    },
+    {
+      "name": "Okio",
+      "maven": "com.squareup.okio:okio:2.10.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://github.com/square/okio/"
+    },
+    {
+      "name": "dadb",
+      "maven": "dev.mobile:dadb:2.0.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://github.com/mobile-dev-inc/dadb"
+    },
+    {
+      "name": "IntelliJ IDEA Annotations",
+      "maven": "org.jetbrains:annotations:13.0",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "http://www.jetbrains.org"
+    },
+    {
+      "name": "Kotlin Libraries bill-of-materials",
+      "maven": "org.jetbrains.kotlin:kotlin-bom:1.9.20",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://kotlinlang.org/",
+      "note": "In the release runtime graph but brings no code: a list of versions only."
+    },
+    {
+      "name": "Kotlin Stdlib",
+      "maven": "org.jetbrains.kotlin:kotlin-stdlib:1.9.20",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://kotlinlang.org/"
+    },
+    {
+      "name": "Kotlin Stdlib Common",
+      "maven": "org.jetbrains.kotlin:kotlin-stdlib-common:1.9.20",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://kotlinlang.org/",
+      "note": "In the release runtime graph but brings no jar on Android (its module metadata has no JVM file)."
+    },
+    {
+      "name": "Kotlin Stdlib Jdk7",
+      "maven": "org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.20",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://kotlinlang.org/"
+    },
+    {
+      "name": "Kotlin Stdlib Jdk8",
+      "maven": "org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.20",
+      "licence": "Apache-2.0",
+      "notice": "apache-2.0",
+      "home": "https://kotlinlang.org/"
+    }
+  ]
+}

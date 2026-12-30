@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The release call (8.1) and the file's download. Merged into the host app. The installer's permissions, the
+         network state the jobs need and the update process's components are the host's (the launcher's manifest). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+</manifest>

@@ -1,0 +1,14 @@
+The OwnYourTV advertising SDK
+
+The OwnYourTV advertising SDK is the library com.ownyourtv:sdk, which this build
+downloads from https://sdk.ownyourtv.com/. It is not part of this repository, and
+the MIT licence in LICENSE does not cover it.
+
+1. You may download it and build with it.
+2. It remains the property of OwnYourTV.
+3. Earning revenue through the SDK requires OwnYourTV's approval. Official
+   OwnYourTV releases, including verified rebuilds that are byte-for-byte
+   identical to a published release, are approved for the revenue-sharing
+   program. Viewer eligibility requirements apply. Earning revenue through any
+   other integration requires separate approval from OwnYourTV:
+   support@ownyourtv.com.

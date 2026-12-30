@@ -1,0 +1,38 @@
+{
+  "models": [
+    {
+      "folder": "xiaomi-mitv-afmu0",
+      "device": "twilight",
+      "model": "MiTV-AFMU0",
+      "family": [
+        {
+          "group": "casting",
+          "label": "Casting to this TV (Mi cast, screen sharing)",
+          "packages": [
+            "com.xiaomi.mitv.smartshare",
+            "com.xiaomi.wfdsinkhelperservice",
+            "com.xiaomi.mi_connect_service"
+          ]
+        },
+        {
+          "group": "streaming",
+          "label": "Disney+, HBO Max and YouTube Music",
+          "packages": [
+            "com.disney.disneyplus",
+            "com.wbd.hbomax",
+            "com.google.android.youtube.tvmusic"
+          ]
+        },
+        {
+          "group": "usb_media",
+          "label": "Photos and videos from USB",
+          "packages": [
+            "com.mitv.gallery",
+            "com.mitv.videoplayer",
+            "com.xiaomi.mitv.mediaexplorer"
+          ]
+        }
+      ]
+    }
+  ]
+}

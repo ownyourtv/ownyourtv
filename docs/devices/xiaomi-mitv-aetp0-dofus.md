@@ -1,5 +1,7 @@
 # Xiaomi MiTV-AETP0: package-name Home allowlist
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on MiTV-AETP0 (`dofus`, Amlogic, about 2 GB RAM), Android 9 / API 28,
 firmware `22.9.2.851`. Stock Home is `com.mitv.tvhome/.MainActivityUserMode`.
 This is a launcher-only record; no debloat list was applied.
@@ -51,7 +53,8 @@ After inspecting the new screen, select and verify Home:
 
 The expected component is `com.ts.launcher/com.gathin.tvhome.MainActivity`. The Java
 namespace stays `com.gathin.tvhome`, so `com.ts.launcher/.MainActivity` is incorrect.
-The normal install/theme/restore scripts still target `com.gathin.tvhome`; use these
+The normal install/theme/restore scripts target `com.ownyourtv.launcher.community` or
+`com.ownyourtv.launcher`; use these
 manual commands for this build. Its optional theme overlay belongs in
 `/sdcard/Android/data/com.ts.launcher/files/config.json`. The original installation and
 its configuration remain separate. Without the Gradle property, builds retain the

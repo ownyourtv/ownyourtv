@@ -45,9 +45,9 @@ import java.util.Set;
  * With home_long_press_home set, it takes every Home press, so one held past the long-press timeout opens this launcher
  * instead of Android's ALL_APPS action, which nothing answers once the stock launcher is disabled (Philips TPM191E).
  *
- * Enable over adb:
- *   settings put secure enabled_accessibility_services com.gathin.tvhome/.HomeKeyService
- *   settings put secure accessibility_enabled 1
+ * Over adb ({@code <app id>}: com.ownyourtv.launcher, official, or com.ownyourtv.launcher.community, your own build):
+ *   {@code settings put secure enabled_accessibility_services <app id>/com.gathin.tvhome.HomeKeyService}
+ *   {@code settings put secure accessibility_enabled 1}
  */
 public class HomeKeyService extends AccessibilityService {
 

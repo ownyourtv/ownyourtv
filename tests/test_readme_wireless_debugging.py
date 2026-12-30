@@ -1,12 +1,11 @@
-"""The English README names Wireless debugging where a reader connects by hand and where they close up.
+"""docs/by-hand.md names Wireless debugging where a reader connects by hand and where they close up.
 
 `tools/tv.py` talks to network ADB on port 5555, and on the Chromecast with Google TV and the Google TV
 Streamer that port refuses until the TV has been paired once through Wireless debugging and opened with
-`adb tcpip 5555` (all three Google lists say so). README.zh-CN.md, README.vi.md and README.ja.md open
-"Doing it by hand" with that note; the English page went straight to `tools/tv.py --probe`, so an owner
-following it by hand got "connection refused" and nothing to go on.
+`adb tcpip 5555` (all three Google lists say so). The page once went straight to `tools/tv.py --probe`, so
+an owner following it by hand got "connection refused" and nothing to go on.
 
-The FAQ "Isn't ADB access a security hole?" is where an owner closes ADB again, and its steps named only
+"Isn't ADB access a security hole?" is where an owner closes ADB again, and its steps named only
 USB debugging and Network/ADB debugging. On a Chromecast with Google TV 4K (`sabrina`, UTTC.250917.004)
 turning USB debugging off left the Wireless debugging port accepting connections, and
 `tools/adb-closed.py` checks 5555 unless it is given another port (docs/TROUBLESHOOTING.md, Connecting,
@@ -21,11 +20,7 @@ So step 1 checks the port straight after switching Wireless debugging off, and s
 reboot, checks 5555 and that Wireless debugging has not come back. `tools/adb-closed.py` gives the same
 order when it finds a port still open, and names Wireless debugging with the other two toggles.
 
-The README keeps the question with a short answer, the two steps without the Wireless debugging port
-details, and a link; the full steps moved to docs/faq.md under the same heading, and that is what the step
-checks below read.
-
-The FAQ heading itself must not move: tools/disable.sh and tools/disable.ps1 send a reader to it by name
+The heading itself must not move: tools/disable.sh and tools/disable.ps1 send a reader to it by name
 when the TV reports `ro.adb.secure=0`, and tests/test_adb_exposure.py pins that warning. The checks below
 read the scripts for the quoted heading instead of copying it, so a rename on either side fails here.
 
@@ -43,13 +38,11 @@ from test_adb_closed import check  # noqa: E402
 from test_sabrina_cast_restart_note import bullets  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-README = (ROOT / "README.md").read_text(encoding="utf-8")
-FAQ = (ROOT / "docs" / "faq.md").read_text(encoding="utf-8")
+BY_HAND = (ROOT / "docs" / "by-hand.md").read_text(encoding="utf-8")
 TROUBLE = (ROOT / "docs" / "TROUBLESHOOTING.md").read_text(encoding="utf-8")
 SCRIPTS = (ROOT / "tools" / "disable.sh", ROOT / "tools" / "disable.ps1")
 HEADING = "Isn't ADB access a security hole?"
-SUMMARY = f"<summary><b>{HEADING}</b></summary>"
-LINK = "docs/TROUBLESHOOTING.md#connecting"
+LINK = "TROUBLESHOOTING.md#connecting"
 
 
 def flat(text):
@@ -57,17 +50,8 @@ def flat(text):
     return re.sub(r"\s+", " ", text)
 
 
-def faq_answer(text, summary):
-    """The body of the README's <details> block under `summary`, or None when the summary is gone."""
-    start = text.find(summary)
-    if start == -1:
-        return None
-    end = text.find("</details>", start)
-    return text[start + len(summary):] if end == -1 else text[start + len(summary):end]
-
-
 def steps(answer):
-    """The numbered steps in one FAQ answer, keyed by number, continuation lines folded in."""
+    """The numbered steps in one answer, keyed by number, continuation lines folded in."""
     found, current = {}, None
     for line in answer.splitlines():
         m = re.match(r"^(\d+)\. ", line)
@@ -83,7 +67,7 @@ def steps(answer):
 
 class DoingItByHandTest(unittest.TestCase):
     def test_the_section_says_how_a_wireless_debugging_tv_gets_port_5555(self):
-        by_hand = flat(section(README, "## Doing it by hand"))
+        by_hand = flat(section(BY_HAND, "## Doing it by hand"))
         self.assertIn("port 5555", by_hand)
         self.assertIn("Wireless debugging", by_hand)
         self.assertIn("adb tcpip 5555", by_hand)
@@ -91,7 +75,7 @@ class DoingItByHandTest(unittest.TestCase):
 
     def test_the_note_comes_before_the_first_command(self):
         # A reader who runs `tools/tv.py --probe` first has already hit the refused port.
-        by_hand = flat(section(README, "## Doing it by hand"))
+        by_hand = flat(section(BY_HAND, "## Doing it by hand"))
         self.assertIn("tools/tv.py --probe", by_hand)
         self.assertIn("Wireless debugging", by_hand)
         self.assertLess(by_hand.index("Wireless debugging"), by_hand.index("tools/tv.py --probe"))
@@ -105,7 +89,7 @@ class DoingItByHandTest(unittest.TestCase):
 
 
 def long_answer(text, heading=HEADING):
-    """The docs/faq.md section under `## heading`, or None when the heading is gone."""
+    """The section under `## heading`, or None when the heading is gone."""
     start = text.find(f"## {heading}\n")
     if start == -1:
         return None
@@ -113,23 +97,12 @@ def long_answer(text, heading=HEADING):
     return text[start:] if end == -1 else text[start:end]
 
 
-class ReadmeShortAnswerTest(unittest.TestCase):
-    def test_the_readme_keeps_two_steps_and_links_the_full_ones(self):
-        answer = faq_answer(README, SUMMARY)
-        self.assertIsNotNone(answer, f"README.md has no {SUMMARY!r}")
-        short = steps(answer)
-        self.assertEqual(sorted(short), [1, 2])
-        self.assertIn("**Wireless debugging**", short[1])
-        self.assertIn("`python3 tools/adb-closed.py <tv ip>` must say the port is closed", short[2])
-        self.assertIn("(docs/faq.md#isnt-adb-access-a-security-hole)", answer)
-
-
 class CloseUpStepsTest(unittest.TestCase):
     def setUp(self):
-        answer = long_answer(FAQ)
-        self.assertIsNotNone(answer, f"docs/faq.md has no '## {HEADING}'")
+        answer = long_answer(BY_HAND)
+        self.assertIsNotNone(answer, f"docs/by-hand.md has no '## {HEADING}'")
         self.steps = steps(answer)
-        self.assertEqual(sorted(self.steps), [1, 2], "the FAQ answer no longer reads as two steps")
+        self.assertEqual(sorted(self.steps), [1, 2], "the answer no longer reads as two steps")
 
     def test_step_one_switches_every_debugging_toggle_off(self):
         first = self.steps[1]
@@ -188,22 +161,22 @@ class CloseUpStepsTest(unittest.TestCase):
 
 
 class QuotedHeadingTest(unittest.TestCase):
-    def test_the_scripts_quote_a_heading_the_readme_still_has(self):
-        self.assertEqual(README.count(SUMMARY), 1)
+    def test_the_scripts_quote_a_heading_the_page_still_has(self):
+        self.assertEqual(BY_HAND.count(f"\n## {HEADING}\n"), 1)
         for script in SCRIPTS:
             with self.subTest(script=script.name):
                 self.assertIn(HEADING, script.read_text(encoding="utf-8"))
 
 
 class StepReaderTest(unittest.TestCase):
-    """The reader above has to see the shape the FAQ really uses, and stop where the list stops."""
+    """The reader above has to see the shape the page really uses, and stop where the list stops."""
 
     def test_wrapped_steps_are_joined_and_the_closing_line_is_left_out(self):
         answer = "Intro:\n\n1. One\n   more.\n2. Two\n   and\n   three.\n\nThe launcher keeps working.\n"
         self.assertEqual({1: "One more.", 2: "Two and three."}, steps(answer))
 
-    def test_a_missing_summary_reads_as_none(self):
-        self.assertIsNone(faq_answer("<details>\n</details>\n", SUMMARY))
+    def test_a_missing_heading_reads_as_none(self):
+        self.assertIsNone(long_answer("## Something else\n\n1. One\n"))
 
 
 if __name__ == "__main__":

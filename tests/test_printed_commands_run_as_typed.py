@@ -3,7 +3,7 @@
 git has the tools' .py files as 100644, so a printed `tools/privacy.py --write privacy.txt`,
 `tools/relay.py 192.168.1.50` or `tools/trace_report.py traces/before` stopped at "permission denied"
 (exit 126). Started with python3 instead, privacy.py cannot load tools/tv.py without the venv's
-adb_shell. The README and the tools' own guides run them with tools/venv's Python, so the tools print
+adb_shell. docs/by-hand.md and the tools' own guides run them with tools/venv's Python, so the tools print
 `tools/venv/bin/python -I tools/<x>.py`, and the shell scripts they print are ones git keeps executable.
 
 The TV is faked or never reached, so these need no TV and no adb_shell.
@@ -69,10 +69,10 @@ class PrivacyNextStepTest(unittest.TestCase):
         end = lines.index("", start)
         return [line.strip() for line in lines[start:end]]
 
-    def test_the_write_step_is_the_readme_form(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        found = re.search(r"`(TV_HOST=\S+ tools/venv/bin/python -I tools/privacy\.py)", readme)
-        self.assertIsNotNone(found, "README.md no longer shows how to start tools/privacy.py")
+    def test_the_write_step_is_the_by_hand_form(self):
+        page = (ROOT / "docs" / "by-hand.md").read_text(encoding="utf-8")
+        found = re.search(r"`(TV_HOST=\S+ tools/venv/bin/python -I tools/privacy\.py)", page)
+        self.assertIsNotNone(found, "docs/by-hand.md no longer shows how to start tools/privacy.py")
         expected = re.sub(r"^TV_HOST=\S+", "TV_HOST=<tv ip>", found.group(1)) + " --write privacy.txt"
         write = [line for line in self.report_block() if "--write" in line]
         self.assertEqual(len(write), 1, write)

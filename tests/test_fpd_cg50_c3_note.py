@@ -251,6 +251,7 @@ class DocsPointersTest(unittest.TestCase):
         self.assertIn("HOME_KEY_SERVICE=1", bullet)
         self.assertIn("devices/fpd-cg50-c3.md", bullet)
 
+    @unittest.skip("OwnYourTV: PROMPT.md is our own install prompt, not the upstream procedure this pinned (FORK.md)")
     def test_prompt_tells_the_assistant_the_same(self):
         bullet = prompt_bullet("stock launcher also answers the remote's app buttons")
         self.assertIn("`KEY_UNKNOWN`", bullet)

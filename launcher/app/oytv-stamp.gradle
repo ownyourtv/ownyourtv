@@ -1,0 +1,727 @@
+// OwnYourTV: where this build's ad SDK came from and which commit built it. Applied near the top of build.gradle,
+// which reads the result of oytvSdkHere(): the SDK's dependency (the published file com.ownyourtv:sdk in the version
+// launcher/sdk-version.txt names) and the two lines every APK carries in its manifest, which tools/release/release.py
+// reads:
+//
+//   com.ownyourtv.launcher.BUILD_SDK     published:<version>  the published file, its fingerprints really checked
+//                                        unverified:<version> the published file, not checked (see below)
+//   com.ownyourtv.launcher.BUILD_COMMIT  commit:<40 hex>          the commit, and git sees nothing else in the tree
+//                                        commit:<40 hex>+changes  the commit, and the tree is not only that commit
+//                                        commit:none              no git, no repository, or not this tree's own
+//
+// "Really checked" is four things together: Gradle's dependency verification is strict, the fingerprint file
+// gradle/verification-metadata.xml exists, the build was not asked to write fingerprints
+// (--write-verification-metadata) and not to export keys (--export-keys). Either switch lets a changed file
+// through while the mode still says strict.
+//
+// "Not this tree's own": git, asked in launcher/, must answer that it is launcher/ of its repository. A copy of the
+// tree inside another repository's ignored folder (work/, say) would otherwise be stamped with that repository's
+// commit, clean. "+changes" also when git ignores a file under a module's source folder (such a file enters the
+// build and changes neither the commit nor git status) or was told to overlook a change (assume-unchanged,
+// skip-worktree), when git cannot answer after it has named the commit, and when the build was started with a task
+// left out (-x): that task's outputs of an earlier build would then go into the APK. git is run with
+// --no-optional-locks (other sessions commit in this repository) and --no-replace-objects (a replacement object
+// would make a changed tree look like its commit), each call with a time limit (a git that hangs gives no answer).
+//
+// Making the stamps never stops a build: a download of the source with no git builds and says commit:none. Every
+// value starts with a word, so Android never stores one as a number.
+//
+// Both values are computed when the build is configured. git is asked through a ValueSource, so with Gradle's
+// configuration cache a stored configuration is reused only while git's answer is the same; a changed tree is
+// configured again and stamped anew. The SDK label is not such an input: a stored configuration can keep a
+// "published" label across a run whose verification switches differ, and the SDK's bytes are checked at execution
+// in any case (below).
+//
+// What every packaging of the launcher holds to be true (oytvHoldTheStamp, below), on every variant:
+//   - In every build, Gradle's automatic swap of a dependency for an included build's project is switched
+//     off, and the build itself checks the SDK it resolved, whatever Gradle's own verification did (an init script
+//     can switch that off, and Gradle trusts a file it checked before by path, size and time): on each of the
+//     variant's two classpaths the one component of group com.ownyourtv must be com.ownyourtv:sdk in the version
+//     named, from a module repository, with no dependency of its own and one variant, and it must bring exactly one
+//     file, whose bytes have the .aar fingerprint gradle/verification-metadata.xml pins. This is the first action of
+//     every APK and bundle packaging task (and of the task oytvCheckSdkTaken before the release build, early and
+//     with the message an SDK that cannot be fetched needs); -x leaves out a task, not an action.
+//   - In every build, once an APK, a bundle or a universal APK is written, both stamps are read back out of the
+//     file's own manifest and held to this run's values, and git is asked again: the file is deleted and the build
+//     stops when a stamp is missing, given twice or not this run's, or when git's second answer is not the stamped
+//     one. The second reading protects the clean stamp: a tree that was the commit and nothing else when the build
+//     began, and is not when it ends. A tree that already had changes is stamped +changes, and that is all the
+//     stamp says of it; a change made and undone inside one build is not seen either.
+//
+// OytvStamp holds the decisions, with no reading of their own; the ext closures are what build.gradle and
+// tests/test_sdk_stamp.py call (the tests apply this file to a plain project, with no Android plugin).
+
+class OytvStamp {
+    static final String SDK_GROUP = 'com.ownyourtv'
+    static final String SDK_NAME = 'sdk'
+    // A version as the SDK's publication names one (its scratch form, which holds every real version too).
+    static final String SDK_VERSION = '[0-9a-z][0-9a-z.+-]{0,63}'
+    static final String COMMIT = '[0-9a-f]{40}'
+    static final List<String> GIT = ['git', '--no-optional-locks', '--no-replace-objects']
+    static final long GIT_SECONDS = 5
+    // The folders, relative to launcher/, whose files git may not ignore (when they are there).
+    static final List<String> SOURCE_FOLDERS = ['app/src', 'update/src', 'setup/src']
+    static final String BUILD_SDK = 'com.ownyourtv.launcher.BUILD_SDK'
+    static final String BUILD_COMMIT = 'com.ownyourtv.launcher.BUILD_COMMIT'
+    static final String ANDROID = 'http://schemas.android.com/apk/res/android'
+
+    // BUILD_SDK's value.
+    static String sdkLabel(String version, Map v) {
+        v = v ?: [:]
+        boolean checked = v.mode == 'STRICT' && v.file == true && !v.write && v.exportKeys != true
+        (checked ? 'published:' : 'unverified:') + version
+    }
+
+    static boolean overlooked(String line) {
+        // ls-files -v marks a file git was told to overlook in lower case (assume-unchanged) or with S (skip-worktree).
+        line && (Character.isLowerCase(line.charAt(0)) || line.charAt(0) == 'S' as char)
+    }
+
+    // BUILD_COMMIT's value from git's answers: {git} { List<String> args -> [exit, out] or null }, asked in launcher/.
+    // [commit: the value, changes: git's lines that are not the commit, for messages].
+    static Map commitStamp(Closure git, List<String> folders) {
+        def ask = { List<String> args ->
+            def answer = git.call(args)
+            (answer == null || answer.exit != 0) ? null : (answer.out ?: '')
+        }
+        def prefix = ask(['rev-parse', '--show-prefix'])
+        def head = prefix?.trim() == 'launcher/' ? ask(['rev-parse', '--verify', '-q', 'HEAD'])?.trim() : null
+        if (head == null || !(head ==~ COMMIT)) return [commit: 'commit:none', changes: []]
+        def status = ask(['status', '--porcelain', '--untracked-files=all'])
+        def ignored = folders ? ask(['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '--']
+                + folders) : ''
+        def tags = ask(['ls-files', '-v'])
+        def changes = (status == null ? ['(git status gave no answer)'] : status.readLines()) +
+                (ignored == null ? ['(git ls-files gave no answer)'] : ignored.readLines().collect { '!! ' + it }) +
+                (tags == null ? ['(git ls-files -v gave no answer)'] : tags.readLines().findAll { overlooked(it) })
+        changes = changes.findAll { it.trim() }
+        [commit: 'commit:' + head + (changes ? '+changes' : ''), changes: changes]
+    }
+
+    // A task left out with -x leaves its outputs of an earlier build in the APK: the tree is then not all there is.
+    static Map withExcluded(Map stamp, List<String> excluded) {
+        if (!excluded || stamp.commit == 'commit:none') return stamp
+        [commit: stamp.commit.endsWith('+changes') ? stamp.commit : stamp.commit + '+changes',
+         changes: stamp.changes + ['(tasks left out with -x: ' + excluded.join(', ') + ')']]
+    }
+
+    // "Run git": [exit, out], or null when it cannot be run or gives no answer within {seconds}.
+    static Map runGit(File folder, List<String> command, long seconds, List<String> args) {
+        File out = null
+        Process process = null
+        try {
+            out = File.createTempFile('oytv-git', '.txt')
+            process = new ProcessBuilder(command + args).directory(folder)
+                    .redirectOutput(out).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            process.outputStream.close()
+            if (!process.waitFor(seconds, java.util.concurrent.TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return null
+            }
+            return [exit: process.exitValue(), out: out.getText('UTF-8')]
+        } catch (Exception ignored) {
+            process?.destroyForcibly()
+            return null
+        } finally {
+            out?.delete()
+        }
+    }
+
+    static Map gitStamp(File root, List<String> folders, List<String> command, long seconds) {
+        commitStamp({ List<String> args -> runGit(root, command, seconds, args) }, folders)
+    }
+
+    // A ValueSource's answer is one text: the commit value, then one change per line.
+    static String encode(Map stamp) { ([stamp.commit] + stamp.changes).join('\n') }
+
+    static Map decode(String text) {
+        def lines = text.readLines()
+        [commit: lines[0], changes: lines.drop(1)]
+    }
+
+    // The stamp asked again once the file is packaged: null when it is the stamped one, else what to say.
+    static String stillTrue(String stamped, Map now) {
+        if (now.commit == stamped) return null
+        def more = now.changes.size() > 5 ? ', ...' : ''
+        def shown = now.changes ? ' (git: ' + now.changes.take(5).join(', ') + more + ')' : ''
+        "the tree changed while this build ran: the manifest says ${stamped}, and git now says ${now.commit}${shown}. "
+                .toString()
+    }
+
+    // What is wrong with the stamps read out of the packaged files: {found} [file name: [BUILD_SDK: [values],
+    // BUILD_COMMIT: [values]] or [error: why it could not be read]]. Null when each file holds each stamp once, with
+    // this run's value.
+    static String packagedStamps(String sdk, String commit, Map found) {
+        def problems = []
+        found.each { String name, Map stamps ->
+            if (stamps.error) {
+                problems << "the stamps of $name cannot be read (${stamps.error})"
+                return
+            }
+            [(BUILD_SDK): sdk, (BUILD_COMMIT): commit].each { String key, String wanted ->
+                def values = stamps[key] ?: []
+                if (values.size() != 1) {
+                    problems << "$name holds ${values.size()} lines $key"
+                } else if (values[0] != wanted) {
+                    problems << "$name says $key ${values[0]}, and this build is ${wanted}"
+                }
+            }
+        }
+        problems ? problems.join('; ') + '. ' : null
+    }
+
+    // --- The stamps inside a packaged file. -------------------------------------------------------------------------
+
+    // [BUILD_SDK: [values], BUILD_COMMIT: [values]] of an .apk (binary XML) or .aab (protocol buffers), or
+    // [error: why not].
+    static Map fileStamps(File file) {
+        try {
+            def zip = new java.util.zip.ZipFile(file)
+            try {
+                boolean bundle = file.name.endsWith('.aab')
+                def entry = zip.getEntry(bundle ? 'base/manifest/AndroidManifest.xml' : 'AndroidManifest.xml')
+                if (entry == null) return [error: 'no manifest in it']
+                byte[] data = zip.getInputStream(entry).bytes
+                def pairs = bundle ? protoMetaData(data) : binaryMetaData(data)
+                def out = [(BUILD_SDK): [], (BUILD_COMMIT): []]
+                pairs.each { List<String> pair -> if (out.containsKey(pair[0])) out[pair[0]] << pair[1] }
+                return out
+            } finally {
+                zip.close()
+            }
+        } catch (Exception e) {
+            return [error: e.class.simpleName + ': ' + e.message]
+        }
+    }
+
+    // [[name, value]] of every <meta-data> element in Android's binary XML (a string pool, then the elements;
+    // frameworks/base/libs/androidfw/include/androidfw/ResourceTypes.h; tools/apk_package.py reads the same format).
+    // A value that is not a string is given as <type 0xNN>. Throws when the data does not hold together.
+    static List<List<String>> binaryMetaData(byte[] bytes) {
+        def data = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        if ((data.getShort(0) & 0xFFFF) != 0x0003) throw new IllegalArgumentException('not binary XML')
+        int end = data.getInt(4)
+        if (end > bytes.length || end < 8) throw new IllegalArgumentException('shorter than its header says')
+        int at = data.getShort(2) & 0xFFFF
+        List<String> strings = null
+        def out = []
+        while (at + 8 <= end) {
+            int kind = data.getShort(at) & 0xFFFF
+            int header = data.getShort(at + 2) & 0xFFFF
+            int size = data.getInt(at + 4)
+            if (size < 8 || header < 8 || header > size || at + size > end) {
+                throw new IllegalArgumentException('a chunk does not fit in the file')
+            }
+            if (kind == 0x0001 && strings == null) {
+                strings = stringPool(bytes, data, at, size)
+            } else if (kind == 0x0102) {
+                if (strings == null) throw new IllegalArgumentException('an element before the string pool')
+                int ext = at + header
+                def text = { int index ->
+                    if (index == -1) return null
+                    if (index < 0 || index >= strings.size()) throw new IllegalArgumentException('no such string')
+                    strings[index]
+                }
+                if (text(data.getInt(ext + 4)) == 'meta-data') {
+                    int first = ext + (data.getShort(ext + 8) & 0xFFFF)
+                    int step = data.getShort(ext + 10) & 0xFFFF
+                    int count = data.getShort(ext + 12) & 0xFFFF
+                    if (step < 20 || first + step * count > at + size) {
+                        throw new IllegalArgumentException('attributes outside their element')
+                    }
+                    String name = null, value = null
+                    for (int n = 0; n < count; n++) {
+                        int a = first + n * step
+                        if (text(data.getInt(a)) != ANDROID) continue
+                        String attribute = text(data.getInt(a + 4))
+                        int raw = data.getInt(a + 8)
+                        int type = bytes[a + 15] & 0xFF
+                        String shown = raw != -1 ? text(raw) : (type == 0x03 ? text(data.getInt(a + 16))
+                                : String.format('<type 0x%02x>', type))
+                        if (attribute == 'name') name = shown
+                        if (attribute == 'value') value = shown
+                    }
+                    out << [name, value]
+                }
+            }
+            at += size
+        }
+        out
+    }
+
+    static List<String> stringPool(byte[] bytes, java.nio.ByteBuffer data, int pool, int size) {
+        int header = data.getShort(pool + 2) & 0xFFFF
+        int count = data.getInt(pool + 8)
+        boolean utf8 = (data.getInt(pool + 16) & 0x100) != 0
+        int start = pool + data.getInt(pool + 20)
+        int end = pool + size
+        if (header < 28 || count < 0 || pool + header + 4L * count > end || start > end) {
+            throw new IllegalArgumentException('the string pool does not fit in its chunk')
+        }
+        def out = []
+        for (int i = 0; i < count; i++) {
+            int at = start + data.getInt(pool + header + 4 * i)
+            int length
+            if (utf8) {
+                for (int twice = 0; twice < 2; twice++) {   // characters in UTF-16, then bytes in UTF-8
+                    length = bytes[at++] & 0xFF
+                    if (length & 0x80) length = ((length & 0x7F) << 8) | (bytes[at++] & 0xFF)
+                }
+                if (at + length > end) throw new IllegalArgumentException('a string outside its pool')
+                out << new String(bytes, at, length, 'UTF-8')
+            } else {
+                length = data.getShort(at) & 0xFFFF
+                at += 2
+                if (length & 0x8000) {
+                    length = ((length & 0x7FFF) << 16) | (data.getShort(at) & 0xFFFF)
+                    at += 2
+                }
+                if (at + 2 * length > end) throw new IllegalArgumentException('a string outside its pool')
+                out << new String(bytes, at, 2 * length, 'UTF-16LE')
+            }
+        }
+        out
+    }
+
+    // [[name, value]] of every <meta-data> element of a bundle's manifest: aapt2's protocol buffer XmlNode (an
+    // element is field 1; an element's name 3, attributes 4 and children 5; an attribute's namespace 1, name 2 and
+    // value 3).
+    static List<List<String>> protoMetaData(byte[] bytes) {
+        def out = []
+        def element = fields(bytes, 0, bytes.length).find { it[0] == 1 }
+        if (element == null) throw new IllegalArgumentException('no root element')
+        walkElement(bytes, element[1], element[2], out)
+        out
+    }
+
+    static void walkElement(byte[] bytes, int from, int to, List out) {
+        def parts = fields(bytes, from, to)
+        def text = { int number ->
+            def f = parts.find { it[0] == number }
+            f ? new String(bytes, f[1], f[2] - f[1], 'UTF-8') : ''
+        }
+        if (text(3) == 'meta-data') {
+            String name = null, value = null
+            parts.findAll { it[0] == 4 }.each { a ->
+                def attribute = fields(bytes, a[1], a[2])
+                def get = { int number ->
+                    def f = attribute.find { it[0] == number }
+                    f ? new String(bytes, f[1], f[2] - f[1], 'UTF-8') : ''
+                }
+                if (get(1) != ANDROID) return
+                if (get(2) == 'name') name = get(3)
+                if (get(2) == 'value') value = get(3)
+            }
+            out << [name, value]
+        }
+        parts.findAll { it[0] == 5 }.each { node ->
+            def child = fields(bytes, node[1], node[2]).find { it[0] == 1 }
+            if (child != null) walkElement(bytes, child[1], child[2], out)
+        }
+    }
+
+    // The length-delimited fields of a protocol buffer message in bytes[from, to): [[number, start, end]].
+    static List<List<Integer>> fields(byte[] bytes, int from, int to) {
+        def out = []
+        int at = from
+        def varint = { ->
+            long value = 0
+            int shift = 0
+            while (true) {
+                if (at >= to || shift > 63) throw new IllegalArgumentException('a number runs past its message')
+                int b = bytes[at++] & 0xFF
+                value |= ((long) (b & 0x7F)) << shift
+                if ((b & 0x80) == 0) return value
+                shift += 7
+            }
+        }
+        while (at < to) {
+            long key = varint()
+            int number = (int) (key >>> 3)
+            int wire = (int) (key & 7)
+            if (wire == 0) {
+                varint()
+            } else if (wire == 2) {
+                long length = varint()
+                if (length < 0 || at + length > to) throw new IllegalArgumentException('a field runs past its message')
+                out << [number, at, (int) (at + length)]
+                at += (int) length
+            } else if (wire == 1) {
+                at += 8
+            } else if (wire == 5) {
+                at += 4
+            } else {
+                throw new IllegalArgumentException("an unknown kind of field ($wire)")
+            }
+            if (at > to) throw new IllegalArgumentException('a field runs past its message')
+        }
+        out
+    }
+
+    // --- The SDK a build from the file resolved. --------------------------------------------------------------------
+
+    // The SHA-256 of the .aar of {version} in a verification-metadata.xml {file}, or null when it pins none.
+    static String pinned(File file, String version) {
+        if (file == null || !file.isFile()) return null
+        def root = new groovy.xml.XmlSlurper().parse(file)
+        def component = root.components.component.find {
+            it.@group == SDK_GROUP && it.@name == SDK_NAME && it.@version == version
+        }
+        def artifact = component?.artifact?.find { it.@name == "$SDK_NAME-${version}.aar".toString() }
+        def values = artifact == null ? [] : artifact.sha256.collect { it.@value.toString() }
+        values.size() == 1 ? values[0] : null
+    }
+
+    static String sha256(File file) {
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        file.withInputStream { input ->
+            byte[] buffer = new byte[65536]
+            int n
+            while ((n = input.read(buffer)) > 0) digest.update(buffer, 0, n)
+        }
+        digest.digest().encodeHex().toString()
+    }
+
+    // The check of what a build from the file resolved. {given}:
+    //   wanted      'com.ownyourtv:sdk:<version>'
+    //   address     where the SDK is fetched from, for the message when it could not be
+    //   pinned      the .aar's SHA-256 in the fingerprint file, or null when it pins none
+    //   graphs      [classpath: [every resolved component of group com.ownyourtv, as [module: true when it came from
+    //               a module repository, name: 'group:module:version', from: where it came from, dependencies: how
+    //               many it brings, variants: how many of it were resolved]]]
+    //   unresolved  [classpath: [[requested: 'group:module:version', cause: Gradle's words]]]
+    //   files       [classpath: [[name: file name, sha256: of its bytes]]]: every file the group's components give that
+    //               classpath, whatever its kind
+    // The result: null when it is the published file, else what to say.
+    static String takenProblems(Map given) {
+        def wanted = given.wanted
+        def ways = '-PoytvSdkRepo=<folder or address> for a place that holds the SDK\'s published files'
+        def unresolved = (given.unresolved ?: [:]).collectMany { name, list -> list }
+        if (unresolved) {
+            def causes = unresolved.collect { it.cause }.unique().join('; ')
+            return "the ad SDK $wanted could not be fetched from ${given.address}: $causes. Name ${ways}.".toString()
+        }
+        def problems = [] as LinkedHashSet
+        (given.graphs ?: [:]).each { String name, List found ->
+            if (found.isEmpty()) problems << "$name holds no $SDK_GROUP:$SDK_NAME"
+            if (found.size() > 1) {
+                problems << "$name holds ${found.size()} components of $SDK_GROUP (${found*.name.join(', ')})"
+            }
+            found.each { c ->
+                if (!c.module) {
+                    problems << "$name takes ${c.name} from ${c.from}, not the published file"
+                } else if (c.name != wanted) {
+                    problems << "$name takes ${c.name}"
+                }
+                if (c.dependencies) problems << "$name: ${c.name} brings ${c.dependencies} dependencies of its own"
+                if (c.variants != 1) problems << "$name: ${c.variants} variants of ${c.name} were resolved"
+            }
+            List files = (given.files ?: [:])[name] ?: []
+            if (files.size() != 1) {
+                problems << "$name gets ${files.size()} files from $SDK_GROUP (${files*.name.join(', ')})"
+            } else if (given.pinned == null) {
+                problems << "gradle/verification-metadata.xml pins no .aar of $wanted"
+            } else if (files[0].sha256 != given.pinned) {
+                problems << "$name gets ${files[0].name} with the SHA-256 ${files[0].sha256}, and " +
+                        "gradle/verification-metadata.xml pins ${given.pinned}"
+            }
+        }
+        problems ? "this build is to take the published file $wanted and ${problems.join('; ')}. Leave out " +
+                '--include-build, init scripts and anything else that changes or swaps the SDK\'s file, or ' +
+                "name ${ways}.".toString() : null
+    }
+
+    // What a resolution gives, gathered for takenProblems: {roots} [classpath: its root component], {files}
+    // [classpath: the files of the group's components].
+    static String taken(String version, File metadata, String address, Map roots, Map files) {
+        def found = [:]
+        def unresolved = [:]
+        roots.each { String name, root ->
+            def components = []
+            def missing = []
+            def seen = [] as Set
+            def queue = [root]
+            while (!queue.isEmpty()) {
+                def component = queue.remove(0)
+                if (!seen.add(component.id)) continue
+                def id = component.id
+                boolean module = id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier
+                def group = module ? id.group : component.moduleVersion?.group
+                if (group == SDK_GROUP) {
+                    components << [module: module, name: module ? "${id.group}:${id.module}:${id.version}".toString()
+                                           : component.moduleVersion.toString(),
+                                   from: id.displayName, dependencies: component.dependencies.size(),
+                                   variants: component.variants.size()]
+                }
+                component.dependencies.each { dependency ->
+                    if (dependency instanceof org.gradle.api.artifacts.result.ResolvedDependencyResult) {
+                        queue << dependency.selected
+                    } else if (dependency.requested instanceof
+                            org.gradle.api.artifacts.component.ModuleComponentSelector
+                            && dependency.requested.group == SDK_GROUP) {
+                        // The deepest cause says it best ("No cached version ... for offline mode", or a Java network
+                        // error, named with its kind: UnknownHostException: sdk.example).
+                        def cause = dependency.failure
+                        while (cause.cause != null && cause.cause != cause) cause = cause.cause
+                        def words = (cause.message ?: dependency.failure.message ?: 'no reason given').readLines()
+                                .first().trim().replaceAll(/\.+$/, '')
+                        if (!cause.class.name.startsWith('org.gradle.')) words = cause.class.simpleName + ': ' + words
+                        missing << [requested: dependency.requested.displayName, cause: words]
+                    }
+                }
+            }
+            found[name] = components
+            if (missing) unresolved[name] = missing
+        }
+        def hashed = files.collectEntries { String name, Collection<File> list ->
+            [(name): list.collect { File f -> [name: f.name, sha256: sha256(f)] }]
+        }
+        takenProblems([wanted: "$SDK_GROUP:$SDK_NAME:$version".toString(), address: address,
+                       pinned: pinned(metadata, version), graphs: found, unresolved: unresolved, files: hashed])
+    }
+
+    // Whether {task}'s class is, or extends, the class named {name} (the Android plugin's classes are named, not
+    // imported, so that this file also applies to a plain project).
+    static boolean isA(Object task, String name) {
+        for (Class c = task.class; c != null; c = c.superclass) {
+            if (c.name == name) return true
+        }
+        false
+    }
+}
+
+// git's commit stamp, asked through Gradle, so that the configuration cache sees it as an input.
+abstract class OytvGitSource implements ValueSource<String, OytvGitSource.Params> {
+    interface Params extends ValueSourceParameters {
+        Property<String> getRoot()
+        ListProperty<String> getFolders()
+        ListProperty<String> getCommand()
+        Property<Long> getSeconds()
+    }
+
+    @Override
+    String obtain() {
+        OytvStamp.encode(OytvStamp.gitStamp(new File(parameters.root.get()), parameters.folders.get(),
+                parameters.command.get(), parameters.seconds.get()))
+    }
+}
+
+// The first action of a packaging task: the SDK check.
+class OytvSdkCheck implements Action<Task> {
+    String version
+    File metadata
+    String address
+    Map<String, Provider> roots
+    Map<String, FileCollection> files
+
+    @Override
+    void execute(Task task) {
+        def problem = OytvStamp.taken(version, metadata, address,
+                roots.collectEntries { k, v -> [(k): v.get()] },
+                files.collectEntries { k, v -> [(k): v.files as List] })
+        if (problem != null) throw new GradleException('OwnYourTV SDK: ' + problem)
+    }
+}
+
+// The last action of a task that writes an APK, a bundle or a universal APK: the stamps read back, git asked again.
+class OytvPackagedCheck implements Action<Task> {
+    String sdk
+    String commit
+    String root
+    List<String> folders
+    List<String> excluded
+    FileCollection outputs
+
+    @Override
+    void execute(Task task) {
+        def written = []
+        outputs.files.each { File output ->
+            def candidates = output.isDirectory() ? (output.listFiles() as List) : [output]
+            written += candidates.findAll { it.isFile() && (it.name.endsWith('.apk') || it.name.endsWith('.aab')) }
+        }
+        def now = OytvStamp.withExcluded(OytvStamp.gitStamp(new File(root), folders, OytvStamp.GIT,
+                OytvStamp.GIT_SECONDS), excluded)
+        def problem = (OytvStamp.stillTrue(commit, now) ?: '') +
+                (OytvStamp.packagedStamps(sdk, commit, written.collectEntries { [(it.name): OytvStamp.fileStamps(it)] })
+                        ?: '')
+        if (!problem) return
+        def deleted = written.findAll { it.delete() }*.name
+        throw new GradleException('OwnYourTV: ' + problem + (deleted ? "${deleted.join(', ')} deleted, " : '')
+                + 'so that no file is left stamped with what it is not. Build again once the tree is as you want it, '
+                + 'with no task left out.')
+    }
+}
+
+// --- What build.gradle and the tests call. --------------------------------------------------------------------------
+
+// launcher/sdk-version.txt's text, read: the version, or a GradleException that says what is wrong.
+ext.oytvSdkVersion = { String text ->
+    if (text == null) {
+        throw new GradleException('OwnYourTV: launcher/sdk-version.txt does not exist, so there is no SDK version '
+                + 'to take. Restore it.')
+    }
+    def version = text.trim()
+    if (!(version ==~ OytvStamp.SDK_VERSION)) {
+        throw new GradleException('OwnYourTV: launcher/sdk-version.txt must hold one SDK version (such as 0.1.0), '
+                + "and holds '${text.trim().take(80)}'.")
+    }
+    version
+}
+
+// The decision. {given}:
+//   version        the SDK version taken
+//   verification   [mode: 'STRICT' | 'LENIENT' | 'OFF', file: the fingerprint file exists, write: the
+//                  --write-verification-metadata list (empty when not asked), exportKeys: --export-keys given]
+//   git            { List<String> args -> [exit: int, out: String], or null when git cannot be run }, run in
+//                  launcher/
+//   sourceFolders  the folders, relative to launcher/, under which git may ignore nothing
+//   excluded       the tasks left out with -x
+// The result: [sdk: BUILD_SDK's value, commit: BUILD_COMMIT's value, changes: git's lines that are not the
+// commit, for messages].
+ext.oytvSdkStamp = { Map given ->
+    def stamp = OytvStamp.withExcluded(OytvStamp.commitStamp(given.git, given.sourceFolders ?: []),
+            given.excluded ?: [])
+    [sdk: OytvStamp.sdkLabel(given.version, given.verification), commit: stamp.commit,
+     changes: stamp.changes]
+}
+
+ext.oytvStampStillTrue = { String stamped, Map now -> OytvStamp.stillTrue(stamped, now) }
+ext.oytvPackagedStamps = { String sdk, String commit, Map found -> OytvStamp.packagedStamps(sdk, commit, found) }
+ext.oytvFileStamps = { File file -> OytvStamp.fileStamps(file) }
+
+// "Run git" in {folder}: [exit, out], or null when git cannot be run or gives no answer within {seconds}. {command}
+// is git itself unless a test names a stand-in.
+ext.oytvGitIn = { File folder, List<String> command = OytvStamp.GIT, long seconds = OytvStamp.GIT_SECONDS ->
+    return { List<String> args -> OytvStamp.runGit(folder, command, seconds, args) }
+}
+
+// What this build is: its settings, launcher/sdk-version.txt, its start parameters and git in launcher/.
+// The result: version, module (the published file's coordinates), sdk, commit, and what the second reading needs
+// (root, folders, excluded).
+ext.oytvSdkHere = { ->
+    def root = rootProject.projectDir
+    def versionFile = new File(root, 'sdk-version.txt')
+    def version = oytvSdkVersion(versionFile.isFile() ? versionFile.getText('UTF-8') : null)
+    def start = gradle.startParameter
+    def folders = OytvStamp.SOURCE_FOLDERS.findAll { new File(root, it).isDirectory() }
+    def excluded = (start.excludedTaskNames ?: []) as List<String>
+    def answer = providers.of(OytvGitSource) {
+        parameters {
+            it.root.set(root.absolutePath)
+            it.folders.set(folders)
+            it.command.set(OytvStamp.GIT)
+            it.seconds.set(OytvStamp.GIT_SECONDS)
+        }
+    }.get()
+    def stamp = OytvStamp.withExcluded(OytvStamp.decode(answer), excluded)
+    def sdk = OytvStamp.sdkLabel(version, [mode: start.dependencyVerificationMode.name(),
+                                                  file: new File(root, 'gradle/verification-metadata.xml').isFile(),
+                                                  write: start.writeDependencyVerifications ?: [],
+                                                  exportKeys: start.exportKeys])
+    [version: version, module: "${OytvStamp.SDK_GROUP}:${OytvStamp.SDK_NAME}:$version".toString(), sdk: sdk,
+     commit: stamp.commit, root: root.absolutePath, folders: folders, excluded: excluded]
+}
+
+ext.oytvSdkPinned = { File file, String version -> OytvStamp.pinned(file, version) }
+ext.oytvSha256Of = { File file -> OytvStamp.sha256(file) }
+ext.oytvSdkTakenProblems = { Map given -> OytvStamp.takenProblems(given) }
+
+// Every file the group's components give a classpath, whatever its kind: the files of the variant Gradle selected,
+// as it hands them to the build (no request for one kind, which would leave out a file of another).
+def oytvSdkFiles = { String classpath ->
+    configurations.getByName(classpath).incoming.artifactView {
+        lenient = true
+        componentFilter { it instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier ?
+                it.group == OytvStamp.SDK_GROUP : false }
+    }.files
+}
+def oytvSdkRoot = { String classpath ->
+    configurations.named(classpath).flatMap { it.incoming.resolutionResult.rootComponent }
+}
+
+// What a variant's two classpaths resolved for the SDK, checked now (the tests' way in; the build checks through
+// OytvSdkCheck at execution). {names} the classpaths, the release build's two unless a test names its own.
+ext.oytvSdkTakenHere = { String version, File metadata, String address,
+                         List<String> names = ['releaseCompileClasspath', 'releaseRuntimeClasspath'] ->
+    OytvStamp.taken(version, metadata, address,
+            names.collectEntries { [(it): oytvSdkRoot(it).get()] },
+            names.collectEntries { [(it): oytvSdkFiles(it).files as List] })
+}
+
+// What build.gradle adds to every packaging, for {sdk} = oytvSdkHere()'s result (see the top of this file).
+ext.oytvHoldTheStamp = { Map sdk ->
+    // The Android plugin's own classes, from the loader that loaded it (a script's loader can hold other copies).
+    def plugin = plugins.findPlugin('com.android.application') ?: plugins.findPlugin('com.android.library')
+    def loader = plugin != null ? plugin.getClass().classLoader : buildscript.classLoader
+    def known = { String name ->
+        try {
+            Class.forName(name, false, loader)
+        } catch (ClassNotFoundException ignored) {
+            null
+        }
+    }
+    // The Android plugin's task classes the checks are attached to, by name. With the plugin here, every one of them
+    // must be found: a plugin version that renamed one would otherwise leave its tasks without the checks, and
+    // nothing would say so. (A plain project, as the tests apply this file to, has no such tasks.)
+    def apk = 'com.android.build.gradle.tasks.PackageAndroidArtifact'
+    def bundle = 'com.android.build.gradle.internal.tasks.PackageBundleTask'
+    def signedBundle = 'com.android.build.gradle.internal.tasks.FinalizeBundleTask'
+    def universalApk = 'com.android.build.gradle.internal.tasks.BundleToStandaloneApkTask'
+    def unknown = plugin == null ? [] : [apk, bundle, signedBundle, universalApk].findAll { known(it) == null }
+    if (unknown) {
+        throw new GradleException('OwnYourTV: this version of the Android plugin has no ' + unknown.join(', ')
+                + ', the task class that app/oytv-stamp.gradle attaches its checks of the SDK and of the two stamps to. '
+                + 'Find the class that packages the APK or the bundle in this plugin version and name it there; '
+                + 'until then nothing is built, since an APK would be packaged unchecked.')
+    }
+    // The tasks that package code and resources into an APK or a bundle, of every variant but the test APKs.
+    def packaging = [known(apk), known(bundle)].findAll()
+    // The tasks that write a file a TV installs from: an APK, the signed bundle, a universal APK made from it.
+    def writing = [known(apk), known(signedBundle), known(universalApk)].findAll()
+    // The variant of such a task, from its name: package<Variant>, package<Variant>Bundle, sign<Variant>Bundle,
+    // package<Variant>UniversalApk. Null for a test APK.
+    def variantOf = { Task task ->
+        def match = task.name =~ /^(?:package|sign)([A-Z]\w*?)(?:Bundle|UniversalApk)?$/
+        if (!match.matches()) throw new GradleException("OwnYourTV: cannot tell the variant of ${task.path}.")
+        def variant = match.group(1).uncapitalize()
+        variant.endsWith('AndroidTest') ? null : variant
+    }
+    configurations.configureEach { resolutionStrategy.useGlobalDependencySubstitutionRules.set(false) }
+    def metadata = rootProject.file('gradle/verification-metadata.xml')
+    def address = gradle.ext.has('oytvSdkAddress') ? gradle.ext.oytvSdkAddress.toString()
+            : 'the repository launcher/settings.gradle names'
+    def checkOf = { String variant ->
+        def names = [variant + 'CompileClasspath', variant + 'RuntimeClasspath']
+        names.each {
+            if (configurations.findByName(it) == null) {
+                throw new GradleException("OwnYourTV: the variant $variant has no classpath $it to check the "
+                        + 'SDK in.')
+            }
+        }
+        new OytvSdkCheck(version: sdk.version, metadata: metadata, address: address,
+                roots: names.collectEntries { [(it): oytvSdkRoot(it)] },
+                files: names.collectEntries { [(it): oytvSdkFiles(it)] })
+    }
+    def check = tasks.register('oytvCheckSdkTaken') {
+        group = 'verification'
+        description = "Fails unless the release build's SDK is the published file ${sdk.module}."
+        doLast(checkOf('release'))
+    }
+    tasks.matching { it.name == 'preReleaseBuild' }.configureEach { dependsOn check }
+    // Before the notices check, so that an SDK that cannot be fetched is named as such.
+    tasks.matching { it.name == 'oytvCheckNotices' }.configureEach { mustRunAfter check }
+    packaging.each { type ->
+        tasks.withType(type).configureEach { task ->
+            def variant = variantOf(task)
+            if (variant != null) task.doFirst(checkOf(variant))
+        }
+    }
+    writing.each { type ->
+        tasks.withType(type).configureEach { task ->
+            if (variantOf(task) != null) {
+                task.doLast(new OytvPackagedCheck(sdk: sdk.sdk, commit: sdk.commit, root: sdk.root,
+                        folders: sdk.folders, excluded: sdk.excluded, outputs: task.outputs.files))
+            }
+        }
+    }
+}

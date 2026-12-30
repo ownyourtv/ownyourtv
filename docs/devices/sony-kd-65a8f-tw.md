@@ -1,5 +1,7 @@
 # Sony KD-65A8F (Taiwan firmware): compatibility report
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Initial cleanup and reference-launcher handover on one Taiwan-market 65-inch
 OLED TV on October 24, 2026, with owner follow-up and physical-remote checks on
 October 29. Home handover passed its original reboot check. The dedicated Apps

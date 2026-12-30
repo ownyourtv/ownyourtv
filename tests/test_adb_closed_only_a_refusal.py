@@ -1,6 +1,6 @@
 """tools/adb-closed.py says "closed" only when the TV refused the connection.
 
-Exit 0 is what the closing step in PROMPT.md, AGENTS.md and the README FAQ accepts as done, and three cases
+Exit 0 is what the closing step in PROMPT.md, AGENTS.md and docs/by-hand.md accepts as done, and three cases
 gave it for a port nobody had checked:
 
   * Nothing answered in 3 s. That was "closed, unless the TV is off or not at this address", exit 0, but
@@ -33,7 +33,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "adb-closed.py"
-README = ROOT / "README.md"
+BY_HAND = ROOT / "docs" / "by-hand.md"
 TV = "192.0.2.1"   # a documentation address; the stand-in answers for it, nothing on the network does
 NOTE = "is this computer: a relay answers for itself, not for the TV."
 
@@ -176,7 +176,7 @@ class ThisComputerIsNotTheTvTest(unittest.TestCase):
                     self.assertIn(host + " " + NOTE, result.stderr)
 
     def test_names_that_only_look_local_are_still_the_tvs(self):
-        for host in ("localhost.example.com", "mytv.local", "127.example", "10.0.0.1", "::ffff:192.0.2.1"):
+        for host in ("localhost.example.com", "mytv.local", "127.example", "192.0.2.10", "::ffff:192.0.2.1"):
             with self.subTest(host=host):
                 result = check_tv(host, tv="5555=refused")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -254,10 +254,10 @@ class TheDocsTest(unittest.TestCase):
         self.assertIn("nothing listened on 127.0.0.1", doc)
         self.assertNotIn("or does not answer", doc)
 
-    def test_the_readme_row_gives_exit_0_for_a_refusal_only(self):
-        rows = [line for line in README.read_text(encoding="utf-8").splitlines()
+    def test_the_tools_row_gives_exit_0_for_a_refusal_only(self):
+        rows = [line for line in BY_HAND.read_text(encoding="utf-8").splitlines()
                 if line.startswith("| [`tools/adb-closed.py`]")]
-        self.assertEqual(len(rows), 1, "the README's Tools row for adb-closed.py moved")
+        self.assertEqual(len(rows), 1, "docs/by-hand.md's Tools row for adb-closed.py moved")
         self.assertIn("exits 0 when the TV refuses the connection", rows[0])
         self.assertIn("2 when nothing answered or the check itself could not run", rows[0])
         self.assertNotIn("nothing answers", rows[0])
@@ -269,7 +269,7 @@ class TheDocsTest(unittest.TestCase):
 
 
 class RunsAsTheDocsTypeItTest(unittest.TestCase):
-    # PROMPT.md, AGENTS.md, SHOWCASE.md and examples/hy320/README.md type `tools/adb-closed.py <tv ip>`,
+    # PROMPT.md, AGENTS.md and examples/hy320/README.md type `tools/adb-closed.py <tv ip>`,
     # with no interpreter in front. It needs only the standard library, so its shebang's python3 will do.
     def test_git_has_adb_closed_py_as_executable(self):
         # What a clone gets: the mode in git, not the mode of this checkout's file.

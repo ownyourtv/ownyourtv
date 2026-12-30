@@ -1,22 +1,24 @@
-"""Checks every TV list in examples/ and the two tables that index them.
+"""Checks every TV list in examples/ and the table that indexes them.
 
-The tables are generated from each folder's tv.json by tools/gen_tables.py. Here only the tv.json files
-are checked; that the committed tables and counts are what the script writes is CI's "README tables" job,
-on main only, kept apart so a list merge waiting for its regenerated tables doesn't turn these tests red.
+Each folder's tv.json holds its row of the table in examples/README.md. Upstream wrote that table with a script
+that is not in this repo, so the reading of a tv.json is here, and the table in the page is held to what the
+files say: a list that is added or changed takes its row with it.
 
 Run from the repository root: python3 -m unittest discover -s tests -v
 """
+import json
 import re
-import sys
+import tempfile
 from pathlib import Path
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools"))
-import gen_tables  # noqa: E402  (needs tools/ on the path first)
-
 EXAMPLES = ROOT / "examples"
+KEYS = ("tv", "os", "brand", "notes")
+OPTIONAL = ("readme_os",)
+# A Markdown link's destination, to check that the ones in a cell lead somewhere.
+LINK = re.compile(r"\]\(([^)\s]+)\)")
 PACKAGE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
 # A line that is only a commented-out package, with or without a note after it: how a list keeps one
 # ("# com.google.android.videos   # firmware re-enables it on every boot"). Prose that merely starts
@@ -24,8 +26,72 @@ PACKAGE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
 COMMENTED_OUT = re.compile(r"^\s*#\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+)\s*(?:#.*)?$")
 
 
-def folders():
-    return sorted(p for p in EXAMPLES.iterdir() if p.is_dir())
+class Problem(Exception):
+    """A tv.json the table cannot be read from; the message says which and why."""
+
+
+def folders(examples=EXAMPLES):
+    return sorted(p for p in examples.iterdir() if p.is_dir())
+
+
+def check_cell(where, key, value):
+    if not isinstance(value, str) or not value.strip():
+        return [f"{where}: \"{key}\" must be a non-empty string"]
+    out = []
+    if value != value.strip() or "\n" in value:
+        out.append(f"{where}: \"{key}\" must be one line with no space at either end")
+    if re.search(r"(?<!\\)\|", value):
+        out.append(f"{where}: \"{key}\" has a | that would split the table cell; write \\| instead")
+    return out
+
+
+def load(root):
+    """[(folder name, tv.json dict)] for every folder in examples/; raises Problem listing every bad file."""
+    problems, entries = [], []
+    for folder in folders(root / "examples"):
+        where = f"examples/{folder.name}/tv.json"
+        path = folder / "tv.json"
+        if not path.is_file():
+            what = "is missing" if not path.exists() else "is not a file"
+            problems.append(f"{where} {what}: it holds the folder's row in examples/README.md")
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except OSError as e:
+            problems.append(f"{where}: cannot read ({e.strerror or e})")
+            continue
+        except ValueError as e:
+            problems.append(f"{where}: not valid JSON ({e})")
+            continue
+        if not isinstance(data, dict):
+            problems.append(f"{where}: must be a JSON object")
+            continue
+        unknown = sorted(set(data) - set(KEYS) - set(OPTIONAL))
+        if unknown:
+            problems.append(f"{where}: unknown key(s) {unknown}; the keys are {list(KEYS + OPTIONAL)}")
+        for key in KEYS:
+            problems += check_cell(where, key, data.get(key))
+        if "readme_os" in data:
+            problems += check_cell(where, "readme_os", data["readme_os"])
+        for key in ("tv", "notes"):
+            value = data.get(key)
+            # A value that is not a string has no link to read, and check_cell has already said it is wrong.
+            for target in LINK.findall(value if isinstance(value, str) else ""):
+                if re.match(r"^(https?:|mailto:|#)", target):
+                    continue
+                if not (root / "examples" / target.split("#")[0]).exists():
+                    problems.append(f"{where}: the link {target} in \"{key}\" leads nowhere "
+                                    f"(links are relative to examples/)")
+        entries.append((folder.name, data))
+    if problems:
+        raise Problem("\n".join(problems))
+    return entries
+
+
+def index_rows(entries):
+    """The table's rows: alphabetical by TV, case ignored; the folder name breaks a tie."""
+    return [f"| `{name}/` | {data['tv']} | {data['os']} | {data['notes']} |"
+            for name, data in sorted(entries, key=lambda e: (e[1]["tv"].casefold(), e[0]))]
 
 
 def list_files(examples):
@@ -114,27 +180,59 @@ class ExampleListsTest(unittest.TestCase):
 
     def test_every_folder_has_a_valid_tv_json(self):
         try:
-            gen_tables.load(ROOT)
-        except gen_tables.Problem as e:
+            load(ROOT)
+        except Problem as e:
             self.fail(str(e))
 
-    def test_readme_table_has_one_row_per_list(self):
-        # README.md has no TV table of its own any more: it points at examples/README.md and the site's
-        # search. A translation that still carries the short table has one row per list.
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("[examples/README.md](examples/README.md)", readme)
-        self.assertIn("https://cleanyour.tv/tvs", readme)
-        example_rows = table_rows(EXAMPLES / "README.md", "| Folder |")
-        example_tvs = sorted(r.split("|")[2].strip() for r in example_rows)
-        for name in ("README.md", "README.nl.md"):
-            if "\n| TV | OS |\n" not in (ROOT / name).read_text(encoding="utf-8"):
-                continue
-            readme_rows = table_rows(ROOT / name, "| TV | OS |")
-            with self.subTest(readme=name):
-                self.assertEqual(len(readme_rows), len(example_rows),
-                                 f"{name} TV table and examples/README.md have a different number of rows")
-                readme_tvs = sorted(r.split("|")[1].strip() for r in readme_rows)
-                self.assertEqual(readme_tvs, example_tvs, "the TV column differs between the two tables")
+    def test_the_table_has_one_row_per_list_and_says_what_the_files_say(self):
+        # README.md has no TV table of its own: it points at examples/README.md.
+        self.assertIn("(examples/README.md)", (ROOT / "README.md").read_text(encoding="utf-8"))
+        page = table_rows(EXAMPLES / "README.md", "| Folder |")
+        self.assertEqual(len(folders()), len(page), "examples/README.md has not one row per folder")
+        for want, have in zip(index_rows(load(ROOT)), page):
+            self.assertEqual(want, have, "a row of examples/README.md is not what the folder's tv.json says, "
+                                         "or the rows are not in alphabetical order")
+
+
+class TvJsonReaderTest(unittest.TestCase):
+    """load() on one folder written here: what it refuses, by name, and what it takes."""
+
+    def tree(self, data):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        folder = Path(tmp.name) / "examples" / "x-1"
+        folder.mkdir(parents=True)
+        (folder / "debloat.txt").write_text("# X\ncom.a.b\n", encoding="utf-8")
+        if data is not None:
+            (folder / "tv.json").write_text(json.dumps(data), encoding="utf-8")
+        return Path(tmp.name)
+
+    def tv(self, **more):
+        return dict({"tv": "X", "os": "Android TV 11", "brand": "X", "notes": "A note"}, **more)
+
+    def test_a_bad_tv_json_is_refused_with_its_path(self):
+        cases = [(None, "tv.json is missing"),
+                 ({"tv": "X", "os": "Android 9", "brand": "X"}, '"notes" must be'),
+                 (self.tv(colour="red"), "unknown key"),
+                 (self.tv(notes="a | b"), "split the table cell"),
+                 (self.tv(tv="X\n"), "one line"),
+                 (self.tv(notes="[note](../docs/devices/none.md)"), "leads nowhere"),
+                 (self.tv(notes=["a", "b"]), '"notes" must be'),
+                 (self.tv(tv=["X"]), '"tv" must be')]
+        for data, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaises(Problem) as caught:
+                    load(self.tree(data))
+                self.assertIn("examples/x-1/tv.json", str(caught.exception))
+                self.assertIn(message, str(caught.exception))
+
+    def test_an_escaped_pipe_and_a_working_link_are_fine(self):
+        root = self.tree(self.tv(notes="a \\| b, [list](x-1/debloat.txt), [web](https://x.y)"))
+        self.assertEqual(1, len(load(root)))
+
+    def test_rows_sort_by_tv_whatever_the_case(self):
+        rows = index_rows([("z", self.tv(tv="zulu")), ("b", self.tv(tv="Beta")), ("a", self.tv(tv="Alpha"))])
+        self.assertEqual(["Alpha", "Beta", "zulu"], [r.split(" | ")[1] for r in rows])
 
 
 class CommentedOutReaderTest(unittest.TestCase):

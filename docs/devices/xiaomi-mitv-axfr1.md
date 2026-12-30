@@ -1,5 +1,7 @@
 # Xiaomi MiTV-AXFR1 (rango, dune): Android TV 11 Setup & HDMI ARC Audio
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Tested on **Xiaomi MiTV-AXFR1** (codename `rango`, product `dune`, Amlogic/droidlogic, 1 GB RAM, India), running **Android TV 11** (SDK 30, build `RTT0.210630.002.485`).
 
 ---

@@ -1,7 +1,7 @@
 """A list folder's README names files this repository ships, and every one of them is there.
 
-`docs/workflows/tv-list.md` step 6 welcomes a `README.md` in a list folder and says two of its claims
-are read back against the list beside it (the package count and the undo). A path is the third, and
+Two of the claims a list folder's `README.md` makes are read back against the list beside it (the package
+count and the undo). A path is the third, and
 nothing read it: `tests/test_markdown_links.py` walks the links in every page, and
 `tests/test_agents_md.py` walks the paths named in `AGENTS.md` and in `docs/workflows/*.md`, so a path
 written in backticks inside `examples/<folder>/README.md` - the page an owner with this exact set reads -

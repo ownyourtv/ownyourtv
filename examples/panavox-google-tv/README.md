@@ -1,5 +1,7 @@
 # Panavox Google TV (Android TV 14)
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Sold only in Uruguay. The board is the same as the AiPro2K already in this repo; only the firmware differs.
 
 ## Device
@@ -44,7 +46,7 @@ tools/disable.sh examples/panavox-google-tv/debloat.txt
 tools/theme.sh themes/aurora
 
 # the list disables Google's screensaver, so set the Clock screensaver
-tools/venv/bin/python -I tools/tv.py "settings put secure screensaver_components com.gathin.tvhome/.ClockDream"
+tools/venv/bin/python -I tools/tv.py "settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream"
 ```
 
 When you are done, turn USB debugging off in Developer options.

@@ -1,5 +1,7 @@
 # LYNCAST X3AQ / Allwinner H726 (LuminaOS), Android 14
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Hardware specification, vendor ADB behavior, and debloat notes for the **LYNCAST X3AQ** projector.
 
 | Field | Observed value |

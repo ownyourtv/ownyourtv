@@ -103,15 +103,15 @@ com.google.android.videos                   # Google TV recommendations; TD43 on
 # com.google.android.katniss                # voice search / microphone button
 
 # Batch 4: screensaver. First set the launcher's clock as screensaver:
-#   settings put secure screensaver_components com.gathin.tvhome/.ClockDream
-#   settings put secure screensaver_default_component com.gathin.tvhome/.ClockDream
+#   settings put secure screensaver_components com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
+#   settings put secure screensaver_default_component com.ownyourtv.launcher.community/com.gathin.tvhome.ClockDream
 com.google.android.apps.tv.dreamx           # ambient mode, mixes recommendations into the screensaver
 
 # Batch 5: stock home, LAST, only after launcher/ is installed.
 # Before setupwraith: `dumpsys wifi | grep -o 'cname=[^ ]*'`; if the Wi-Fi network belongs to it,
 # forget and re-join the network in Settings first, or the TV drops off Wi-Fi.
 com.google.android.tungsten.setupwraith      # disable before launcherx; costs phone casting after a reboot (the Cast receiver reads its credentials from setupwraith)
-com.google.android.apps.tv.launcherx         # then: cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity
+com.google.android.apps.tv.launcherx         # then: cmd package set-home-activity --user 0 com.ownyourtv.launcher.community/com.gathin.tvhome.MainActivity
 # Launcher partner customization (MediaTek variant, tvlauncher.config only). The firmware re-enables it at
 # every boot (see above), so there is no point listing it. The Google-named twin
 # (com.google.android.leanbacklauncher.partnercustomizer) is not installed here.

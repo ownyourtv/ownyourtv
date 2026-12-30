@@ -1,7 +1,15 @@
 # Troubleshooting
 
-Things that bit us or contributors, so they don't bite you. Commands use `tools/tv.py`; see the
-[README](../README.md#doing-it-by-hand) for setting it up.
+Faults seen on real TVs, each with the set it was seen on and what fixed it. Most of this was reported by users of
+the project this launcher is based on ([FORK.md](../FORK.md)), with its app.
+Commands use `tools/tv.py`; see [Doing it by hand](by-hand.md#doing-it-by-hand) for setting it up.
+
+The official app, whether downloaded from [ownyourtv.com/install](https://ownyourtv.com/install/) or made as a
+[verified rebuild](building.md#reproducing-and-verifying-a-published-release), is `com.ownyourtv.launcher`. Any other
+build from this repository is a community build, `com.ownyourtv.launcher.community`. The commands here use the
+community id; if your TV runs the official app, use its id instead. A component is written in full,
+`com.ownyourtv.launcher.community/com.gathin.tvhome.MainActivity`: the short form `<app id>/.MainActivity` does
+not resolve.
 
 ## Connecting
 
@@ -137,7 +145,8 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   `nmap -sT -Pn` (a plain TCP connect scan, no ping, no raw sockets) or the Python loop above still
   works there. Every script here honours `TV_PORT`, and
   the closing check is `tools/adb-closed.py <tv ip> <port>`.
-- **Close port 5555 when you're done**: plaintext, and a shell for anyone on the LAN when `ro.adb.secure=0`, or when it is unset on a debug build or Android 4.4 (`tools/disable.sh` warns about both). Steps in the README FAQ.
+- **Close port 5555 when you're done**: plaintext, and a shell for anyone on the LAN when `ro.adb.secure=0`, or when it is unset on a debug build or Android 4.4 (`tools/disable.sh` warns about both). The steps are in
+  [Isn't ADB access a security hole?](by-hand.md#isnt-adb-access-a-security-hole).
 - **The TV sits on a separate VLAN or IoT network** and `tools/tv.py` times out although debugging
   is on: the router keeps the computer from reaching it. Add a temporary firewall rule from your
   computer to the TV on tcp/5555 only, and remove it again when you close ADB. Opening the whole
@@ -181,9 +190,7 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   reports `win_arm64`, PyPI's newest `win_arm64` wheel for `cryptography` is 46.0.3, and the file asks for
   `>=46.0.7`, so pip falls back to the source tarball, which needs Rust and OpenSSL. Nothing about the TV
   is involved, and the way through is on the PC: make `tools\venv` with the x64 build of Python
-  from python.org instead. Windows 11 on ARM runs it, and 46.0.7 has a `win_amd64` wheel. Whether that floor can come down is
-  [#2855](https://github.com/Gathin23/cleanyourtv/issues/2855)'s question for the maintainer, not a step
-  in a cleanup.
+  from python.org instead. Windows 11 on ARM runs it, and 46.0.7 has a `win_amd64` wheel.
 
 ## Working on the TV
 
@@ -231,8 +238,8 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   Google TV shows Enable while the package is disabled, and once it is enabled the same screen offers only
   Force stop and Uninstall updates: there is no Disable to press, and Uninstall updates reverts launcherx to
   its factory version while leaving it installed and enabled, so it still wins Home on its priority. Neither
-  `cmd role add-role-holder android.app.role.HOME com.gathin.tvhome` nor
-  `cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity` moves Home while launcherx is
+  `cmd role add-role-holder android.app.role.HOME` with the launcher's app id nor
+  `cmd package set-home-activity --user 0` with its `MainActivity` moved Home while launcherx was
   enabled: the role holder is recorded on the new launcher and Home still opens launcherx, and
   `set-home-activity` answers `Success` and changes nothing, so the system Home picker behind it behaves the
   same. Only disabling the package does, which after enabling it again needs ADB:
@@ -303,11 +310,10 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   Read `pm list packages -d` after each attempt instead of the exit code - `pm hide` is the one that
   lies. When all three refuse, this firmware does not take a debloat list at all: there is no shell
   route around it, sponsored rows stay on the home screen, and the only useful work left is the
-  TV's own privacy toggles plus DNS blocking (Pi-hole with a smart-TV ad list; the report used
-  Perflyst's `AmazonFireTV` list). Fire OS 6 is the opposite case: `pm disable-user` works and about
+  TV's own privacy toggles. Fire OS 6 is the opposite case: `pm disable-user` works and about
   ten Amazon packages are protected, which
   [`examples/amazon-fire-tv-stick-4k-2018/debloat.txt`](../examples/amazon-fire-tv-stick-4k-2018/debloat.txt)
-  lists, with the same DNS fallback for their endpoints.
+  lists.
 - **`pm disable <package>/<class>` is refused with `Shell cannot change component state`**, the
   `SecurityException` you get when you try to keep a package and switch off only its Home activity or
   boot receiver. The notes here have it for setupwraith's `.RecoveryActivity` (TCL G08, Chromecast with
@@ -475,7 +481,7 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   (`com.tcl.tvinput`) hides the row again, because it has no launcher activity, and both packages
   have to stay enabled. A Live TV app with no leanback entry takes `live_tv_action` for the action
   that starts it, and a set you would rather drive from the firmware's own source panel takes
-  `source_panel_service`, which makes the Inputs pill open that instead. Not confirmed on #2716's
+  `source_panel_service`, which makes the Inputs pill open that instead. Not confirmed on [#2716](https://github.com/Gathin23/cleanyourtv/issues/2716)'s
   set yet.
 - **Picking HDMI 1 in the Inputs menu opened an unrelated app**, seen on an RCA Android TV 9
   (Toptech/Zeasn firmware `RTK2851P`, Realtek RTD2851P,
@@ -500,13 +506,13 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   put its line in a list of its own and apply that with `HANDLERS_ALLOW=1` (`$env:HANDLERS_ALLOW`):
   the rest of your list keeps the guard. Run `tools/venv/bin/python -I tools/check.py --fix` on that list with the same
   switch, or it leaves the app on and exits 1. `disable.ps1` reads the switch once and clears it
-  from the environment, so one `$env:HANDLERS_ALLOW=1` covers only that one run (#1845); `check.py
+  from the environment, so one `$env:HANDLERS_ALLOW=1` covers only that one run ([#1845](https://github.com/Gathin23/cleanyourtv/issues/1845)); `check.py
   --fix` still reads it, and in PowerShell it stays set until the window is closed: run
   `Remove-Item Env:HANDLERS_ALLOW` after those two, or a later `check.py --fix` on your main list
   skips the guard too. To turn the app back on, use
   `tools/tv.py 'pm enable --user 0 <package>'`. `tools/restore.sh` with that list turns it back on
   as well, and leaves Home on this project's launcher: it turns the stock launcher back on and makes
-  it Home only if the stock launcher was on when the list was applied (#1714).
+  it Home only if the stock launcher was on when the list was applied ([#1714](https://github.com/Gathin23/cleanyourtv/issues/1714)).
   Report another one rather than reading it as a firmware quirk: the wrong-handler case needs
   a source change, not a setting.
 - **`adb exec-out screencap -p` gives a broken PNG** on some MediaTek sets (Xiaomi, and Amazon's
@@ -518,11 +524,11 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   launcher. Android's build tools reject a checkout under a localized folder such as `桌面` (Desktop).
   This was seen while installing on a Sony KM-55X85J (Google TV 12, Taiwan firmware); the TV is not
   changed when the build stops here ([#1777](https://github.com/Gathin23/cleanyourtv/issues/1777)).
-  Clone the repo into an ASCII-only path such as `C:\cleanyourtv`, or map a drive letter to the
+  Clone the repo into an ASCII-only path such as `C:\ownyourtv`, or map a drive letter to the
   checkout's parent directory and run the build through it:
   ```powershell
   subst X: 'C:\Users\<user>\OneDrive\桌面\sideproject'
-  Set-Location X:\cleanyourtv
+  Set-Location X:\ownyourtv
   powershell -ExecutionPolicy Bypass -File launcher\build-and-install.ps1 -TvHost <tv ip>
   Set-Location C:\
   subst X: /D  # after the build is finished
@@ -542,11 +548,12 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   framework calls newer than API 25, so expect compile errors or a launcher that starts and then
   crashes. An APK produced by rebuilding the project elsewhere (an assistant, an online builder, a
   "rebuilt for API 25" zip from a forum) is not something this repository can check, and the install
-  scripts only push the APK they compiled themselves: a build signed with another key does not
-  install over this one (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), so uninstall the old one first if you
-  go that way, and keep the stock launcher enabled until the new one really starts. On a set below
-  `minSdk` the debloat and privacy half still applies, from the TV's own home screen: it is the
-  launcher that cannot be installed, not the lists. If the `Failure [...]` line names
+  scripts push only the APK they built, unless you name another file with `APK=<file>`. A build signed
+  with another key does not install over this one (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), so the old one
+  has to be uninstalled first if you go that way. Before you uninstall it, put the TV's own home screen back and
+  check that it opens ([restore.md](restore.md)), and connect an account or save the recovery code if the TV has
+  guest earnings. Keep the stock launcher enabled until the new one really starts. On a set below `minSdk` the debloat and privacy half still applies, from the TV's own home
+  screen: it is the launcher that cannot be installed, not the lists. If the `Failure [...]` line names
   `INSTALL_FAILED_VERIFICATION_FAILURE` instead, that is the bullet above - the firmware's installer
   verifier, not the API level.
 - **App info opens half-width with a dark rectangle** from a tile's long-press menu on a TCL G07
@@ -620,8 +627,8 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   MediaTek, [#1578](https://github.com/Gathin23/cleanyourtv/issues/1578)). What the agent disabled
   is not known. The reply on the issue names eight packages from the disabled-package list attached
   to the report: `com.cltv.mal` (TV middleware), `com.cltv.hybrid` (Live TV), the ISDB and ATSC
-  tuner inputs and four Haier apps. But the six files attached match the backup PROMPT.md has the
-  agent save before changing anything, and on the Haier-built [AQUA MatrixTV EE
+  tuner inputs and four Haier apps. But the six files attached match the backup such an
+  agent saves before changing anything, and on the Haier-built [AQUA MatrixTV EE
   50](../examples/aqua-matrixtv-ee-50/debloat.txt) five of those eight are disabled from the
   factory. So the list may be the TV's state before the debloat: then it says nothing about the
   cause, and turning those eight back on would switch on what the factory left off instead of
@@ -672,13 +679,14 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   enabled - disabling it leaves only `FallbackHome` - and see the
   [device notes](devices/xiaomi-nemo-laser-cinema2.md) for the queries and the firmware code.
 - **ColorOS TV refuses a HOME install, or boots only a launcher that declares its own category**,
-  verified on an OPPO K9 55 (`OPPOCNM632`), Android 9. The default `com.gathin.tvhome` build is not
-  accepted as Home. The working build is
+  verified on an OPPO K9 55 (`OPPOCNM632`), Android 9. The device note below reports that it takes only three
+  application ids as Home, and that the launcher this one is based on, under its own id, was refused there.
+  OwnYourTV has not been tried on it. The working build is
   `-PlauncherApplicationId=com.oneplus.tv.launcher2`, and `MainActivity`'s HOME filter also declares
   `com.heytap.tv.launcher.category.MODERN_HOME` (without that category, ColorOS boot waits on the
   brand animation). Leave `com.heytap.tv.launcher` installed and enabled: it is the stock home, and
-  building over that package name replaces it. `launcher/build-and-install.sh` installs
-  `com.gathin.tvhome` and would disable a stock launcher it was told to, so do not name
+  building over that package name replaces it. `launcher/build-and-install.sh` disables
+  the stock launcher it is told to, so do not name
   `com.heytap.tv.launcher` as `STOCK_LAUNCHER`. The other allowlisted ids are
   `com.heytap.tv.launcher` (stock, do not overwrite) and `com.oppo.tv.launcher2`. The list is at
   [`examples/oppo-k9-55-oppocnm632/`](../examples/oppo-k9-55-oppocnm632/) and the full note is
@@ -738,7 +746,10 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
 - **Home worked for days, then went black after a power cut** (Acer R4G and Panasonic 4KTV-3MUP,
   MOKA `R4_GTV`, Google TV 14): the firmware re-enables setupwraith at every cold boot and its
   `.RecoveryActivity` takes Home. `logcat | grep RecoveryActivity` shows it starting several times a
-  second. Re-enable launcherx as above. [Notes](devices/acer-r4g.md).
+  second. Re-enable launcherx as above. [Notes](devices/acer-r4g.md). The same was reported for `R3_GTV`
+  ([Kalley 43G200](../examples/kalley-43g200/debloat.txt), Acer AR32HDIGU2841AT) and is expected on `R3GS`
+  ([Artel A55LU8500](../examples/artel-a55lu8500/README.md)); a [Kalley R10G](../examples/kalley-r10g/debloat.txt)
+  (`R10G`) restarted in a loop. The install routes refuse these four device names.
 - **Black screen at every boot after the launcher change, LED on, remote dead** (Vision
   2024VISION43STV, CVTE, Android 13: [its list](../examples/vision-2024vision43stv/debloat.txt) has the
   details). With file-based encryption (`getprop ro.crypto.type` says `file`) Android starts Home before
@@ -776,8 +787,8 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   minutes right after power-on and run `pm enable com.cvte.tv.launcher.space` and
   `settings put secure enabled_accessibility_services ""` if it answers (a phone hotspot with the old
   network's name and password stands in for a missing router); wipe the cache partition from the recovery
-  menu. A factory reset also works but erases everything, so it comes last. The prompt now keeps the stock
-  launcher enabled on CVTE boards without a tested list.
+  menu. A factory reset also works but erases everything, so it comes last. On a CVTE board keep the stock
+  launcher enabled unless the `examples/` folder for that exact board disables it.
 - **Accounts & profiles is empty after the stock launcher is disabled** (TCL 75C845X2, `G08_4K_GB`,
   Google TV 14, [#304](https://github.com/Gathin23/cleanyourtv/discussions/304)). The accounts are still
   there (`dumpsys account` lists them); the page lives in `com.google.android.apps.tv.launcherx`, and while
@@ -962,7 +973,7 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   (`drwxrws--- shell ext_data_rw`) and the provider got EACCES writing the pictures into it, while the
   config still landed. `theme.sh` now leaves that folder to the provider. A set that already has one from an
   older checkout needs it removed once (it is empty), then push the theme again:
-  `tools/tv.py 'rmdir /sdcard/Android/data/com.gathin.tvhome/files/wallpapers'`.
+  `tools/tv.py 'rmdir /sdcard/Android/data/com.ownyourtv.launcher.community/files/wallpapers'`.
 - **Google TV comes back after a few remote presses**, seen on XGIMI (MoGo 3 Pro, Google TV 14). The
   remote's app buttons (YouTube, Netflix, Prime Video), the programmable button, the profile button and power
   all send F keys that the system hands to `com.xgimi.xrmservice/.XgimiGlobalKeyBroadcast` as global keys
@@ -976,8 +987,6 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
 - **No on-screen keyboard** after switching launchers, seen on Xiaomi: the default input method
   pointed at a Baidu keyboard that isn't installed. Fix:
   `tools/tv.py 'ime set com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME'`
-- **Third-party launchers** often charge for basics like a custom wallpaper. That's why this repo
-  has its own.
 - **Wrong time zone, clock off by 30 or 60 minutes**, seen on Xiaomi in Iran: the TV picked a
   neighbouring zone, and older firmware ships time zone data from before Iran dropped daylight
   saving in 2022 (on Android 10 and newer, check with
@@ -986,9 +995,9 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   If the clock then jumps an hour ahead in spring, a fixed offset keeps it right:
   `tools/tv.py 'cmd alarm set-timezone GMT+03:30'`. The same applies to any country whose rules
   changed after the firmware was built.
-- **The network pill says "Wi-Fi" instead of the network name** after `pm clear com.gathin.tvhome`
+- **The network pill says "Wi-Fi" instead of the network name** after `pm clear com.ownyourtv.launcher.community`
   or a reinstall from scratch: clearing the launcher's data also drops the location permission
-  Android 10 needs to read the SSID. `pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION`
+  Android 10 needs to read the SSID. `pm grant com.ownyourtv.launcher.community android.permission.ACCESS_FINE_LOCATION`
   (the install script does this).
 - **Home is "Select a Home app"** after `tools/restore.sh` followed by re-applying a list: disabling a
   package that also claims HOME (PatchWall on Xiaomi) makes Android drop the default. The install
@@ -996,7 +1005,7 @@ Things that bit us or contributors, so they don't bite you. Commands use `tools/
   the TV or pass `STOCK_LAUNCHER=<package>`.
 - **`tools/restore.sh` leaves the packages an earlier batch disabled off, after the TV changed its
   address mid-cleanup.** The recovery record is one file per list and address
-  (`~/.cleanyourtv/recovery-<address>-<list hash>.json`), so a new DHCP lease - a router restart, or
+  (`~/.ownyourtv-recovery/recovery-<address>-<list hash>.json`), so a new DHCP lease - a router restart, or
   the Wi-Fi forget and re-join the setupwraith step asks for itself - makes the next
   `tools/disable.sh` run find no record and write a fresh one from a TV that is already partly
   cleaned: every package the earlier batches disabled is in it as "already disabled, left alone by
@@ -1135,7 +1144,7 @@ tools/tv.py 'am get-current-user'
 tools/tv.py 'settings --user current get secure enabled_accessibility_services'
 tools/tv.py 'settings --user current get secure accessibility_enabled'
 tools/tv.py 'dumpsys accessibility'
-tools/tv.py 'appops get com.gathin.tvhome'
+tools/tv.py 'appops get com.ownyourtv.launcher.community'
 ```
 
 For a bug report, give the model, Android version, build, current user and the relevant redacted lines from
@@ -1143,13 +1152,13 @@ these outputs, not the raw dump, as the auto-start note at the end of this secti
 
 | Helper | Component in the enabled-services list | Key it filters |
 | --- | --- | --- |
-| Home button | `com.gathin.tvhome/.HomeKeyService` | `KEYCODE_ALL_APPS` (an ordinary `KEYCODE_HOME` only with `home_long_press_home`, `config.xml` or a theme) and `KEYCODE_SETTINGS`, plus the keys in `settings_key_keycodes` and `app_keys` (`config.xml` or a theme) and in `settings_key_scancodes` (`config.xml` only) |
-| Input button | `com.gathin.tvhome/.InputKeyService` | `KEYCODE_TV`, `KEYCODE_TV_INPUT`, plus the keycodes in `input_key_keycodes` and `app_keys` (`config.xml` or a theme) |
+| Home button | `com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService` | `KEYCODE_ALL_APPS` (an ordinary `KEYCODE_HOME` only with `home_long_press_home`, `config.xml` or a theme) and `KEYCODE_SETTINGS`, plus the keys in `settings_key_keycodes` and `app_keys` (`config.xml` or a theme) and in `settings_key_scancodes` (`config.xml` only) |
+| Input button | `com.ownyourtv.launcher.community/com.gathin.tvhome.InputKeyService` | `KEYCODE_TV`, `KEYCODE_TV_INPUT`, plus the keycodes in `input_key_keycodes` and `app_keys` (`config.xml` or a theme) |
 
 A force stop of the launcher (Settings > Apps, a cleaner app, `am force-stop`) takes both helpers off
 that list. With `restore_key_services` on (`config.xml` or a theme) and `WRITE_SECURE_SETTINGS` granted
-(`RESTORE_KEY_SERVICES=1` on every install, `-RestoreKeyServices` on Windows; an install without it takes
-the grant back), Home puts the helpers that were running back on the list the next time it starts; a helper
+(every install attempts to grant it; the old `RESTORE_KEY_SERVICES=1` / `-RestoreKeyServices` switch is accepted and
+ignored), Home puts the helpers that were running back on the list the next time it starts; a helper
 turned off in Settings stays off.
 
 - **The Settings key still opens the panel on Home, and does nothing anywhere else.** That is the same
@@ -1160,7 +1169,7 @@ turned off in Settings stays off.
   `null` after a force stop that took both helpers off, and these two writes put them back:
 
   ```sh
-  tools/tv.py 'settings put secure enabled_accessibility_services com.gathin.tvhome/.HomeKeyService:com.gathin.tvhome/.InputKeyService'
+  tools/tv.py 'settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService:com.ownyourtv.launcher.community/com.gathin.tvhome.InputKeyService'
   tools/tv.py 'settings put secure accessibility_enabled 1'
   ```
 
@@ -1177,11 +1186,12 @@ turned off in Settings stays off.
   after the first standby with another app open. By hand, the same three writes:
 
   ```sh
-  tools/tv.py "settings put secure enabled_accessibility_services com.gathin.tvhome/.InputKeyService; sleep 1; settings put secure enabled_accessibility_services ''; sleep 1; settings put secure enabled_accessibility_services com.gathin.tvhome/.InputKeyService"
+  tools/tv.py "settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.InputKeyService; sleep 1; settings put secure enabled_accessibility_services ''; sleep 1; settings put secure enabled_accessibility_services com.ownyourtv.launcher.community/com.gathin.tvhome.InputKeyService"
   ```
 
-- **Enabled** means the component is in that user's colon-separated list (the class may be written in
-  full, `com.gathin.tvhome/com.gathin.tvhome.HomeKeyService`). Match the whole component.
+- **Enabled** means the component is in that user's colon-separated list, with the class written in
+  full (`com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService`). Match the whole component: another
+  app's helper can carry the same class name.
 - **Bound** means it appears under that user's `Bound services` section of the dump (`services` on older
   builds). Give it a few seconds after enabling and read again. Labels in the dump can be translated or
   shared with other services; a line containing "Home" is not proof.
@@ -1274,19 +1284,19 @@ turned off in Settings stays off.
 - **The list still names the helper but `accessibility_enabled` is `0`**, so nothing is bound and the
   button does nothing (not the force stop below): on a TCL C6K Pro (`G08`, Android 14,
   [#1047](https://github.com/Gathin23/cleanyourtv/issues/1047)) a reboot left
-  `enabled_accessibility_services` naming `com.gathin.tvhome/com.gathin.tvhome.HomeKeyService` while
+  `enabled_accessibility_services` naming the launcher's `HomeKeyService` in full while
   `accessibility_enabled` read `0`, `dumpsys accessibility` showed `Bound services:{}` and the Home
   button opened Google TV. `restore_key_services` does not repair this state: `ServiceRepair` writes
   `accessibility_enabled 1` only on the path that also puts a missing helper back on the list, and here
   the list was complete. Write the flag back, then read the dump again; toggling the service off and on
   in Accessibility, which is what the owner did, brought the redirect back for that session. Whether
-  that manual flag change survived the next reboot was not retested; the cold-boot follow-up below
-  tests the fork's separate opt-in startup repair. In one cold-boot test of that repair, TCL had reset
+  that manual flag change survived the next reboot was not retested. A later cold-boot test used a modified
+  build with an opt-in startup repair of its own, which this launcher does not have. Before it, TCL had reset
   `AUTO_START` to `ignore`; the boot log showed the firmware blocking both the accessibility-service
-  bind and the boot receiver. After allowing `AUTO_START` for `com.gathin.tvhome` and persisting app-op settings with
+  bind and the boot receiver. After allowing `AUTO_START` for the launcher and persisting app-op settings with
   `appops write-settings`, the next cold boot left `accessibility_enabled` at `1`, HomeKeyService
-  bound, and CleanYourTV in the foreground about eight seconds after Google TV started. The owner
-  confirmed this one run; it does not establish that the upstream launcher starts at boot or guarantee
+  bound, and the launcher in the foreground about eight seconds after Google TV started. The owner
+  confirmed this one run; it does not establish that this launcher starts at boot or guarantee
   every reboot. Google TV was left enabled. What first reset either setting is not established.
   On a TCL 65C655 Pro (`G03`, Android 11, [`examples/tcl-55c725`](../examples/tcl-55c725/README.md)) every
   one of three reboots left the same state, and there writing the flag back alone bound nothing; clearing
@@ -1298,7 +1308,7 @@ turned off in Settings stays off.
   tools/tv.py 'dumpsys accessibility'
   ```
 
-A force-stop switches the helpers off for good: after `am force-stop com.gathin.tvhome` (or Force stop in
+A force-stop switches the helpers off for good: after `am force-stop` with the launcher's app id (or Force stop in
 Settings > Apps) Android removes the launcher's services from the enabled list, and they do not come back
 when the launcher starts again (seen on a TCL 55C715, Android TV 9). Enable them again the same way you did
 the first time, and avoid force-stopping the launcher while testing.
@@ -1306,20 +1316,20 @@ the first time, and avoid force-stopping the launcher while testing.
 Enabled but never bound points at a firmware restriction on auto-starting sideloaded services (some TCL
 builds log `OP_AUTO_START` denials). Look at `logcat` for the binding failure before changing settings,
 and do not rewrite the enabled-services list or grant app-ops as a blanket fix. On a TCL 55S470G (Google
-TV 12) the line is `[TclAppBoot] ... calleeComponent = 'com.gathin.tvhome/.HomeKeyService', bootType =
+TV 12) the line is `[TclAppBoot] ... calleeComponent = '<the launcher>/.HomeKeyService', bootType =
 'bind_service', isAllow = 'false', reason = 'callee_does't_have_OP_AUTO_START_permission.'`, and
-`appops get com.gathin.tvhome` shows `APP_AUTO_START: ignore`. Allowing that one op for the launcher only
-and saving it (`appops set com.gathin.tvhome APP_AUTO_START allow; appops write-settings`) made the service
+`appops get` with the launcher's app id showed `APP_AUTO_START: ignore`. Allowing that one op for the launcher only
+and saving it (`appops set <the launcher's app id> APP_AUTO_START allow; appops write-settings`) made the service
 bind on its own after a restart; toggling the service off and on in Accessibility works until the next
 restart. App-ops reach the disk lazily: without `write-settings`, a restart soon after the `set` drops the
 change and the denial is back. Seen on a TCL C89B (Google TV 14, `G08`, `UTT2.250416.001 AU02`), whose log
-reads `[TclAppBoot]:forbid bind service ComponentInfo{com.gathin.tvhome/com.gathin.tvhome.HomeKeyService}`
+reads `[TclAppBoot]:forbid bind service ComponentInfo{<the launcher's HomeKeyService>}`
 and whose `appops get` names the op `AUTO_START`: use the name `appops get` prints. When reporting, give the
 model, build, current user and the relevant redacted lines, not the raw dump.
 
 On a TCL Smart TV Pro (`G05`, Android 11, `AR2101`), the same permission was set through
 **Safety Guard → Permission Shield → Auto Launch Permission**. Temporarily set **Auto manager** to
-**Closed**, set the reference launcher's entry to **Opened**, then restore the original
+**Closed**, set the launcher's entry to **Opened**, then restore the original
 **Auto manager** setting. After a reboot,
 `APP_AUTO_START` read `allow` and HomeKeyService was bound without an ADB repair. See the
 [G05 startup-permission check](devices/tcl-55c728-g05-4k-gb.md#further-g05-unit-startup-permission-with-stock-home-retained)
@@ -1367,7 +1377,7 @@ Android 11 (SDK 30), build RS8185.3885N:
 - `cmd package query-activities` for HOME: `com.amazon.tv.launcher/.ui.HomeActivity_vNext` at priority 950,
   `com.amazon.firehomestarter` at 1. A third-party launcher installed with `android:priority="1000"` on its
   HOME filter still sits at 0. Fire OS ignores the priority of a non-system app.
-- `cmd package set-home-activity com.gathin.tvhome/.MainActivity` prints `Success`, and HOME still resolves
+- `cmd package set-home-activity` with the launcher's `MainActivity` prints `Success`, and HOME still resolves
   to Amazon's launcher.
 - `pm disable-user --user 0` on `com.amazon.tv.launcher`, on its component `HomeActivity_vNext`, and on the
   other Fire OS home packages is refused: `Cannot disable a protected package`.
@@ -1434,7 +1444,8 @@ gone after every reboot and has to be started again from a debugging session you
 things fail silently when you do: the script must be detached from the `adb shell` session or it dies with
 it, and a supervisor must not start a second copy. Do not solve the reboot by leaving TCP ADB on so
 something local can restart it — port 5555 reachable from the LAN is a shell on the TV for anything on the
-network, which is why the closing step in [README](../README.md#questions-people-ask) turns it off.
+network, which is why the closing step in
+[Isn't ADB access a security hole?](by-hand.md#isnt-adb-access-a-security-hole) turns it off.
 
 ## The Netflix button still opens Netflix, and a key helper never sees it (TCL UnionTV)
 
@@ -1451,7 +1462,7 @@ button still opened Netflix and the mapped app never started. `logcat` shows why
 - `pm disable com.netflix.ninja/.NetflixKeyReceiver` is refused for the shell user (`Shell cannot change
   component state`). Disabling the whole app works: `pm disable-user --user 0 com.netflix.ninja` (undo with
   `pm enable com.netflix.ninja`). Do that only if the person does not use Netflix.
-- With Netflix disabled the button does nothing, and `logcat` shows `Unhandled key: win=Window{... com.gathin.tvhome/...MainActivity}, keyCode=4062`:
+- With Netflix disabled the button does nothing, and `logcat` shows `Unhandled key: win=Window{... .MainActivity}, keyCode=4062`:
   the key reaches the focused window, but the two accessibility helpers still never get it, so `app_keys`
   has no effect. The firmware appears to inject this key after the input filter the helpers sit on.
 
@@ -1539,15 +1550,15 @@ overflows it).
 Hold volume up or down and the volume moves one step per press instead of ramping. The remote may be
 fine and so may the debloat: the ramp is back the moment no key-filtering accessibility service is bound,
 and `getevent -lt` shows whether the repeat still arrives from the remote while the button is held. On a
-TCL 55P71B Pro (`G09`, Google TV 12, `STT2.230203.001.AS23`, #763) it was all or nothing - `HomeKeyService`
+TCL 55P71B Pro (`G09`, Google TV 12, `STT2.230203.001.AS23`, [#763](https://github.com/Gathin23/cleanyourtv/issues/763)) it was all or nothing - `HomeKeyService`
 alone, `InputKeyService` alone and both together all broke it, with `settings put secure
 enabled_accessibility_services ''` plus `accessibility_enabled 0` restoring it. The dumps show
 `capabilities=8` (`CAPABILITY_CAN_FILTER_KEY_EVENTS`), so the platform routes every key through a filter
 path that drops the repeats, before an app sees them; the launcher's own helpers return `false` for keys
 they do not map, so they are not consuming the volume key. The same was reported on a Xiaomi MiTV-MOSR4
 (`irobot`, Android 11, `RTM5.220609.003.1265`) with the launcher's own helpers, both and `InputKeyService`
-alone (#944), where the empty list was not tried because it also unhooks the buttons the helpers were
-installed for. A Xiaomi Mi TV 4A (`MiTV-MOOQ1`, `tarzan`, MediaTek, Android TV 10, `QTG3.200305.006.6148`, #2446)
+alone ([#944](https://github.com/Gathin23/cleanyourtv/issues/944)), where the empty list was not tried because it also unhooks the buttons the helpers were
+installed for. A Xiaomi Mi TV 4A (`MiTV-MOOQ1`, `tarzan`, MediaTek, Android TV 10, `QTG3.200305.006.6148`, [#2446](https://github.com/Gathin23/cleanyourtv/issues/2446))
 does the same with `InputKeyService` alone, and the empty list was run there: holding Volume Up ramped again with
 `accessibility_enabled 0`, and the helper written back stepped it once more. On that set the helper is also what
 answers Input, because the firmware's `GlobalKey` starts `VIEW_INPUTS` with the component
@@ -1560,7 +1571,7 @@ Google TV 12, `STT2.230310.002`) with `HomeKeyService` alone does it too, and it
 the filter hands volume keys to the window policy first, Hisense's policy sends the CEC step and consumes the key,
 so no helper sees it and nothing repeats (the G09 note has the log). The soundbar is not the condition: that unit
 had one, while a 55U7N on the same board and build steps once per press with `HomeKeyService` alone and no soundbar
-in its report (#1326), so the CEC step is one unit's account of a key the policy takes, not the cause. The 55U7N
+in its report ([#1326](https://github.com/Gathin23/cleanyourtv/issues/1326)), so the CEC step is one unit's account of a key the policy takes, not the cause. The 55U7N
 also shows where that board's app buttons go: with launcherx disabled Hisense's own `GlobalKeyReceiver` receives
 295, 607 and 606 and nothing opens, so only a helper answers them
 ([the hengshan notes](../examples/hisense-u75-hengshan/README.md)); its held-key capture was not taken. A TCL 55Q77K
@@ -1597,7 +1608,7 @@ cost the ramp, and the volume key never reached the helper, so `consume_volume_k
 launcherx enabled, `stock_home_redirect` set to it, `key_filter` false and `HomeKeyService` bound gave the buttons,
 the ramp and the new Home together ([the VU3 notes](../examples/sony-bravia-vu3/README.md)).
 
-A [Sony KD-55X9000H PA-firmware follow-up](devices/sony-kd-55x9000h.md#later-remote-key-follow-up-24-october-2026) on Android 12 reproduced the same filter/repeat conflict with a personal fork. Its simultaneous kernel/callback capture saw held Volume in hardware but neither Volume direction in the helper. A separate saved-layout experiment retained Apps and native Volume without key filtering; it requires that fork's companion and Library entry, reserves an application-launch category, and has not been tested across restart/sleep/reconnect. It is not a stock upstream option.
+A [Sony KD-55X9000H PA-firmware follow-up](devices/sony-kd-55x9000h.md#later-remote-key-follow-up-24-october-2026) on Android 12 reproduced the same filter/repeat conflict with a modified build. Its simultaneous kernel/callback capture saw held Volume in hardware but neither Volume direction in the helper. A separate saved-layout experiment retained Apps and native Volume without key filtering; it requires that build's companion app and Library entry, reserves an application-launch category, and has not been tested across restart/sleep/reconnect. This launcher has no such option.
 
 The same setup works on a Google TV Streamer (YouTube is a global key to launcherx there) and on a Philips Google
 TV TA5, with one more step on the Philips: see the next entry.
@@ -1620,11 +1631,11 @@ Pairing a headset or remote: Settings > Remotes & Accessories > Pair accessory o
 (`com.android.tv.settings/.accessories.BluetoothPairingDialog`), "Pair" looks selected, and OK, Up and Down do
 nothing. Press **Right**, then OK, and it pairs; with no key at all the bond times out after about 30 s
 (`bondStateChangeCallback: Status: 9 ... newState: 0`). Seen on a Polaroid AI PONT (Changhong `redwood`, MediaTek
-mt5867, Android TV 11, `RTMA.250416.071`, #3155) with `HomeKeyService` bound for `power_on_home`: `getevent -lt`
+mt5867, Android TV 11, `RTMA.250416.071`, [#3155](https://github.com/Gathin23/cleanyourtv/issues/3155)) with `HomeKeyService` bound for `power_on_home`: `getevent -lt`
 shows the presses reaching the TV, and with `settings put secure enabled_accessibility_services ''` plus
 `accessibility_enabled 0` OK pairs at once. Neither OK nor the D-pad is mapped in `config.xml`, so it looks like
 the same family as [a held button that stopped repeating](#a-key-helper-is-bound-and-a-held-remote-button-stopped-repeating)
-(#763, #944): a bound key-filtering service (`capabilities=8`) changes key or focus
+([#763](https://github.com/Gathin23/cleanyourtv/issues/763), [#944](https://github.com/Gathin23/cleanyourtv/issues/944)): a bound key-filtering service (`capabilities=8`) changes key or focus
 delivery on this firmware even for keys the helper returns `false` for.
 
 Workaround: press **Right** on the Pair screen first, then OK. Or switch the helper off while pairing and back on
@@ -1705,19 +1716,19 @@ One unit's logcat on one build: no other board is reported yet.
 ## The power key does not wake the TV while the key helper is bound
 
 A remote's power button does nothing while the TV is in standby, and only the set's own button wakes it.
-Seen on a TCL `tc8000_ay30a2` (Android 11, `RQ3A.210705.001.2024101221`, #1387), where a key-filtering
+Seen on a TCL `tc8000_ay30a2` (Android 11, `RQ3A.210705.001.2024101221`, [#1387](https://github.com/Gathin23/cleanyourtv/issues/1387)), where a key-filtering
 accessibility service that stays bound with the screen off was reported to swallow the power key. The
 launcher can stand its own helper down for standby instead of losing the helper altogether: with
 `HOME_KEY_SERVICE=1` at install, at screen-off `HomeKeyService` takes itself off the accessibility list and
 the first screen-on puts it back, so the keys it answers still work whenever the screen is on. Off by
-default; three writes turn it on, and none of them is part of an ordinary install:
+default; three writes turn it on, and only the first is part of an ordinary install:
 
 ```sh
-tools/tv.py 'pm grant com.gathin.tvhome android.permission.WRITE_SECURE_SETTINGS'
-tools/tv.py 'cmd notification allow_listener com.gathin.tvhome/.GuardRevival'
-tools/tv.py 'am broadcast -a com.gathin.tvhome.GUARD -n com.gathin.tvhome/.GuardConfig --ez guard_off_in_standby true'
+tools/tv.py 'pm grant com.ownyourtv.launcher.community android.permission.WRITE_SECURE_SETTINGS'
+tools/tv.py 'cmd notification allow_listener com.ownyourtv.launcher.community/com.gathin.tvhome.GuardRevival'
+tools/tv.py 'am broadcast -a com.gathin.tvhome.GUARD -n com.ownyourtv.launcher.community/com.gathin.tvhome.GuardConfig --ez guard_off_in_standby true'
 # off again:
-tools/tv.py 'am broadcast -a com.gathin.tvhome.GUARD -n com.gathin.tvhome/.GuardConfig --ez guard_off_in_standby false'
+tools/tv.py 'am broadcast -a com.gathin.tvhome.GUARD -n com.ownyourtv.launcher.community/com.gathin.tvhome.GuardConfig --ez guard_off_in_standby false'
 ```
 
 The broadcast prints `guard_off_in_standby=true` back, so the answer is readable without a reboot. The
@@ -1725,15 +1736,14 @@ first two writes are what make the opt-in survive, so read why:
 
 - `WRITE_SECURE_SETTINGS` is what lets the launcher write the helper back onto the list at screen-on.
   Without it `GuardKeep` gives up silently and the helper stays off after the first standby, which looks
-  like the helper having died. `RESTORE_KEY_SERVICES=1` at install (`-RestoreKeyServices` on Windows)
-  already grants it ([the force-stop section](#accessibility-helper-enabled-but-the-remote-button-does-nothing)),
-  and an install without it takes the grant back, the one made by hand above included, so once the opt-in is
-  on, pass it on every reinstall.
+  like the helper having died. `build-and-install` already attempts to grant it on every install
+  ([the force-stop section](#accessibility-helper-enabled-but-the-remote-button-does-nothing)), so the grant
+  above is needed only after an install that could not give it.
 - `GuardRevival` is the listener the system re-binds once the process is gone, and firmware that kills
   third-party apps in standby takes the screen-on watch with it. The rebind is what re-arms it.
 
-While the opt-in is on, `dumpsys accessibility` naming no `com.gathin.tvhome/.HomeKeyService` during
-standby is the opt-in working, not a fault: wake the TV and read it again. Only that helper stands down;
+While the opt-in is on, `dumpsys accessibility` naming no
+`com.ownyourtv.launcher.community/com.gathin.tvhome.HomeKeyService` during standby is the opt-in working, not a fault: wake the TV and read it again. Only that helper stands down;
 `InputKeyService` keeps filtering, so the Input button still works.
 
 A power button that does nothing at all while the TV is **on**, with a long press opening the shutdown
@@ -1743,7 +1753,7 @@ dialog instead, is a different fault: [a TCL 43BP615 whose stock launcher switch
 
 A press on the remote's power button does nothing, and a long press brings up Android's shutdown
 confirmation instead of turning the set off, where the stock launcher switched it off on one press.
-Checked on a TCL 43BP615 (BeyondTV, Android 11, SDK 30, #1608) after an ordinary
+Checked on a TCL 43BP615 (BeyondTV, Android 11, SDK 30, [#1608](https://github.com/Gathin23/cleanyourtv/issues/1608)) after an ordinary
 `launcher/build-and-install.sh` with no key helper flags, and again with `HomeKeyService` bound through
 `settings put secure enabled_accessibility_services`: the dialog came up both times, so the helper is not
 what changes the key. The owner's reading is that the platform takes `KEYCODE_POWER` itself, in the
@@ -1754,8 +1764,10 @@ On this set the one-press power-off belonged to the firmware's own home screen a
 
 Nothing is broken: the install, the debloat and the key helper are not involved, and the shutdown dialog
 is Android's, so the TV still turns off from it. An owner who wants the one-press power-off back gets it by
-putting the stock launcher back — `tools/restore.sh <list> <stock launcher>` — and hands Home back to it
-at the same time.
+putting the stock launcher back, which hands Home back to it at the same time. After the install script alone,
+that is [After the install script alone](restore.md#after-the-install-script-alone-with-no-clean-up-list), not
+`tools/restore.sh`: with no clean-up list there is no record for it to replay. [restore.md](restore.md) covers the
+other ways the launcher was installed.
 
 ## The soundbar on ARC/eARC falls asleep and the TV does not wake it
 
@@ -1783,9 +1795,9 @@ VH2 and do nothing from an app: Android's system-audio setting, volume nudges, a
 service. What does work is an app that keeps Network debugging on and connects to the TV's own ADB on
 `127.0.0.1:5555` with its own key, which the TV asks to allow once, and runs only that one command when
 an app opens or media starts while no `TYPE_HDMI_ARC`/`TYPE_HDMI_EARC` output is listed. The
-[Sony BRAVIA Launcher](https://github.com/udeshvirk/sony-bravia-launcher) in [`SHOWCASE.md`](../SHOWCASE.md)
+[Sony BRAVIA Launcher](https://github.com/udeshvirk/sony-bravia-launcher)
 does this (`SoundbarWaker.java`). It is a trade-off: Network debugging stays on and the port is open on
-the home network, which the PROMPT's last step closes on purpose; on a set with `ro.adb.secure=0` an open port is a shell for anyone on the network, so only consider it where the TV asks to allow each new key. On Sony, an app can instead open the
+the home network, which the last step of an install closes on purpose; on a set with `ro.adb.secure=0` an open port is a shell for anyone on the network, so only consider it where the TV asks to allow each new key. On Sony, an app can instead open the
 Home Theatre Control panel (`com.sony.dtv.HomeTheatreControl`) for about half a second, which also
 wakes the soundbar and needs no ADB, at the cost of the panel flashing on screen.
 
@@ -1831,7 +1843,7 @@ The DualSense half has a known shape: Android 11 ships no key layout for it, so 
 (`BTN_GAMEPAD`, `BTN_EAST`, `BTN_C`, `BTN_NORTH`, ...). Cross is `BTN_EAST`, which `Generic.kl` maps to
 `BUTTON_B`, and an unhandled `BUTTON_B` falls back to Back. Moonlight has a scan-code remap for this layout
 (`isNonStandardDualShock4` in its `ControllerHandler`), but it did not take effect while the helper filtered keys,
-consistent with what `GamepadPassthrough` (#1118) describes: re-injected keys no longer read as the
+consistent with what `GamepadPassthrough` ([#1118](https://github.com/Gathin23/cleanyourtv/issues/1118)) describes: re-injected keys no longer read as the
 controller's own, so Moonlight could neither remap them nor tell the two controllers apart.
 
 `gamepad_passthrough` fixed both: Cross acts as A and the second controller joins as player 2. Set it in
@@ -1852,7 +1864,7 @@ is unaffected. A player also calls measurement and analytics domains, and a bloc
 the app's own error while the TV stays online. On a Master-G MGA3200 (`ATV R1`, `R1`, SCBC, Realtek,
 Android TV 9, `PTT1.201001.001`) with `dns.adguard-dns.com` in hostname mode, Max (`com.wbd.stream`)
 logged `ERR_CONNECTION_REFUSED` for its Braze and Conviva endpoints and stalled, while every other app
-played and Android's own connectivity check passed (#1060). Blocking `pixel.spotify.com` takes Spotify
+played and Android's own connectivity check passed ([#1060](https://github.com/Gathin23/cleanyourtv/issues/1060)). Blocking `pixel.spotify.com` takes Spotify
 off the Freebox Player POP (`examples/freebox-player-pop`) the same way. So when one app fails and the
 rest play, set the mode back before debugging the app, then try the same title once more - on the
 MGA3200 that cleared the errors:
@@ -1881,13 +1893,12 @@ down or unreachable, or — on a streaming box with no battery-backed clock afte
 with `auto_time` off) — the clock booted at the firmware build date (`Sat Aug 17 2024` on a Xiaomi TV
 Box S 2nd Gen, `MiTV-AFKR0`, `jaws`, Google TV 11, `RTT0.211222.001.772`), so DNS-over-TLS rejects the
 resolver's certificate as not yet valid while NTP cannot resolve its time server to fix the clock.
-Switching back to `opportunistic` and ensuring `auto_time` is `1` breaks the deadlock (`settings put global auto_time 1` after the command above). What the optional resolver does, and what it costs,
-is in the README's "Can it block ads inside apps too?".
+Switching back to `opportunistic` and ensuring `auto_time` is `1` breaks the deadlock (`settings put global auto_time 1` after the command above).
 
 When you report how an app does on your TV, say how far it got, because each step can fail on its
 own: installed, opened, usable with the physical remote, signed in, and played a title with sound.
 Reaching the login screen is not playback. Quote the app's full error code (Netflix's `UI-800-3`,
-for example) rather than "doesn't work", since that is what the app's own help pages look up (#1008).
+for example) rather than "doesn't work", since that is what the app's own help pages look up ([#1008](https://github.com/Gathin23/cleanyourtv/issues/1008)).
 
 ## Xiaomi CN firmware: Settings freezes or crashes after the debloat
 
@@ -2035,7 +2046,7 @@ Home - then never sees the TV's lookups, and its rules stop applying to the TV w
 Smart TV Pro (G05, Android 11, `AR2101`/`AR28`) behind such a router, with `dns.adguard-dns.com` in
 hostname mode, the TV got real addresses instead of the router's fake-IP range (198.18.0.0/15), so traffic
 the router would have sent through its tunnel went out directly: services that only work through that
-route broke or slowed down, and the resolver itself answered `127.0.0.1` for `api.themoviedb.org` (#1385).
+route broke or slowed down, and the resolver itself answered `127.0.0.1` for `api.themoviedb.org` ([#1385](https://github.com/Gathin23/cleanyourtv/issues/1385)).
 
 To tell, compare the address the TV gets with the router's answer for the same host:
 
@@ -2045,8 +2056,7 @@ nslookup <host> <router ip>           # on the computer: what the router answers
 ```
 
 A fake-IP or other router-made answer next to a real address on the TV means Private DNS is going around
-the router. Then either set the mode back, so the TV asks the router again, and block ads on the router
-instead (most of these setups can):
+the router. Then either set the mode back, so the TV asks the router again:
 
 ```sh
 tools/tv.py 'settings put global private_dns_mode opportunistic'
@@ -2063,7 +2073,7 @@ the TV itself it can fail validation there while Wi-Fi still reports it valid. S
 `dns.adguard-dns.com` in hostname mode broke every name lookup within seconds. `ping youtube.com` and
 `ping dns.adguard-dns.com` both answered `unknown host`, `ping 1.1.1.1` still worked, and
 `dumpsys connectivity` showed the Wi-Fi network `VALIDATED` with `UsePrivateDns: true`, the VPN network with
-`DnsAddresses: [100.100.100.100, ...]`, `UsePrivateDns: true` and `lastValidated{false}` (#3130). The
+`DnsAddresses: [100.100.100.100, ...]`, `UsePrivateDns: true` and `lastValidated{false}` ([#3130](https://github.com/Gathin23/cleanyourtv/issues/3130)). The
 lookups go to the VPN's own resolver, and DNS-over-TLS to that specifier through it did not validate. ADB
 kept working throughout, since it is an IP connection and needs no lookup, so the undo below can be sent
 over the same session.
@@ -2074,9 +2084,8 @@ Check for a running VPN before switching Private DNS on:
 tools/tv.py 'dumpsys connectivity' | grep 'type: VPN'
 ```
 
-A `NetworkAgentInfo` line there means one is up: leave Private DNS off on that set, and filter ads on the
-router or in the VPN's own DNS settings instead. If it is already on, this puts lookups back within a few
-seconds:
+A `NetworkAgentInfo` line there means one is up: leave Private DNS off on that set. If it is already on, this
+puts lookups back within a few seconds:
 
 ```sh
 tools/tv.py 'settings put global private_dns_mode opportunistic'
@@ -2112,8 +2121,8 @@ tools/tv.py 'settings put global private_dns_mode opportunistic'
 
 On that set the first restart put the clock right; Android's own internet check, which had failed on the old
 date, passed only after a second one. Hostname mode was left off there afterwards, since the next power cut
-would start the loop again, and ad blocking on the router is not affected by the TV's clock. Not checked:
-other brands' time services, and whether a TV whose `auto_time` is on gets out of the loop by itself.
+would start the loop again. Not checked: other brands' time services, and whether a TV whose `auto_time` is on
+gets out of the loop by itself.
 
 ## An app that runs a local VPN is on until the next boot, then gone
 
@@ -2127,7 +2136,7 @@ receiver had returned and handed the loading to a thread, no foreground service 
 the process was an empty cached one, and this firmware keeps very few of those:
 `tools/tv.py 'dumpsys activity settings' | grep CUR_MAX` prints `CUR_MAX_CACHED_PROCESSES=8` and
 `CUR_MAX_EMPTY_PROCESSES=4`. The first boot services push it out before it reaches the VPN. Any such app that
-loads slowly on a small TV can hit this; Private DNS (the README's option) is not affected by that
+loads slowly on a small TV can hit this; Private DNS is not affected by that
 eviction, since the system resolver does the work - but while the app is up, the specifier applies to its
 VPN network as well, which is
 [the failure above](#a-vpn-app-on-the-tv-makes-strict-private-dns-fail-every-lookup).

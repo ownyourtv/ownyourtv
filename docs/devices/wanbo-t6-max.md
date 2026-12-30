@@ -1,5 +1,7 @@
 # Wanbo T6 Max: single-session launcher and package notes
 
+> From CleanYourTV's community notes (MIT), written for its launcher: where this page names `com.gathin.tvhome` as an app, it means that launcher, not OwnYourTV.
+
 Observed on one projector in a single session, not several days of ordinary use.
 This is a device report, **not a validated debloat list** for this model or other
 Wanbo firmware. The Wanbo X5 Pro example uses a different Google TV platform;

@@ -36,9 +36,16 @@ SRC_RE = re.compile(r'\bsrc="([^"]*)"')
 # out of the file, so the page cannot drift from the checker.
 MAX_WIDTH = 1920
 
-# Keys from before screenshots were required. This list only shrinks: once a key has a row in
+# OwnYourTV: keys whose screenshot was taken out because its origin could not be shown. They may have none until
+# somebody takes a new one; then the key gets its row back and leaves this list.
+PICTURE_REMOVED = {
+    "clock_wallpaper", "clock_wallpaper_dim", "dock_band_all", "gamepad_passthrough", "glow_snap", "header_white",
+    "power_on_home_always", "show_greeting", "single_row",
+}
+
+# Keys from before screenshots were required, and the ones above. This list only shrinks: once a key has a row in
 # docs/switches.md, take it off here.
-SCREENSHOT_WANTED = {
+SCREENSHOT_WANTED = PICTURE_REMOVED | {
     "accent_color", "advanced_effects", "always_show_names", "ambient_glow", "animations",
     "app_banners", "app_glow", "app_keys", "app_labels", "app_library", "app_library_selection",
     "background_color", "boot_to_live_tv", "cinematic_art", "cinematic_dots", "cinematic_home",
@@ -47,7 +54,7 @@ SCREENSHOT_WANTED = {
     "focus_overshoot", "glow_style", "greeting", "greeting_name", "handle_view_inputs", "hidden_apps",
     "icon_only_buttons", "icon_only_inputs", "input_action", "input_key_keycodes", "input_sources",
     "input_uri_scheme", "key_filter", "launch_actions", "launcher_settings_button", "library_apps",
-    "library_button", "live_tv_action", "lunar_utc_offset", "live_tv_input_id", "live_tv_package", "module_cards",
+    "library_button", "live_tv_action", "live_tv_input_id", "live_tv_package", "module_cards",
     "race_calendar", "reduced_motion", "reorder_button", "restore_key_services", "rows_below_dock",
     "settings_fallback_components", "settings_key_keycodes", "settings_key_scancodes", "shamsi_date",
     "show_home_settings_shortcut", "show_inputs_pill", "show_network_pill", "show_stats",

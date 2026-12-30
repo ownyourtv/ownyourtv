@@ -12,8 +12,9 @@
 # run stopped before the theme was up and nothing was sent - the command line is not one theme folder or
 # --reset (a word that starts with a dash is not a folder name, -h and --help included), the folder has no
 # config.json or one the launcher would drop, a wallpaper name b64push.py refuses, TV_HOST is unset or empty,
-# the checkout has no tools/venv, or tv.py could not reach the TV before the first file went out (its own
-# message says which). 1 is a run that reached the push, so a theme this script cannot read before it sends
+# the checkout has no tools/venv, tv.py could not reach the TV before the first file went out (its own
+# message says which), or it cannot be told which OwnYourTV on the TV is meant (tools/launcher_package.py).
+# 1 is a run that reached the push, so a theme this script cannot read before it sends
 # anything is not one: it answers 2 with the sentence every one of those refusals ends with.
 set -euo pipefail
 THEME_ARG="${1:-}"
@@ -77,8 +78,16 @@ PY=venv/bin/python
 [ -x "$PY" ] || { echo "run: python3 -m venv tools/venv && tools/venv/bin/pip install -r tools/requirements.txt." \
   "Nothing was sent to the TV." >&2; exit 2; }
 export MSYS_NO_PATHCONV=1
-PKG=com.gathin.tvhome
-DIR=/sdcard/Android/data/$PKG/files
+# OwnYourTV: the application ID of the OwnYourTV on the TV (the files dir and the provider authority use it), not
+# the Java package: tools/launcher_package.py says which (LAUNCHER_PKG names it outright, and with neither app
+# installed it is the official one, as before). It is asked once, after the checks below and before the first
+# file goes out, and handed to theme_restart.py in LAUNCHER_PKG, so the push and the restart address the same app.
+launcher_on_tv() {
+  PKG=$("$PY" -I launcher_package.py) && [ -n "$PKG" ] || { echo "Nothing was sent to the TV." >&2; exit 2; }
+  export LAUNCHER_PKG=$PKG
+  DIR=/sdcard/Android/data/$PKG/files
+  URI=content://$PKG.theme
+}
 # A unique marker lets the launcher clear on-TV layout/motion choices after every theme push,
 # including a push of identical config.json bytes and --reset.
 REVISION="$("$PY" -I -c 'import uuid; print(uuid.uuid4().hex)')"
@@ -92,8 +101,8 @@ tv() { "$PY" -I tv.py "$@"; }
 # but the file it creates belongs to the shell (uid 2000) and the launcher then gets EACCES opening it, which
 # silently ignores the theme whenever the file did not exist yet - a fresh install, or after a reinstall.
 # A provider write creates the file as the launcher, and it cannot truncate a file the shell owns either, so
-# remove our copy first. cp stays as the fallback for firmware without the provider.
-URI=content://$PKG.theme
+# remove our copy first. cp stays as the fallback for firmware without the provider. URI, the provider's
+# address, is set in launcher_on_tv above.
 TMP=/data/local/tmp/cyt-theme
 # A file's staging path; wallpapers/a.jpg is staged as $TMP-wallpapers-a.jpg.
 stage() { echo "$TMP-${1//\//-}"; }
@@ -110,8 +119,9 @@ del() { echo "rm -f $DIR/$1 2>/dev/null; content delete --uri $URI/$1 2>/dev/nul
 # The collection a theme can push. A push empties it before writing the theme's own pictures, and --reset has to
 # empty it too: the launcher's wallpaper picker (LauncherSettingsActivity.showWallpaperPicker) lists that folder
 # itself, and an on-TV pick of one of its pictures is read back from it (WallpaperRotation.chosen), so a reset
-# that left the pictures behind still shows the theme it just removed. Both paths use this one string.
-CLEAR_WALLPAPERS="rm -f $DIR/wallpapers/*.[jJ][pP][gG] $DIR/wallpapers/*.[jJ][pP][eE][gG] $DIR/wallpapers/*.[pP][nN][gG] $DIR/wallpapers/*.[wW][eE][bB][pP] 2>/dev/null; content delete --uri $URI/wallpapers 2>/dev/null"
+# that left the pictures behind still shows the theme it just removed. Both paths use this one string, made like
+# put() and del() when it is used, once launcher_on_tv has named the app.
+clear_wallpapers() { echo "rm -f $DIR/wallpapers/*.[jJ][pP][gG] $DIR/wallpapers/*.[jJ][pP][eE][gG] $DIR/wallpapers/*.[pP][nN][gG] $DIR/wallpapers/*.[wW][eE][bB][pP] 2>/dev/null; content delete --uri $URI/wallpapers 2>/dev/null"; }
 
 # Both paths end with the same restart, and both are past the point where the TV was written to. The helper's
 # own 2 ("the TV did not answer, so nothing was asked of it") describes the restart alone: on this side of the
@@ -131,7 +141,8 @@ restart_home() {
 }
 
 if [ "${1:-}" = --reset ]; then
-  tv "mkdir -p $DIR 2>/dev/null; $(del config.json); $(del wallpaper.jpg); $(del wallpapers/captions.txt); $CLEAR_WALLPAPERS; printf '%s' '$REVISION' > $TMP-theme_revision; $(put theme_revision)" >/dev/null
+  launcher_on_tv
+  tv "mkdir -p $DIR 2>/dev/null; $(del config.json); $(del wallpaper.jpg); $(del wallpapers/captions.txt); $(clear_wallpapers); printf '%s' '$REVISION' > $TMP-theme_revision; $(put theme_revision)" >/dev/null
   restart_home "the theme was removed"
   echo reset
   exit 0
@@ -186,6 +197,7 @@ if [ -d "$THEME/wallpapers" ]; then
   done
 fi
 
+launcher_on_tv
 tv "mkdir -p $DIR" >/dev/null 2>&1 || true
 tv --push "$THEME/config.json" "$TMP-config.json" >/dev/null
 tv "$(put config.json)"
@@ -195,7 +207,7 @@ if [ -f "$THEME/wallpaper.jpg" ]; then
 else
   tv "$(del wallpaper.jpg)" >/dev/null
 fi
-tv "$CLEAR_WALLPAPERS" >/dev/null
+tv "$(clear_wallpapers)" >/dev/null
 for NAME in $NAMES; do
   "$PY" -I b64push.py "$THEME/wallpapers/$NAME" "$(stage "wallpapers/$NAME")"
   tv "$(put "wallpapers/$NAME")" >/dev/null

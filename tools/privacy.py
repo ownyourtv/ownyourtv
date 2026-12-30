@@ -169,7 +169,7 @@ def connect():
         # keeps for "it reached the TV and then failed", which is what a wrapper around it reads, and
         # what the owner reads when the audit was never run. Written here, so catching the exit does
         # not hide the text; 2 is the status the docstring already gives a run that never got as far
-        # as the TV. theme_restart.py (#2763), recovery.py (#2767) and manage.py (#2692) answer the
+        # as the TV. theme_restart.py (#2763) and recovery.py (#2767) answer the
         # same import-time exits the same way. A module that exits 0 answered the call itself, and
         # that status stands.
         if not exit_request.code:
@@ -378,7 +378,7 @@ def list_lines(result, include_low, name):
     if not keep:
         raise SystemExit("nothing to write: every package this list would name is already disabled "
                          "on the TV. Run the audit again to read them.")
-    # The file outlives this run and may be shared (docs/workflows/tv-list.md), so the header uses
+    # The file outlives this run and may be shared, so the header uses
     # the placeholder every list uses rather than the TV's address.
     lines = [
         "# Privacy audit written by tools/privacy.py.",
