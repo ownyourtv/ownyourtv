@@ -304,7 +304,7 @@ class PermissionReportTest(InstallCase):
                 self.assertMarkers(said, [p for p in ALL if p != name])
                 self.assertNotIn("WARNING", said)
                 self.assertIn("Not every permission was given; trying the missing ones once more.", said)
-                again = (f"appops set {OFFICIAL} {name} allow" if name == INSTALL
+                again = (f"appops set {OFFICIAL} {name} allow; appops write-settings >/dev/null 2>&1" if name == INSTALL
                          else f"pm grant {OFFICIAL} android.permission.{name}")
                 tail = state["commands"][-3:]
                 self.assertEqual(tail[1], again, "only the missing one is given again")

@@ -137,7 +137,7 @@ if ($LASTEXITCODE -ne 0 -or $start -notmatch '(?m)^Status: ok\s*$' -or $start -m
     "pm grant $launcherPkg android.permission.ACCESS_FINE_LOCATION 2>/dev/null && echo location-granted",
     # OwnYourTV: "install unknown apps" allowed for the launcher, so that it may install its own updates without
     # asking (Android 12+; contract section 8).
-    "appops set $launcherPkg REQUEST_INSTALL_PACKAGES allow 2>/dev/null && echo install-allowed",
+    "appops set $launcherPkg REQUEST_INSTALL_PACKAGES allow 2>/dev/null && echo install-allowed; appops write-settings >/dev/null 2>&1",
     "cmd package compile -m speed -f $launcherPkg",
     $disableStock,
     "cmd package set-home-activity --user 0 $launcherHome"
@@ -247,7 +247,7 @@ function Get-PermissionState([string]$Answer, [string]$Name) {
 $permissions = @('ACCESS_FINE_LOCATION', 'REQUEST_INSTALL_PACKAGES', 'WRITE_SECURE_SETTINGS')
 $first = Read-Permissions
 $again = @($permissions | Where-Object { (Get-PermissionState $first $_) -eq 'missing' } | ForEach-Object {
-    if ($_ -eq 'REQUEST_INSTALL_PACKAGES') { "appops set $launcherPkg $_ allow" } else { "pm grant $launcherPkg android.permission.$_" }
+    if ($_ -eq 'REQUEST_INSTALL_PACKAGES') { "appops set $launcherPkg $_ allow; appops write-settings >/dev/null 2>&1" } else { "pm grant $launcherPkg android.permission.$_" }
 })
 # A missing one is given once more, with the TV's own reason on screen when it refuses, and read again.
 $second = ''

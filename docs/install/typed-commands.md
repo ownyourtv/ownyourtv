@@ -236,7 +236,13 @@ Start-Sleep -Seconds 15
 
 What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Restart the TV (Settings > System > Restart, or its power menu).
+Restart the TV from the computer:
+
+```powershell
+adb reboot
+```
+
+The TV comes back on its own Home for the moment. If it does not restart, use the remote: Settings > System > Restart.
 
 One minute after Home is back, connect again and look (with Wireless debugging: switch it on again if it is off, and put its new port behind `reconnect`):
 
@@ -274,13 +280,13 @@ Switch the stock launcher off:
 
 ```powershell
 Add-Content $undo $stock
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $stock; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; appops write-settings >/dev/null 2>&1; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $stock; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 OwnYourTV already Home (nothing is switched off):
 
 ```powershell
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; appops write-settings >/dev/null 2>&1; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 What you should see: `location-asked`, `install-asked`, `secure-settings-asked`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
@@ -301,6 +307,7 @@ If not: ask once more (asking again for one that OwnYourTV already has changes n
 adb shell pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS
 adb shell appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow
+adb shell appops write-settings
 ```
 
 If one is still missing, note which, and go on. Without the first, OwnYourTV cannot show the name of your Wi-Fi network. Without the second, there is no sponsored screensaver, and OwnYourTV cannot switch its remote-button helpers back on. Without the third, the TV asks you before OwnYourTV installs an update.
@@ -349,7 +356,13 @@ adb shell settings get global boot_count
 
 What you should see: a number: note it.
 
-Restart the TV from its power menu. OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
+Restart the TV once more, from the computer:
+
+```powershell
+adb reboot
+```
+
+OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
 
 ```powershell
 reconnect
@@ -603,7 +616,13 @@ sleep 15
 
 What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Restart the TV (Settings > System > Restart, or its power menu).
+Restart the TV from the computer:
+
+```bash
+adb reboot
+```
+
+The TV comes back on its own Home for the moment. If it does not restart, use the remote: Settings > System > Restart.
 
 One minute after Home is back, connect again and look (with Wireless debugging: switch it on again if it is off, and put its new port behind `reconnect`):
 
@@ -641,13 +660,13 @@ Switch the stock launcher off:
 
 ```bash
 echo "$STOCK" >> "$UNDO"
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $STOCK; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; appops write-settings >/dev/null 2>&1; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $STOCK; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 OwnYourTV already Home (nothing is switched off):
 
 ```bash
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; appops write-settings >/dev/null 2>&1; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 What you should see: `location-asked`, `install-asked`, `secure-settings-asked`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
@@ -668,6 +687,7 @@ If not: ask once more (asking again for one that OwnYourTV already has changes n
 adb shell pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS
 adb shell appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow
+adb shell appops write-settings
 ```
 
 If one is still missing, note which, and go on. Without the first, OwnYourTV cannot show the name of your Wi-Fi network. Without the second, there is no sponsored screensaver, and OwnYourTV cannot switch its remote-button helpers back on. Without the third, the TV asks you before OwnYourTV installs an update.
@@ -716,7 +736,13 @@ adb shell settings get global boot_count
 
 What you should see: a number: note it.
 
-Restart the TV from its power menu. OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
+Restart the TV once more, from the computer:
+
+```bash
+adb reboot
+```
+
+OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
 
 ```bash
 reconnect
@@ -970,7 +996,13 @@ sleep 15
 
 What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Restart the TV (Settings > System > Restart, or its power menu).
+Restart the TV from the computer:
+
+```bash
+adb reboot
+```
+
+The TV comes back on its own Home for the moment. If it does not restart, use the remote: Settings > System > Restart.
 
 One minute after Home is back, connect again and look (with Wireless debugging: switch it on again if it is off, and put its new port behind `reconnect`):
 
@@ -1008,13 +1040,13 @@ Switch the stock launcher off:
 
 ```bash
 echo "$STOCK" >> "$UNDO"
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $STOCK; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; appops write-settings >/dev/null 2>&1; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $STOCK; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 OwnYourTV already Home (nothing is switched off):
 
 ```bash
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; appops write-settings >/dev/null 2>&1; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 What you should see: `location-asked`, `install-asked`, `secure-settings-asked`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
@@ -1035,6 +1067,7 @@ If not: ask once more (asking again for one that OwnYourTV already has changes n
 adb shell pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS
 adb shell appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow
+adb shell appops write-settings
 ```
 
 If one is still missing, note which, and go on. Without the first, OwnYourTV cannot show the name of your Wi-Fi network. Without the second, there is no sponsored screensaver, and OwnYourTV cannot switch its remote-button helpers back on. Without the third, the TV asks you before OwnYourTV installs an update.
@@ -1083,7 +1116,13 @@ adb shell settings get global boot_count
 
 What you should see: a number: note it.
 
-Restart the TV from its power menu. OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
+Restart the TV once more, from the computer:
+
+```bash
+adb reboot
+```
+
+OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
 
 ```bash
 reconnect

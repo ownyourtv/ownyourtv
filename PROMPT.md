@@ -116,8 +116,8 @@ d. The setup wizard, on Google TV. If the Home list contains `com.google.android
 e. Write a new `ownyourtv-undo-DATE-TIME.txt` beside the state file using the same timestamp. List only packages you are about to switch off, one per line, stock launcher first and then the setup wizard if needed. If OwnYourTV was already Home, leave the new record empty until step 6. Tell me its path.
 f. First, only when d says that the setup wizard has to be switched off, or needs the restart check: some TVs switch it on again at every start, and with the stock launcher off the screen would then stay black. So the wizard goes first, alone, and the TV shows that it stays off while the stock launcher is still on:
    - Read `settings get global boot_count`. Ask me, then: `pm disable-user --user 0 com.google.android.tungsten.setupwraith` (not when it is off already). `pm list packages -d --user 0` must list it now; if not, stop.
-   - Wait 15 seconds: Android writes package changes to storage a few seconds later. Ask me to press Home. If I see a black screen or the setup wizard, do not restart the TV: do h.
-   - Ask me to restart the TV (Settings > System > Restart, or its power menu). Then reconnect as the rules say. `boot_count` must be higher than before: if not, the TV did not really restart, and I try again.
+   - Wait 15 seconds: Android writes package changes to storage a few seconds later. Then press Home yourself (`input keyevent KEYCODE_HOME`), wait 3 seconds and read `dumpsys activity activities | grep -m 1 -E 'topResumedActivity|mResumedActivity'`. It must name STOCK_LAUNCHER. If it names the setup wizard or anything else, never restart the TV: do h.
+   - Tell me that the TV restarts now by itself, that it comes back on its own Home for the moment, and that I need not touch anything. Restart it yourself with `adb reboot`, then reconnect as the rules say and go straight on. `boot_count` must be higher than before: if not, ask me to restart the TV with the remote (Settings > System > Restart).
    - One minute after Home is back, read `pm list packages -d --user 0`. If the setup wizard is not in it, this TV switches it on again at every start: if the Home query does not name STOCK_LAUNCHER any more, do h; otherwise stop. Tell me that OwnYourTV cannot be the Home screen of this TV and that its own Home is as it was. Go to step 7.
    - Then do c once more, closing it again included.
    Then, on every TV, also one without a setup wizard and one where OwnYourTV is already Home: read the Home query and `pm list packages -d --user 0` once more, right before you switch anything off, because both can have changed since a, above all over a restart.
@@ -126,13 +126,13 @@ f. First, only when d says that the setup wizard has to be switched off, or need
    - It names anything else: do h.
    Then ask me, and send these as one `adb shell` call, in this order (one per line, or joined with `;`):
    pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked
-   appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked
+   appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; appops write-settings >/dev/null 2>&1; echo install-asked
    pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked
    cmd package compile -m speed -f com.ownyourtv.launcher
    pm disable-user --user 0 STOCK_LAUNCHER   (not when OwnYourTV was already Home)
    cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity
    When you ask, tell me what the third line gives: `WRITE_SECURE_SETTINGS` lets OwnYourTV change every secure and global setting of the TV. OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
-   The first three lines only ask: Android can refuse without a word. So read what the TV really gave. This is the permission check:
+   (`appops write-settings` makes Android save the second one at once: otherwise a restart can lose it.) The first three lines only ask: Android can refuse without a word. So read what the TV really gave. This is the permission check:
    dumpsys package com.ownyourtv.launcher | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'
    dumpsys package com.ownyourtv.launcher | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'
    appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
@@ -161,7 +161,7 @@ h. If a check in g fails, a step above sends you here, or the TV cannot be reach
 7. Restart once more, then switch debugging off
 - If OwnYourTV does not become the Home screen of this TV (you stopped in step 5), leave out the restart and the check after it: begin with the wait of 15 seconds, then go to "Tell me that you are about to switch debugging off".
 - Wait 15 seconds after the last change: Android writes package changes to storage a few seconds later. Read `settings get global boot_count`.
-- Ask me to restart the TV once from its power menu and to tell you whether OwnYourTV comes up as Home. Reconnect as the rules say; `boot_count` must be higher than before.
+- Check that OwnYourTV is on the screen, as in step 5 f, then tell me that the TV restarts once more by itself and comes back on OwnYourTV. Restart it yourself with `adb reboot`, reconnect as the rules say, and go straight on; `boot_count` must be higher than before. If it is not, ask me to restart the TV with the remote.
 - Check that all of it held: the Home query's last line starts with `com.ownyourtv.launcher/`; every package in the undo record is still in `pm list packages -d --user 0`; and the permission check of step 5 f. If OwnYourTV is not Home, or the stock launcher or the setup wizard is on again, do step 5 h. If another app is on again, tell me which. If a permission is gone, give it once more, check it, and wait 15 seconds.
 - Tell me that you are about to switch debugging off and cannot reach the TV after that. The rule about reconnecting ends here.
 - Read `settings get global adb_wifi_enabled`. Then, in one TV command: `settings put global adb_wifi_enabled 0; settings put global adb_enabled 0` (leave out the first part if the answer was not 1).

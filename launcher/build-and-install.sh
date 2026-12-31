@@ -213,7 +213,7 @@ fi
 # really gave is read back at the end.
 printf '%s\n' \
   "pm grant $LAUNCHER_PKG android.permission.ACCESS_FINE_LOCATION 2>/dev/null && echo location-granted" \
-  "appops set $LAUNCHER_PKG REQUEST_INSTALL_PACKAGES allow 2>/dev/null && echo install-allowed" \
+  "appops set $LAUNCHER_PKG REQUEST_INSTALL_PACKAGES allow 2>/dev/null && echo install-allowed; appops write-settings >/dev/null 2>&1" \
   "cmd package compile -m speed -f $LAUNCHER_PKG" \
   "$DISABLE_STOCK" \
   "cmd package set-home-activity --user 0 $LAUNCHER_HOME" \
@@ -356,7 +356,7 @@ AGAIN=""
 for p in $PERMISSIONS; do
   if [ "$(permission_state "$FIRST" "$p")" = missing ]; then
     case "$p" in
-      REQUEST_INSTALL_PACKAGES) AGAIN="${AGAIN}appops set $LAUNCHER_PKG $p allow"$'\n' ;;
+      REQUEST_INSTALL_PACKAGES) AGAIN="${AGAIN}appops set $LAUNCHER_PKG $p allow; appops write-settings >/dev/null 2>&1"$'\n' ;;
       *) AGAIN="${AGAIN}pm grant $LAUNCHER_PKG android.permission.$p"$'\n' ;;
     esac
   fi

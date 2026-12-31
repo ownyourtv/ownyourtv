@@ -245,7 +245,7 @@ class OneInstallerTest(unittest.TestCase):
         step = prompt_step(block(PROMPT, "prompt", "install"), 5)
         self.assertIn("when OwnYourTV is already Home, or the setup wizard is off, do h; otherwise stop: nothing has been "
                       "switched off", step)
-        self.assertIn("a black screen or the setup wizard, do not restart the TV: do h", step)
+        self.assertIn("It must name STOCK_LAUNCHER. If it names the setup wizard or anything else, never restart the TV: do h", step)
         put_back = 'run the put-back commands below, from "Then put the stock Home back", and stop'
         for name in TYPED_ROUTES:
             with self.subTest(typed=name):
@@ -271,11 +271,12 @@ class RestartTest(unittest.TestCase):
                       "whether the TV is on", "USB debugging is still on", "read you the new port", "stop and tell me"):
             self.assertIn(words, rule)
         # Every restart the prompt asks for goes on by that rule, and only a higher boot count is a restart.
-        asked = [m.start() for m in re.finditer(r"Ask me to restart the TV", install)]
-        self.assertEqual(2, len(asked))
+        asked = [m.start() for m in re.finditer(r"Restart it yourself with `adb reboot`", install)]
+        self.assertEqual(2, len(asked), "the computer restarts the TV; the person is asked only when that fails")
         for at in asked:
             self.assertRegex(install[at:at + 260], r"[Rr]econnect as the rules say")
             self.assertIn("`boot_count` must be higher than before", install[at:at + 260])
+            self.assertRegex(install[at:at + 400], r"ask me to restart the TV with the remote")
 
     def test_the_typed_routes_name_the_bounds_and_what_to_look_at(self):
         for name in TYPED_ROUTES:
@@ -347,7 +348,7 @@ class RestartTest(unittest.TestCase):
     def test_the_last_restart_comes_before_debugging_goes_off(self):
         # Afterwards the computer cannot reach the TV, so what has to hold over a restart is looked at first.
         step = prompt_step(block(PROMPT, "prompt", "install"), 7)
-        order = ["leave out the restart", "Wait 15 seconds after the last change", "Ask me to restart the TV once",
+        order = ["leave out the restart", "Wait 15 seconds after the last change", "the TV restarts once more by itself",
                  "every package in the undo record", "the permission check of step 5 f", DEBUGGING_OFF,
                  "connection was refused shows the port is closed",
                  "the next time I restart the TV, that debugging is still off"]
@@ -358,7 +359,7 @@ class RestartTest(unittest.TestCase):
                 step = body[body.index("### 7."):]
                 wait = "Start-Sleep -Seconds 15" if name == "windows" else "sleep 15"
                 undo = "Get-Content $undo" if name == "windows" else 'cat "$UNDO"'
-                order = ["leave out the restart", wait, "Restart the TV from its power menu", "\nreconnect\n", undo,
+                order = ["leave out the restart", wait, "Restart the TV once more, from the computer", "\nreconnect\n", undo,
                          "adb shell pm list packages -d --user 0", permission_check()[0], "\n**Switch debugging off.**",
                          DEBUGGING_OFF, "refuses connections", "The next time you restart the TV"]
                 self.assertEqual(sorted(order, key=step.index), order)
@@ -390,7 +391,7 @@ class PermissionCheckTest(unittest.TestCase):
                     self.assertEqual(2, len(found), command)
                     self.assertLess(body.rindex("echo secure-settings-asked"), found[0])
                     self.assertLess(found[0], body.index("### 6."))
-                    self.assertLess(body.index("Restart the TV from its power menu"), found[1])
+                    self.assertLess(body.index("Restart the TV once more, from the computer"), found[1])
                     self.assertLess(found[1], body.index(DEBUGGING_OFF))
 
     def test_a_missing_one_is_asked_for_once_more_and_named(self):
@@ -406,7 +407,8 @@ class PermissionCheckTest(unittest.TestCase):
                 if name != "prompt":
                     self.assertIn("adb shell pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION\n"
                                   f"adb shell {SECURE_GRANT}\n"
-                                  "adb shell appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow",
+                                  "adb shell appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow\n"
+                                  "adb shell appops write-settings",
                                   code_blocks(body))
 
     # What `dumpsys package` answers on a TV with a second Android user: only the first user's permissions count.
@@ -630,8 +632,8 @@ class ScriptsAgreeTest(unittest.TestCase):
         # Some TVs switch it on again at every start; with the stock launcher off the screen then stays black. So it goes
         # alone, the TV restarts while the computer can still reach it, and only then does the stock launcher go.
         wizard = f"pm disable-user --user 0 {SETUP}"
-        routes = [(block(PROMPT, "prompt", "install"), "pm disable-user --user 0 STOCK_LAUNCHER", "restart the TV")]
-        routes += [(block(TYPED, "typed", name), "pm disable-user --user 0 " + stock, "Restart the TV (")
+        routes = [(block(PROMPT, "prompt", "install"), "pm disable-user --user 0 STOCK_LAUNCHER", "adb reboot")]
+        routes += [(block(TYPED, "typed", name), "pm disable-user --user 0 " + stock, "adb reboot")
                    for name, stock in (("windows", "$stock"), ("macos", "$STOCK"), ("linux", "$STOCK"))]
         for body, stock_off, restart in routes:
             with self.subTest(stock_off=stock_off):
