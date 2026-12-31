@@ -69,9 +69,10 @@ They hold for any real TV, whichever route you follow:
   the person asks to keep it; authorisations revoked. Wireless debugging has its own port
   (`adb mdns services` lists it as `_adb-tls-connect._tcp`): check it with
   `tools/adb-closed.py <tv ip> <port>` straight after switching it off, before the reboot, as it takes
-  a new port each start. Then reboot: `tools/adb-closed.py <tv ip>` must report 5555 closed, with
-  Wireless debugging still off. If 5555 still answers with USB debugging kept on, switch that off too.
-  Only the tool's "closed" counts. Port 5555 is plaintext.
+  a new port each start. Then reboot (the install prompt does that before this step):
+  `tools/adb-closed.py <tv ip>` must report 5555 closed, with Wireless debugging still off. If 5555 still
+  answers with USB debugging kept on, switch that off too. Only the tool's "closed" counts. Port 5555 is
+  plaintext.
 - **Stop and say so** when the TV refuses: `pm disable-user` refused for every package, a sideload that
   fails verification, or an SDK below the launcher's `minSdk` 26. Do not retry in a loop, do not lower
   `minSdk`, and do not install an APK from anywhere but `ownyourtv.com` or this repo's own build.

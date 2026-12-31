@@ -26,7 +26,7 @@ OwnYourTV works on Android TV and Google TV, with Android 8.0 or newer. It does 
 2. Select Build seven times (on Google TV it is called Android TV OS build), until the TV says you are a developer.
 3. Go back and open Developer options (under Device Preferences, or under System on Google TV). Switch on USB debugging. If there is also a Network debugging or ADB debugging switch, switch that on too.
 4. Note the TV's IP address: Settings > Network & Internet, then the network the TV is on.
-5. Keep the remote at hand. The first time the computer connects, the TV asks "Allow USB debugging?": choose Allow.
+5. Keep the remote at hand. The first time the computer connects, the TV asks "Allow USB debugging?": tick "Always allow from this computer" and choose Allow, because the TV restarts during the install.
 
 Some TVs on Android 11 and newer open no network port with these switches. They have Wireless debugging instead, under Developer options; the steps below say when to use it.
 <!-- typed:tv:end -->
@@ -149,24 +149,65 @@ If not: put the saved values back, with the line from the state file in place of
 
 ### 5. Make OwnYourTV the Home screen
 
-The order matters: Android forgets which app is Home when the set of possible Home apps changes. First find the TV's stock launcher:
+The order matters: Android forgets which app is Home when the set of possible Home apps changes.
+
+**Reconnecting.** The TV may have to restart in this step, and it restarts in step 7. This block gives you the command `reconnect`: it tries every ten seconds, for up to two minutes, to reach the TV again. Paste it now; it does nothing until you type `reconnect`:
+
+```powershell
+function reconnect($port = 5555) {
+  adb disconnect
+  $until = (Get-Date).AddMinutes(2)
+  while ((Get-Date) -lt $until) {
+    adb connect "${tv}:$port"
+    if ((adb -s "${tv}:$port" get-state 2>$null) -eq 'device') { adb devices; return }
+    Start-Sleep -Seconds 10
+  }
+  'NOT CONNECTED'
+}
+```
+
+What you should see each time you run `reconnect`: a list with the TV's address followed by `device`.
+If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers.
+
+**If the TV restarts without your asking, or the connection drops,** during this step, change nothing yet (after the restart that this page asks for, simply go on). Reconnect and look at how the TV is:
+
+```powershell
+reconnect
+adb shell settings get global boot_count
+adb shell $homeQuery
+adb shell pm list packages -d --user 0
+```
+
+What you should see: the number of times the TV has started, who is Home, and the apps that are switched off. If you had started the put-back commands, finish them. If you chose Continue on OwnYourTV's own screen "Make OwnYourTV your home screen", now or on an earlier day, open OwnYourTV on the TV, let that setup finish with debugging left on, and run the block again. Then go on by what is in the last list:
+
+- Neither your stock launcher nor the setup wizard (`com.google.android.tungsten.setupwraith`): go on at "The start check".
+- The setup wizard, but not your stock launcher: if you switched the wizard off yourself in "The restart check", and the TV's number of starts is higher than the one you noted there, the restart is done: go on at "One minute after Home is back". Otherwise do "The restart check".
+- Your stock launcher, and the last line about Home starts with `com.ownyourtv.launcher/`: switch nothing else off. Run the "OwnYourTV already Home" block, then the permission check and the Home check.
+- Anything else: run the put-back commands below.
+
+An app that is in this list, and under `pm list packages -e` in your state file, belongs in the undo record, whoever switched it off. If it is not there yet, add it: `Add-Content $undo 'NAME'`.
+
+Now find the TV's stock launcher:
 
 ```powershell
 adb shell $homeQuery
 ```
 
 What you should see: a last line that starts with one of `com.google.android.tvlauncher/`, `com.google.android.apps.tv.launcherx/`, `com.google.android.leanbacklauncher/` or `com.mitv.tvhome/`. The part before the `/` is your stock launcher.
-If not: a line starting with `com.ownyourtv.launcher/` means OwnYourTV is Home already: nothing will be switched off. Still run the start check below (leave its first line as it is), skip the setup wizard and the Wi-Fi check, run the "OwnYourTV already Home" block, then the Home check. A line starting with `android/` means the TV has no default Home: run `adb shell $homeList`; if exactly one of the four names above is in it, that is your stock launcher; if not, choose a default Home on the TV first. Anything else: stop. Nothing has been switched off.
+If not: a line starting with `com.ownyourtv.launcher/` means OwnYourTV is Home already: nothing will be switched off. Still run the start check below (leave its first line as it is and its last line out), skip the setup wizard and the Wi-Fi check, run the "OwnYourTV already Home" block, then the permission check and the Home check. A line starting with `android/` means the TV has no default Home: run `adb shell $homeList`; if exactly one of the four names above is in it, that is your stock launcher; if not, choose a default Home on the TV first. Anything else: stop. Nothing has been switched off.
 
-Put your stock launcher in the first line, then check that OwnYourTV really starts:
+**The start check.** Before anything is switched off, check that OwnYourTV really starts. For a moment the TV may show "Make OwnYourTV your home screen": press nothing on it, because it is another way to install, and two installations at once get in each other's way. The last line closes OwnYourTV again (leave it out if OwnYourTV is Home already). Put your stock launcher in the first line, then run:
 
 ```powershell
 $stock = 'com.google.android.apps.tv.launcherx'
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity --ez com.ownyourtv.launcher.COMPUTER_INSTALL true
+adb shell am force-stop com.ownyourtv.launcher
 ```
 
-What you should see: `Status: ok`, no line that starts with `Error`, and OwnYourTV on the TV.
-If not: stop. Nothing has been switched off and the TV's own Home is as it was.
+What you should see: `Status: ok`, no line that starts with `Error`, and OwnYourTV on the TV for a moment.
+If not: when OwnYourTV is Home already, or the setup wizard is off, run the put-back commands below. Otherwise stop: nothing has been switched off and the TV's own Home is as it was.
+
+Only if OwnYourTV was on this TV before step 4: closing it can switch its remote-button helpers off. Run `adb shell settings get secure enabled_accessibility_services` once more, and if the answer is not the line in your state file, put the saved values back as in step 4.
 
 Then see whether the setup wizard can take Home (Google TV):
 
@@ -182,7 +223,7 @@ adb shell "dumpsys wifi | grep -o 'cname=[^ ]*'"
 ```
 
 What you should see: one or more `cname=` lines, none of them containing `setupwraith`.
-If not (nothing at all, or a line with `setupwraith`): stop here. OwnYourTV is installed but not Home, and nothing has been switched off. A Wi-Fi network saved during the TV's first setup belongs to the setup wizard, and switching the wizard off deletes that network, so the TV would drop off Wi-Fi. On the TV, forget the network and join it again (Settings > Network & Internet), then run step 5 again. On some Google TV sticks and boxes, switching the wizard off also stops casting from a phone to the TV until it is switched on again.
+If not (nothing at all, or a line with `setupwraith`): stop here. OwnYourTV is installed but not Home, and nothing has been switched off. A Wi-Fi network saved during the TV's first setup belongs to the setup wizard, and switching the wizard off deletes that network, so the TV would drop off Wi-Fi. On the TV, with your Wi-Fi password ready, forget every saved network and join yours again (Settings > Network & Internet), then run step 5 again. On some Google TV sticks and boxes, switching the wizard off also stops casting from a phone to the TV until it is switched on again.
 
 **The restart check.** Some TVs switch the setup wizard on again at every start, and with the stock launcher off the screen would then stay black. So switch the wizard off alone first (leave the first two lines out if it is off already), while the stock launcher is still on:
 
@@ -193,39 +234,69 @@ adb shell settings get global boot_count
 Start-Sleep -Seconds 15
 ```
 
-What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run `adb shell pm enable --user 0 com.google.android.tungsten.setupwraith` and stop.
+What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Restart the TV (Settings > System > Restart, or its power menu). One minute after Home is back, connect again (Wireless debugging may have to be switched on again and then has a new port: use it in place of `5555`):
+Restart the TV (Settings > System > Restart, or its power menu).
+
+One minute after Home is back, connect again and look (with Wireless debugging: switch it on again if it is off, and put its new port behind `reconnect`):
 
 ```powershell
-adb disconnect
-adb connect "${tv}:5555"
+reconnect
 adb shell settings get global boot_count
 adb shell pm list packages -d --user 0 com.google.android.tungsten.setupwraith
 ```
 
-What you should see: a higher number than before, then `package:com.google.android.tungsten.setupwraith`.
+What you should see: the TV as `device`, a higher number than before, then `package:com.google.android.tungsten.setupwraith`.
 If the number is the same, the TV did not really restart: restart it again. If the last line prints nothing, this TV switches the wizard on again at every start: stop. OwnYourTV cannot be the Home screen of this TV, and its own Home is as it was. Go to step 7.
 
-Each of the two blocks below also gives OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
+Then do the start check once more, closing OwnYourTV again. As before, press nothing on the TV:
+
+```powershell
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity --ez com.ownyourtv.launcher.COMPUTER_INSTALL true
+adb shell am force-stop com.ownyourtv.launcher
+```
+
+What you should see: the same as in the start check. If OwnYourTV was on this TV before step 4, look at its remote-button helpers again too.
+If not: run the put-back commands below, from "Then put the stock Home back", and stop.
+
+Now, on every TV, with or without a setup wizard, run one of the two blocks below. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
 
 Switch the stock launcher off:
 
 ```powershell
 Add-Content $undo $stock
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-granted; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $stock; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $stock; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 OwnYourTV already Home (nothing is switched off):
 
 ```powershell
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-granted; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
-What you should see: `location-granted`, `install-allowed`, `secure-settings-granted`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
+What you should see: `location-asked`, `install-asked`, `secure-settings-asked`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
 If not: stop and run the put-back commands below.
 
-Check that Home is OwnYourTV and really starts:
+**The permission check.** The three `-asked` lines only show that the TV was asked: Android can refuse without a word. Read what it really gave:
+
+```powershell
+adb shell "dumpsys package com.ownyourtv.launcher | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'"
+adb shell "dumpsys package com.ownyourtv.launcher | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'"
+adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
+```
+
+What you should see: a number of 1 or more, again a number of 1 or more, then a line with `REQUEST_INSTALL_PACKAGES: allow`.
+If not: ask once more (asking again for one that OwnYourTV already has changes nothing), then run the permission check again:
+
+```powershell
+adb shell pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION
+adb shell pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS
+adb shell appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow
+```
+
+If one is still missing, note which, and go on. Without the first, OwnYourTV cannot show the name of your Wi-Fi network. Without the second, there is no sponsored screensaver, and OwnYourTV cannot switch its remote-button helpers back on. Without the third, the TV asks you before OwnYourTV installs an update.
+
+**The Home check.** Check that Home is OwnYourTV and really starts:
 
 ```powershell
 adb shell $homeQuery
@@ -256,9 +327,44 @@ adb shell pm disable-user --user 0 $p
 What you should see: `Package` and the name, then `new state: disabled-user`. After every few, check that Home, an HDMI input and Settings still work.
 If not: switch the last ones on again (`adb shell pm enable --user 0 $p`).
 
-### 7. Switch debugging off
+### 7. Restart once more, then switch debugging off
 
-If you used Wireless debugging, run this:
+If you stopped in step 5 and OwnYourTV is not the Home screen of this TV, leave out the restart: go on at "Switch debugging off".
+
+Android writes changes to storage a few seconds later, so wait before the restart:
+
+```powershell
+Start-Sleep -Seconds 15
+adb shell settings get global boot_count
+```
+
+What you should see: a number: note it.
+
+Restart the TV from its power menu. OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
+
+```powershell
+reconnect
+adb shell settings get global boot_count
+adb shell $homeQuery
+Get-Content $undo
+adb shell pm list packages -d --user 0
+```
+
+What you should see: a higher number than before; a last line about Home that starts with `com.ownyourtv.launcher/`; your undo record (there is none if nothing was switched off); and every name in it once more in the list of switched-off apps.
+If not: the same number means that the TV did not really restart: restart it again. If OwnYourTV is not Home, or your stock launcher or the setup wizard is on again, run the put-back commands below at once. If another app is on again, the TV switched it on; OwnYourTV works all the same.
+
+Then the permission check of step 5 once more:
+
+```powershell
+adb shell "dumpsys package com.ownyourtv.launcher | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'"
+adb shell "dumpsys package com.ownyourtv.launcher | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'"
+adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
+```
+
+What you should see: the same as in step 5.
+If not: ask again as in step 5, and run the permission check once more.
+
+**Switch debugging off.** After this the computer cannot reach the TV. If you used Wireless debugging, run this:
 
 ```powershell
 Start-Sleep -Seconds 15
@@ -272,7 +378,7 @@ Start-Sleep -Seconds 15
 adb shell settings put global adb_enabled 0
 ```
 
-Then check that the TV refuses connections now (and, if you used Wireless debugging, run the last line again with its port in place of `5555`):
+Then check that the TV refuses connections now (and, if you used Wireless debugging, run the last line again with its last port in place of `5555`):
 
 ```powershell
 adb disconnect
@@ -282,7 +388,7 @@ adb connect "${tv}:5555"
 What you should see: the connection is refused (`actively refused it`).
 If not: `connected` means debugging is still on: switch off USB debugging, Network debugging and Wireless debugging in Developer options, then run the two lines again. If it waits and then says it timed out, that proves nothing: check that the TV is on and try again.
 
-Last, restart the TV from its power menu. OwnYourTV should come up as Home. Then run `adb connect "${tv}:5555"` once more: it must be refused again.
+The next time you restart the TV, look in Developer options that debugging is still off.
 <!-- typed:windows:end -->
 
 ## macOS (Terminal)
@@ -401,24 +507,65 @@ If not: put the saved values back, with the line from the state file in place of
 
 ### 5. Make OwnYourTV the Home screen
 
-The order matters: Android forgets which app is Home when the set of possible Home apps changes. First find the TV's stock launcher:
+The order matters: Android forgets which app is Home when the set of possible Home apps changes.
+
+**Reconnecting.** The TV may have to restart in this step, and it restarts in step 7. This block gives you the command `reconnect`: it tries every ten seconds, for up to two minutes, to reach the TV again. Paste it now; it does nothing until you type `reconnect`:
+
+```bash
+reconnect() {
+  adb disconnect
+  SECONDS=0
+  while [ "$SECONDS" -lt 120 ]; do
+    adb connect "$TV:${1:-5555}"
+    if [ "$(adb -s "$TV:${1:-5555}" get-state 2>/dev/null)" = device ]; then adb devices; return; fi
+    sleep 10
+  done
+  echo "NOT CONNECTED"
+}
+```
+
+What you should see each time you run `reconnect`: a list with the TV's address followed by `device`.
+If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers.
+
+**If the TV restarts without your asking, or the connection drops,** during this step, change nothing yet (after the restart that this page asks for, simply go on). Reconnect and look at how the TV is:
+
+```bash
+reconnect
+adb shell settings get global boot_count
+adb shell "$HOME_QUERY"
+adb shell pm list packages -d --user 0
+```
+
+What you should see: the number of times the TV has started, who is Home, and the apps that are switched off. If you had started the put-back commands, finish them. If you chose Continue on OwnYourTV's own screen "Make OwnYourTV your home screen", now or on an earlier day, open OwnYourTV on the TV, let that setup finish with debugging left on, and run the block again. Then go on by what is in the last list:
+
+- Neither your stock launcher nor the setup wizard (`com.google.android.tungsten.setupwraith`): go on at "The start check".
+- The setup wizard, but not your stock launcher: if you switched the wizard off yourself in "The restart check", and the TV's number of starts is higher than the one you noted there, the restart is done: go on at "One minute after Home is back". Otherwise do "The restart check".
+- Your stock launcher, and the last line about Home starts with `com.ownyourtv.launcher/`: switch nothing else off. Run the "OwnYourTV already Home" block, then the permission check and the Home check.
+- Anything else: run the put-back commands below.
+
+An app that is in this list, and under `pm list packages -e` in your state file, belongs in the undo record, whoever switched it off. If it is not there yet, add it: `echo NAME >> "$UNDO"`.
+
+Now find the TV's stock launcher:
 
 ```bash
 adb shell "$HOME_QUERY"
 ```
 
 What you should see: a last line that starts with one of `com.google.android.tvlauncher/`, `com.google.android.apps.tv.launcherx/`, `com.google.android.leanbacklauncher/` or `com.mitv.tvhome/`. The part before the `/` is your stock launcher.
-If not: a line starting with `com.ownyourtv.launcher/` means OwnYourTV is Home already: nothing will be switched off. Still run the start check below (leave its first line as it is), skip the setup wizard and the Wi-Fi check, run the "OwnYourTV already Home" block, then the Home check. A line starting with `android/` means the TV has no default Home: run `adb shell "$HOME_LIST"`; if exactly one of the four names above is in it, that is your stock launcher; if not, choose a default Home on the TV first. Anything else: stop. Nothing has been switched off.
+If not: a line starting with `com.ownyourtv.launcher/` means OwnYourTV is Home already: nothing will be switched off. Still run the start check below (leave its first line as it is and its last line out), skip the setup wizard and the Wi-Fi check, run the "OwnYourTV already Home" block, then the permission check and the Home check. A line starting with `android/` means the TV has no default Home: run `adb shell "$HOME_LIST"`; if exactly one of the four names above is in it, that is your stock launcher; if not, choose a default Home on the TV first. Anything else: stop. Nothing has been switched off.
 
-Put your stock launcher in the first line, then check that OwnYourTV really starts:
+**The start check.** Before anything is switched off, check that OwnYourTV really starts. For a moment the TV may show "Make OwnYourTV your home screen": press nothing on it, because it is another way to install, and two installations at once get in each other's way. The last line closes OwnYourTV again (leave it out if OwnYourTV is Home already). Put your stock launcher in the first line, then run:
 
 ```bash
 STOCK=com.google.android.apps.tv.launcherx
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity --ez com.ownyourtv.launcher.COMPUTER_INSTALL true
+adb shell am force-stop com.ownyourtv.launcher
 ```
 
-What you should see: `Status: ok`, no line that starts with `Error`, and OwnYourTV on the TV.
-If not: stop. Nothing has been switched off and the TV's own Home is as it was.
+What you should see: `Status: ok`, no line that starts with `Error`, and OwnYourTV on the TV for a moment.
+If not: when OwnYourTV is Home already, or the setup wizard is off, run the put-back commands below. Otherwise stop: nothing has been switched off and the TV's own Home is as it was.
+
+Only if OwnYourTV was on this TV before step 4: closing it can switch its remote-button helpers off. Run `adb shell settings get secure enabled_accessibility_services` once more, and if the answer is not the line in your state file, put the saved values back as in step 4.
 
 Then see whether the setup wizard can take Home (Google TV):
 
@@ -434,7 +581,7 @@ adb shell "dumpsys wifi | grep -o 'cname=[^ ]*'"
 ```
 
 What you should see: one or more `cname=` lines, none of them containing `setupwraith`.
-If not (nothing at all, or a line with `setupwraith`): stop here. OwnYourTV is installed but not Home, and nothing has been switched off. A Wi-Fi network saved during the TV's first setup belongs to the setup wizard, and switching the wizard off deletes that network, so the TV would drop off Wi-Fi. On the TV, forget the network and join it again (Settings > Network & Internet), then run step 5 again. On some Google TV sticks and boxes, switching the wizard off also stops casting from a phone to the TV until it is switched on again.
+If not (nothing at all, or a line with `setupwraith`): stop here. OwnYourTV is installed but not Home, and nothing has been switched off. A Wi-Fi network saved during the TV's first setup belongs to the setup wizard, and switching the wizard off deletes that network, so the TV would drop off Wi-Fi. On the TV, with your Wi-Fi password ready, forget every saved network and join yours again (Settings > Network & Internet), then run step 5 again. On some Google TV sticks and boxes, switching the wizard off also stops casting from a phone to the TV until it is switched on again.
 
 **The restart check.** Some TVs switch the setup wizard on again at every start, and with the stock launcher off the screen would then stay black. So switch the wizard off alone first (leave the first two lines out if it is off already), while the stock launcher is still on:
 
@@ -445,39 +592,69 @@ adb shell settings get global boot_count
 sleep 15
 ```
 
-What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run `adb shell pm enable --user 0 com.google.android.tungsten.setupwraith` and stop.
+What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Restart the TV (Settings > System > Restart, or its power menu). One minute after Home is back, connect again (Wireless debugging may have to be switched on again and then has a new port: use it in place of `5555`):
+Restart the TV (Settings > System > Restart, or its power menu).
+
+One minute after Home is back, connect again and look (with Wireless debugging: switch it on again if it is off, and put its new port behind `reconnect`):
 
 ```bash
-adb disconnect
-adb connect "$TV:5555"
+reconnect
 adb shell settings get global boot_count
 adb shell pm list packages -d --user 0 com.google.android.tungsten.setupwraith
 ```
 
-What you should see: a higher number than before, then `package:com.google.android.tungsten.setupwraith`.
+What you should see: the TV as `device`, a higher number than before, then `package:com.google.android.tungsten.setupwraith`.
 If the number is the same, the TV did not really restart: restart it again. If the last line prints nothing, this TV switches the wizard on again at every start: stop. OwnYourTV cannot be the Home screen of this TV, and its own Home is as it was. Go to step 7.
 
-Each of the two blocks below also gives OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
+Then do the start check once more, closing OwnYourTV again. As before, press nothing on the TV:
+
+```bash
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity --ez com.ownyourtv.launcher.COMPUTER_INSTALL true
+adb shell am force-stop com.ownyourtv.launcher
+```
+
+What you should see: the same as in the start check. If OwnYourTV was on this TV before step 4, look at its remote-button helpers again too.
+If not: run the put-back commands below, from "Then put the stock Home back", and stop.
+
+Now, on every TV, with or without a setup wizard, run one of the two blocks below. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
 
 Switch the stock launcher off:
 
 ```bash
 echo "$STOCK" >> "$UNDO"
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-granted; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $STOCK; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $STOCK; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 OwnYourTV already Home (nothing is switched off):
 
 ```bash
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-granted; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
-What you should see: `location-granted`, `install-allowed`, `secure-settings-granted`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
+What you should see: `location-asked`, `install-asked`, `secure-settings-asked`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
 If not: stop and run the put-back commands below.
 
-Check that Home is OwnYourTV and really starts:
+**The permission check.** The three `-asked` lines only show that the TV was asked: Android can refuse without a word. Read what it really gave:
+
+```bash
+adb shell "dumpsys package com.ownyourtv.launcher | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'"
+adb shell "dumpsys package com.ownyourtv.launcher | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'"
+adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
+```
+
+What you should see: a number of 1 or more, again a number of 1 or more, then a line with `REQUEST_INSTALL_PACKAGES: allow`.
+If not: ask once more (asking again for one that OwnYourTV already has changes nothing), then run the permission check again:
+
+```bash
+adb shell pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION
+adb shell pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS
+adb shell appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow
+```
+
+If one is still missing, note which, and go on. Without the first, OwnYourTV cannot show the name of your Wi-Fi network. Without the second, there is no sponsored screensaver, and OwnYourTV cannot switch its remote-button helpers back on. Without the third, the TV asks you before OwnYourTV installs an update.
+
+**The Home check.** Check that Home is OwnYourTV and really starts:
 
 ```bash
 adb shell "$HOME_QUERY"
@@ -508,9 +685,44 @@ adb shell pm disable-user --user 0 "$P"
 What you should see: `Package` and the name, then `new state: disabled-user`. After every few, check that Home, an HDMI input and Settings still work.
 If not: switch the last ones on again (`adb shell pm enable --user 0 "$P"`).
 
-### 7. Switch debugging off
+### 7. Restart once more, then switch debugging off
 
-If you used Wireless debugging, run this:
+If you stopped in step 5 and OwnYourTV is not the Home screen of this TV, leave out the restart: go on at "Switch debugging off".
+
+Android writes changes to storage a few seconds later, so wait before the restart:
+
+```bash
+sleep 15
+adb shell settings get global boot_count
+```
+
+What you should see: a number: note it.
+
+Restart the TV from its power menu. OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
+
+```bash
+reconnect
+adb shell settings get global boot_count
+adb shell "$HOME_QUERY"
+cat "$UNDO"
+adb shell pm list packages -d --user 0
+```
+
+What you should see: a higher number than before; a last line about Home that starts with `com.ownyourtv.launcher/`; your undo record (there is none if nothing was switched off); and every name in it once more in the list of switched-off apps.
+If not: the same number means that the TV did not really restart: restart it again. If OwnYourTV is not Home, or your stock launcher or the setup wizard is on again, run the put-back commands below at once. If another app is on again, the TV switched it on; OwnYourTV works all the same.
+
+Then the permission check of step 5 once more:
+
+```bash
+adb shell "dumpsys package com.ownyourtv.launcher | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'"
+adb shell "dumpsys package com.ownyourtv.launcher | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'"
+adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
+```
+
+What you should see: the same as in step 5.
+If not: ask again as in step 5, and run the permission check once more.
+
+**Switch debugging off.** After this the computer cannot reach the TV. If you used Wireless debugging, run this:
 
 ```bash
 sleep 15
@@ -524,7 +736,7 @@ sleep 15
 adb shell settings put global adb_enabled 0
 ```
 
-Then check that the TV refuses connections now (and, if you used Wireless debugging, run the last line again with its port in place of `5555`):
+Then check that the TV refuses connections now (and, if you used Wireless debugging, run the last line again with its last port in place of `5555`):
 
 ```bash
 adb disconnect
@@ -534,7 +746,7 @@ adb connect "$TV:5555"
 What you should see: `Connection refused`.
 If not: `connected` means debugging is still on: switch off USB debugging, Network debugging and Wireless debugging in Developer options, then run the two lines again. A timeout, or `No route to host`, proves nothing: check that the TV is on and that Terminal has the Local Network permission, and try again.
 
-Last, restart the TV from its power menu. OwnYourTV should come up as Home. Then run `adb connect "$TV:5555"` once more: it must be refused again.
+The next time you restart the TV, look in Developer options that debugging is still off.
 <!-- typed:macos:end -->
 
 ## Linux
@@ -653,24 +865,65 @@ If not: put the saved values back, with the line from the state file in place of
 
 ### 5. Make OwnYourTV the Home screen
 
-The order matters: Android forgets which app is Home when the set of possible Home apps changes. First find the TV's stock launcher:
+The order matters: Android forgets which app is Home when the set of possible Home apps changes.
+
+**Reconnecting.** The TV may have to restart in this step, and it restarts in step 7. This block gives you the command `reconnect`: it tries every ten seconds, for up to two minutes, to reach the TV again. Paste it now; it does nothing until you type `reconnect`:
+
+```bash
+reconnect() {
+  adb disconnect
+  SECONDS=0
+  while [ "$SECONDS" -lt 120 ]; do
+    adb connect "$TV:${1:-5555}"
+    if [ "$(adb -s "$TV:${1:-5555}" get-state 2>/dev/null)" = device ]; then adb devices; return; fi
+    sleep 10
+  done
+  echo "NOT CONNECTED"
+}
+```
+
+What you should see each time you run `reconnect`: a list with the TV's address followed by `device`.
+If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers.
+
+**If the TV restarts without your asking, or the connection drops,** during this step, change nothing yet (after the restart that this page asks for, simply go on). Reconnect and look at how the TV is:
+
+```bash
+reconnect
+adb shell settings get global boot_count
+adb shell "$HOME_QUERY"
+adb shell pm list packages -d --user 0
+```
+
+What you should see: the number of times the TV has started, who is Home, and the apps that are switched off. If you had started the put-back commands, finish them. If you chose Continue on OwnYourTV's own screen "Make OwnYourTV your home screen", now or on an earlier day, open OwnYourTV on the TV, let that setup finish with debugging left on, and run the block again. Then go on by what is in the last list:
+
+- Neither your stock launcher nor the setup wizard (`com.google.android.tungsten.setupwraith`): go on at "The start check".
+- The setup wizard, but not your stock launcher: if you switched the wizard off yourself in "The restart check", and the TV's number of starts is higher than the one you noted there, the restart is done: go on at "One minute after Home is back". Otherwise do "The restart check".
+- Your stock launcher, and the last line about Home starts with `com.ownyourtv.launcher/`: switch nothing else off. Run the "OwnYourTV already Home" block, then the permission check and the Home check.
+- Anything else: run the put-back commands below.
+
+An app that is in this list, and under `pm list packages -e` in your state file, belongs in the undo record, whoever switched it off. If it is not there yet, add it: `echo NAME >> "$UNDO"`.
+
+Now find the TV's stock launcher:
 
 ```bash
 adb shell "$HOME_QUERY"
 ```
 
 What you should see: a last line that starts with one of `com.google.android.tvlauncher/`, `com.google.android.apps.tv.launcherx/`, `com.google.android.leanbacklauncher/` or `com.mitv.tvhome/`. The part before the `/` is your stock launcher.
-If not: a line starting with `com.ownyourtv.launcher/` means OwnYourTV is Home already: nothing will be switched off. Still run the start check below (leave its first line as it is), skip the setup wizard and the Wi-Fi check, run the "OwnYourTV already Home" block, then the Home check. A line starting with `android/` means the TV has no default Home: run `adb shell "$HOME_LIST"`; if exactly one of the four names above is in it, that is your stock launcher; if not, choose a default Home on the TV first. Anything else: stop. Nothing has been switched off.
+If not: a line starting with `com.ownyourtv.launcher/` means OwnYourTV is Home already: nothing will be switched off. Still run the start check below (leave its first line as it is and its last line out), skip the setup wizard and the Wi-Fi check, run the "OwnYourTV already Home" block, then the permission check and the Home check. A line starting with `android/` means the TV has no default Home: run `adb shell "$HOME_LIST"`; if exactly one of the four names above is in it, that is your stock launcher; if not, choose a default Home on the TV first. Anything else: stop. Nothing has been switched off.
 
-Put your stock launcher in the first line, then check that OwnYourTV really starts:
+**The start check.** Before anything is switched off, check that OwnYourTV really starts. For a moment the TV may show "Make OwnYourTV your home screen": press nothing on it, because it is another way to install, and two installations at once get in each other's way. The last line closes OwnYourTV again (leave it out if OwnYourTV is Home already). Put your stock launcher in the first line, then run:
 
 ```bash
 STOCK=com.google.android.apps.tv.launcherx
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity --ez com.ownyourtv.launcher.COMPUTER_INSTALL true
+adb shell am force-stop com.ownyourtv.launcher
 ```
 
-What you should see: `Status: ok`, no line that starts with `Error`, and OwnYourTV on the TV.
-If not: stop. Nothing has been switched off and the TV's own Home is as it was.
+What you should see: `Status: ok`, no line that starts with `Error`, and OwnYourTV on the TV for a moment.
+If not: when OwnYourTV is Home already, or the setup wizard is off, run the put-back commands below. Otherwise stop: nothing has been switched off and the TV's own Home is as it was.
+
+Only if OwnYourTV was on this TV before step 4: closing it can switch its remote-button helpers off. Run `adb shell settings get secure enabled_accessibility_services` once more, and if the answer is not the line in your state file, put the saved values back as in step 4.
 
 Then see whether the setup wizard can take Home (Google TV):
 
@@ -686,7 +939,7 @@ adb shell "dumpsys wifi | grep -o 'cname=[^ ]*'"
 ```
 
 What you should see: one or more `cname=` lines, none of them containing `setupwraith`.
-If not (nothing at all, or a line with `setupwraith`): stop here. OwnYourTV is installed but not Home, and nothing has been switched off. A Wi-Fi network saved during the TV's first setup belongs to the setup wizard, and switching the wizard off deletes that network, so the TV would drop off Wi-Fi. On the TV, forget the network and join it again (Settings > Network & Internet), then run step 5 again. On some Google TV sticks and boxes, switching the wizard off also stops casting from a phone to the TV until it is switched on again.
+If not (nothing at all, or a line with `setupwraith`): stop here. OwnYourTV is installed but not Home, and nothing has been switched off. A Wi-Fi network saved during the TV's first setup belongs to the setup wizard, and switching the wizard off deletes that network, so the TV would drop off Wi-Fi. On the TV, with your Wi-Fi password ready, forget every saved network and join yours again (Settings > Network & Internet), then run step 5 again. On some Google TV sticks and boxes, switching the wizard off also stops casting from a phone to the TV until it is switched on again.
 
 **The restart check.** Some TVs switch the setup wizard on again at every start, and with the stock launcher off the screen would then stay black. So switch the wizard off alone first (leave the first two lines out if it is off already), while the stock launcher is still on:
 
@@ -697,39 +950,69 @@ adb shell settings get global boot_count
 sleep 15
 ```
 
-What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run `adb shell pm enable --user 0 com.google.android.tungsten.setupwraith` and stop.
+What you should see: `new state: disabled-user`, then a number: note it. Now press Home on the remote. If the screen is black or shows the setup wizard, do not restart the TV: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Restart the TV (Settings > System > Restart, or its power menu). One minute after Home is back, connect again (Wireless debugging may have to be switched on again and then has a new port: use it in place of `5555`):
+Restart the TV (Settings > System > Restart, or its power menu).
+
+One minute after Home is back, connect again and look (with Wireless debugging: switch it on again if it is off, and put its new port behind `reconnect`):
 
 ```bash
-adb disconnect
-adb connect "$TV:5555"
+reconnect
 adb shell settings get global boot_count
 adb shell pm list packages -d --user 0 com.google.android.tungsten.setupwraith
 ```
 
-What you should see: a higher number than before, then `package:com.google.android.tungsten.setupwraith`.
+What you should see: the TV as `device`, a higher number than before, then `package:com.google.android.tungsten.setupwraith`.
 If the number is the same, the TV did not really restart: restart it again. If the last line prints nothing, this TV switches the wizard on again at every start: stop. OwnYourTV cannot be the Home screen of this TV, and its own Home is as it was. Go to step 7.
 
-Each of the two blocks below also gives OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
+Then do the start check once more, closing OwnYourTV again. As before, press nothing on the TV:
+
+```bash
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n com.ownyourtv.launcher/com.gathin.tvhome.MainActivity --ez com.ownyourtv.launcher.COMPUTER_INSTALL true
+adb shell am force-stop com.ownyourtv.launcher
+```
+
+What you should see: the same as in the start check. If OwnYourTV was on this TV before step 4, look at its remote-button helpers again too.
+If not: run the put-back commands below, from "Then put the stock Home back", and stop.
+
+Now, on every TV, with or without a setup wizard, run one of the two blocks below. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
 
 Switch the stock launcher off:
 
 ```bash
 echo "$STOCK" >> "$UNDO"
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-granted; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $STOCK; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; pm disable-user --user 0 $STOCK; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
 OwnYourTV already Home (nothing is switched off):
 
 ```bash
-adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-granted; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
+adb shell "pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked; appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked; pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked; cmd package compile -m speed -f com.ownyourtv.launcher; cmd package set-home-activity --user 0 com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 ```
 
-What you should see: `location-granted`, `install-allowed`, `secure-settings-granted`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
+What you should see: `location-asked`, `install-asked`, `secure-settings-asked`, `Success`, a `new state: disabled-user` line for each package switched off (none when OwnYourTV was already Home), and no line with `Error` or `Exception`.
 If not: stop and run the put-back commands below.
 
-Check that Home is OwnYourTV and really starts:
+**The permission check.** The three `-asked` lines only show that the TV was asked: Android can refuse without a word. Read what it really gave:
+
+```bash
+adb shell "dumpsys package com.ownyourtv.launcher | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'"
+adb shell "dumpsys package com.ownyourtv.launcher | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'"
+adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
+```
+
+What you should see: a number of 1 or more, again a number of 1 or more, then a line with `REQUEST_INSTALL_PACKAGES: allow`.
+If not: ask once more (asking again for one that OwnYourTV already has changes nothing), then run the permission check again:
+
+```bash
+adb shell pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION
+adb shell pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS
+adb shell appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow
+```
+
+If one is still missing, note which, and go on. Without the first, OwnYourTV cannot show the name of your Wi-Fi network. Without the second, there is no sponsored screensaver, and OwnYourTV cannot switch its remote-button helpers back on. Without the third, the TV asks you before OwnYourTV installs an update.
+
+**The Home check.** Check that Home is OwnYourTV and really starts:
 
 ```bash
 adb shell "$HOME_QUERY"
@@ -760,9 +1043,44 @@ adb shell pm disable-user --user 0 "$P"
 What you should see: `Package` and the name, then `new state: disabled-user`. After every few, check that Home, an HDMI input and Settings still work.
 If not: switch the last ones on again (`adb shell pm enable --user 0 "$P"`).
 
-### 7. Switch debugging off
+### 7. Restart once more, then switch debugging off
 
-If you used Wireless debugging, run this:
+If you stopped in step 5 and OwnYourTV is not the Home screen of this TV, leave out the restart: go on at "Switch debugging off".
+
+Android writes changes to storage a few seconds later, so wait before the restart:
+
+```bash
+sleep 15
+adb shell settings get global boot_count
+```
+
+What you should see: a number: note it.
+
+Restart the TV from its power menu. OwnYourTV should come up as Home. One minute later, connect again and check that all of it held (with Wireless debugging as in step 5):
+
+```bash
+reconnect
+adb shell settings get global boot_count
+adb shell "$HOME_QUERY"
+cat "$UNDO"
+adb shell pm list packages -d --user 0
+```
+
+What you should see: a higher number than before; a last line about Home that starts with `com.ownyourtv.launcher/`; your undo record (there is none if nothing was switched off); and every name in it once more in the list of switched-off apps.
+If not: the same number means that the TV did not really restart: restart it again. If OwnYourTV is not Home, or your stock launcher or the setup wizard is on again, run the put-back commands below at once. If another app is on again, the TV switched it on; OwnYourTV works all the same.
+
+Then the permission check of step 5 once more:
+
+```bash
+adb shell "dumpsys package com.ownyourtv.launcher | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'"
+adb shell "dumpsys package com.ownyourtv.launcher | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'"
+adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
+```
+
+What you should see: the same as in step 5.
+If not: ask again as in step 5, and run the permission check once more.
+
+**Switch debugging off.** After this the computer cannot reach the TV. If you used Wireless debugging, run this:
 
 ```bash
 sleep 15
@@ -776,7 +1094,7 @@ sleep 15
 adb shell settings put global adb_enabled 0
 ```
 
-Then check that the TV refuses connections now (and, if you used Wireless debugging, run the last line again with its port in place of `5555`):
+Then check that the TV refuses connections now (and, if you used Wireless debugging, run the last line again with its last port in place of `5555`):
 
 ```bash
 adb disconnect
@@ -786,7 +1104,7 @@ adb connect "$TV:5555"
 What you should see: `Connection refused`.
 If not: `connected` means debugging is still on: switch off USB debugging, Network debugging and Wireless debugging in Developer options, then run the two lines again. A timeout proves nothing: check that the TV is on and try again.
 
-Last, restart the TV from its power menu. OwnYourTV should come up as Home. Then run `adb connect "$TV:5555"` once more: it must be refused again.
+The next time you restart the TV, look in Developer options that debugging is still off.
 <!-- typed:linux:end -->
 
 ## Next, on the TV
