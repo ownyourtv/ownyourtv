@@ -27,6 +27,11 @@ ROOT = Path(__file__).resolve().parents[1]
 STOCK_HOME = "com.google.android.tvlauncher/.MainActivity"
 NEW_HOME = "com.ownyourtv.launcher/com.gathin.tvhome.MainActivity"
 
+# What the TV answers when build-and-install reads the three permissions back: all given. What the scripts do with any
+# other answer is tests/test_install_permissions.py's.
+ALL_GIVEN = ("user0=1\nACCESS_FINE_LOCATION=1\nWRITE_SECURE_SETTINGS=1\n"
+             "REQUEST_INSTALL_PACKAGES=REQUEST_INSTALL_PACKAGES: allow\n")
+
 # Stands in for tools/tv.py: a TV that answers shell commands and keeps the state the script changes.
 FAKE_TV = r'''
 import json
@@ -61,10 +66,8 @@ def run(command):
         return state["device"] + "\n"
     if "pm install" in command:
         return "Success\n"
-    # A TV that takes the WRITE_SECURE_SETTINGS grant every install sends. The step itself is run against
-    # fake pm and dumpsys in test_launcher_min_sdk; here only the handover is under test.
-    if "pm grant" in command and "WRITE_SECURE_SETTINGS" in command:
-        return "secure-settings-granted\n"
+    if "appops get" in command:
+        return ALL_GIVEN
     if "am start" in command:
         if state["start_fails"]:
             return ("Starting: Intent { cmp=com.ownyourtv.launcher/com.gathin.tvhome.MainActivity }\n"
@@ -120,7 +123,7 @@ def main():
 
 
 sys.exit(main())
-'''.replace("STOCK", repr(STOCK_HOME)).replace("NEW", repr(NEW_HOME))
+'''.replace("STOCK", repr(STOCK_HOME)).replace("NEW", repr(NEW_HOME)).replace("ALL_GIVEN", repr(ALL_GIVEN))
 
 
 class HandoverTest(unittest.TestCase):
@@ -221,8 +224,8 @@ class HandoverTest(unittest.TestCase):
         self.assertIn(f"Home now resolves to {community_home}", result.stdout)
         self.assertEqual(state["home"], community_home)
         self.assertTrue(state["stock_disabled"])
-        self.assertIn(f"am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n {community_home}",
-                      state["commands"])
+        self.assertIn(f"am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n {community_home} "
+                      "--ez com.ownyourtv.launcher.COMPUTER_INSTALL true", state["commands"])
 
     def test_an_apk_the_reader_cannot_read_leaves_the_tv_alone(self):
         self.apk.write_bytes(b"apk")
@@ -263,7 +266,7 @@ class HandoverTest(unittest.TestCase):
     def test_r4_gtv_can_install_with_stock_left_enabled(self):
         result, state = self.handover(device="R4_GTV", stock="none")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(f"am start -W -n {NEW_HOME}", state["commands"])
+        self.assertIn(f"am start -W -n {NEW_HOME} --ez com.ownyourtv.launcher.COMPUTER_INSTALL true", state["commands"])
         self.assertFalse(any("pm disable-user" in c for c in state["commands"]))
         self.assertFalse(state["stock_disabled"])
 

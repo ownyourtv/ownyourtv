@@ -122,18 +122,22 @@ if ($LASTEXITCODE -ne 0 -or "$out" -notmatch 'Success') { throw 'pm install fail
 # in the batch a failed start only prints an Error line and the stock launcher would be disabled anyway.
 # With -StockLauncher none the stock launcher stays enabled (stock_home_redirect): a MAIN+HOME start would make this
 # launcher the home process until a restart, and Android then blocks the stock launcher's button launches (#1274).
-$startCmd = if ($StockLauncher -eq 'none') { "am start -W -n $launcherHome" }
-            else { "am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $launcherHome" }
+# OwnYourTV: the extra tells the launcher that a computer is installing it, so that it does not offer its own setup on
+# the TV before it is Home. Its name is the same for every application ID; a release before 161 ignores it.
+$computerInstall = '--ez com.ownyourtv.launcher.COMPUTER_INSTALL true'
+$startCmd = if ($StockLauncher -eq 'none') { "am start -W -n $launcherHome $computerInstall" }
+            else { "am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $launcherHome $computerInstall" }
 $start = (& $py -I ..\tools\tv.py $startCmd) -join "`n"
 Write-Host $start
 if ($LASTEXITCODE -ne 0 -or $start -notmatch '(?m)^Status: ok\s*$' -or $start -match '(?m)^\s*Error') {
     throw 'The new launcher did not start. The stock launcher was left enabled and Home was unchanged.'
 }
+# A command the TV refuses prints nothing here; what the TV really gave is read back at the end.
 @(
-    "pm grant $launcherPkg android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted",
+    "pm grant $launcherPkg android.permission.ACCESS_FINE_LOCATION 2>/dev/null && echo location-granted",
     # OwnYourTV: "install unknown apps" allowed for the launcher, so that it may install its own updates without
     # asking (Android 12+; contract section 8).
-    "appops set $launcherPkg REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed",
+    "appops set $launcherPkg REQUEST_INSTALL_PACKAGES allow 2>/dev/null && echo install-allowed",
     "cmd package compile -m speed -f $launcherPkg",
     $disableStock,
     "cmd package set-home-activity --user 0 $launcherHome"
@@ -213,16 +217,62 @@ if ($HomeKeyService) { Enable-Service 'HomeKeyService' }
 # and its start delay with it, and with restore_key_services (config.xml or a theme) Home puts these helpers back after
 # a force stop. Only ADB can grant it, and ADB is there only at install. It opens every secure and global setting, not
 # only these.
-# tv.py does not hand back the TV shell's exit status, so the step prints its marker only once the TV shows the
-# permission granted (see build-and-install.sh). The step is the same text as there, which
-# tests/test_launcher_secure_ack.py checks. A missing marker is a warning, not an error: the launcher is installed and
-# is Home, and checks for itself whether it holds the permission.
+# A refusal prints the TV's own reason here. A tv.py that cannot reach the TV does not stop the script.
 $secure = 'android.permission.WRITE_SECURE_SETTINGS'
-$read = 's=$(dumpsys package ' + $launcherPkg + ') && case "$s" in *"DUMP TIMEOUT"*) ;; *"' + $secure + ': granted=true"*)'
-$mark = 'secure-settings-granted'
-$step = 'pm grant ' + $launcherPkg + ' ' + $secure + ' && ' + $read + ' echo ' + $mark + ' ;; esac'
-$out = ($step | & $py -I ..\tools\tv.py --batch) -join "`n"
-Write-Host $out
-# Only a line that is the marker and nothing else counts: tv.py --batch echoes the step, which contains it too.
-if (($out -split '\r?\n') -cnotcontains $mark) { Write-Warning "WRITE_SECURE_SETTINGS was not granted ($mark missing). The launcher is installed and is Home; without the permission it cannot take over the TV's screensaver nor put the key helpers back. Check by hand: tools\tv.py 'dumpsys package $launcherPkg'" }
+$step = "pm grant $launcherPkg $secure && echo secure-settings-granted"
+& $py -I ..\tools\tv.py $step
+
+# OwnYourTV: what the TV really gave, read back for all three permissions, for Android user 0 only (see
+# build-and-install.sh, which sends the same text; tests/test_install_permissions.py). It has no double quotes, which
+# Windows PowerShell 5.1 would drop from a native argument.
+$readBack = "echo user0=`$(dumpsys package $launcherPkg | grep -c '^ *User 0:'); echo ACCESS_FINE_LOCATION=`$(dumpsys package $launcherPkg | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'); echo WRITE_SECURE_SETTINGS=`$(dumpsys package $launcherPkg | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'); echo REQUEST_INSTALL_PACKAGES=`$(appops get $launcherPkg REQUEST_INSTALL_PACKAGES)"
+# The TV's answer to it, or '' when the TV cannot be reached.
+function Read-Permissions {
+    $answer = (& $py -I ..\tools\tv.py $readBack) -join "`n"
+    if ($LASTEXITCODE -ne 0) { return '' }
+    $answer
+}
+# What an answer says of one permission: given, missing, or unread when the answer does not tell.
+function Get-PermissionState([string]$Answer, [string]$Name) {
+    $value = if ($Answer -cmatch "(?m)^$Name=(.*?)\s*$") { $Matches[1] } else { '' }
+    if ($Name -eq 'REQUEST_INSTALL_PACKAGES') {
+        if ($value -clike '*REQUEST_INSTALL_PACKAGES: allow*') { return 'given' }
+        if ($value) { return 'missing' }
+    } else {
+        if ($value -match '^[1-9]') { return 'given' }
+        if ($value -eq '0' -and $Answer -cmatch '(?m)^user0=[1-9]') { return 'missing' }
+    }
+    'unread'
+}
+$permissions = @('ACCESS_FINE_LOCATION', 'REQUEST_INSTALL_PACKAGES', 'WRITE_SECURE_SETTINGS')
+$first = Read-Permissions
+$again = @($permissions | Where-Object { (Get-PermissionState $first $_) -eq 'missing' } | ForEach-Object {
+    if ($_ -eq 'REQUEST_INSTALL_PACKAGES') { "appops set $launcherPkg $_ allow" } else { "pm grant $launcherPkg android.permission.$_" }
+})
+# A missing one is given once more, with the TV's own reason on screen when it refuses, and read again.
+$second = ''
+if ($again.Count -gt 0) {
+    Write-Host 'Not every permission was given; trying the missing ones once more.'
+    $again | & $py -I ..\tools\tv.py --batch
+    $second = Read-Permissions
+}
+# The report. Neither a missing permission nor one that could not be checked is an error: the launcher is installed and
+# is Home, and checks for itself what it holds.
+$state = @{}
+foreach ($name in $permissions) {
+    $state[$name] = Get-PermissionState $first $name
+    if ($state[$name] -eq 'missing') { $state[$name] = Get-PermissionState $second $name }
+}
+$given = @($permissions | Where-Object { $state[$_] -eq 'given' })
+$unread = @($permissions | Where-Object { $state[$_] -eq 'unread' })
+if ($given.Count -gt 0) { Write-Host "Permissions given, read back from the TV: $($given -join ', ')." }
+foreach ($name in @($permissions | Where-Object { $state[$_] -eq 'missing' })) {
+    $without = switch ($name) {
+        'ACCESS_FINE_LOCATION' { 'Home cannot show the name of the Wi-Fi network' }
+        'REQUEST_INSTALL_PACKAGES' { 'the launcher cannot install its own updates without asking on the TV' }
+        default { "the launcher cannot take over the TV's screensaver nor put the key helpers back" }
+    }
+    Write-Warning "the TV did not give $name, also on a second try. The launcher is installed and is Home; without this permission $without."
+}
+if ($unread.Count -gt 0) { Write-Warning "could not be checked, because the TV did not answer in full: $($unread -join ', '). The launcher is installed and is Home. Check by hand once the TV answers: tools\tv.py 'dumpsys package $launcherPkg' and tools\tv.py 'appops get $launcherPkg REQUEST_INSTALL_PACKAGES'" }
 Write-Host 'Installed. Press Home on the remote to see it.'

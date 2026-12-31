@@ -75,68 +75,10 @@ def run(command):
         return ""
     if "resolve-activity" in command:
         return state["home"] + "\n"
-    if "WRITE_SECURE_SETTINGS" in command:
-        return secure_step(command)
     return ""
 
 
-# The WRITE_SECURE_SETTINGS step decides its own marker on the TV, so it runs here as written,
-# in sh, against a pm and a dumpsys that keep the grant in the state file.
-# A refused grant prints pm's exception and exits non-zero. A revoke is recorded, so a test can see
-# that the install never sends one.
-PM = """#!/bin/sh
-case "$1" in
-  grant)
-    if [ "$(cat "$FAKE_SECURE.grant")" != 1 ]; then
-      echo "Exception occurred while executing 'grant':" >&2; exit 255
-    fi
-    echo granted > "$FAKE_SECURE" ;;
-  revoke) echo denied > "$FAKE_SECURE" ;;
-esac
-exit 0
-"""
-# Laid out as Android 8 to 11 print it: the requested list always names the permission, and the
-# install-permissions line is there only while it is granted. A failed readback stops after the requested
-# list with a non-zero exit; a timed-out one stops there too, says so, and exits 0 as dumpsys does.
-DUMPSYS = """#!/bin/sh
-echo "  Package [com.ownyourtv.launcher] (1a2b3c):"
-echo "    requested permissions:"
-echo "      android.permission.WRITE_SECURE_SETTINGS"
-case "$(cat "$FAKE_SECURE.readback")" in
-  fail) exit 1 ;;
-  timeout) echo "*** SERVICE 'package' DUMP TIMEOUT (10000ms) EXPIRED ***"; exit 0 ;;
-esac
-if [ "$(cat "$FAKE_SECURE")" = granted ]; then
-  echo "    install permissions:"
-  echo "      android.permission.WRITE_SECURE_SETTINGS: granted=true"
-fi
-echo "    User 0: ceDataInode=4242 installed=true hidden=false suspended=false stopped=false"
-"""
-
-
-def secure_step(command):
-    shims = os.path.join(os.path.dirname(STATE_PATH), "tv-bin")
-    os.makedirs(shims, exist_ok=True)
-    for name, body in (("pm", PM), ("dumpsys", DUMPSYS)):
-        path = os.path.join(shims, name)
-        with open(path, "w") as f:
-            f.write(body)
-        os.chmod(path, 0o755)
-    secure = shims + "/secure"
-    with open(secure, "w") as f:
-        f.write(state["secure"] + "\n")
-    for suffix, value in ((".grant", "1" if state["grant_works"] else "0"),
-                          (".readback", state["readback"])):
-        with open(secure + suffix, "w") as f:
-            f.write(value + "\n")
-    env = dict(os.environ, PATH=shims + ":" + os.environ["PATH"], FAKE_SECURE=secure)
-    out = subprocess.run(["sh", "-c", command], env=env, capture_output=True, text=True).stdout
-    with open(secure) as f:
-        state["secure"] = f.read().strip()
-    return out
-
-
-# The key helpers' step (and the force stop before it) runs here as written too, in sh, against a `settings` that
+# The key helpers' step (and the force stop before it) runs here as written, in sh, against a `settings` that
 # keeps the accessibility list in the state file; appops, am and sleep do nothing.
 SETTINGS = """#!/bin/sh
 f="$FAKE_A11Y/$3"
@@ -193,10 +135,6 @@ def main():
         commands = []
     for command in commands:
         state["commands"].append(command)
-        if state["link_fails"] and "WRITE_SECURE_SETTINGS" in command:
-            save()
-            sys.stderr.write("Error: could not reach the TV\n")
-            return 2
         if "--batch" in args:
             # As tools/tv.py does: a batch echoes each command before its output.
             sys.stdout.write(f"$ {command}\n")
@@ -242,17 +180,12 @@ class MinSdkGuardTest(unittest.TestCase):
         self.home = self.base / "home"
         self.home.mkdir()
 
-    def install(self, restore=None, extra_env=None, **overrides):
-        """Run the script; `restore` is the retired RESTORE_KEY_SERVICES value to pass, None for none."""
+    def install(self, extra_env=None, **overrides):
         state = {
             "a11y": None,
             "sdk": "34",
             "home": STOCK_HOME,
             "install_output": "Success\n",
-            "secure": "denied",
-            "grant_works": True,
-            "readback": "ok",
-            "link_fails": False,
             "commands": [],
         }
         state.update(overrides)
@@ -263,9 +196,6 @@ class MinSdkGuardTest(unittest.TestCase):
         env.update(TV_HOST="192.168.1.50", FAKE_TV_STATE=str(self.state_path),
                    HOME=str(self.home), JAVA_HOME=str(self.base / "java"),
                    ANDROID_HOME=str(self.base / "android-sdk"))
-        env.pop("RESTORE_KEY_SERVICES", None)
-        if restore is not None:
-            env["RESTORE_KEY_SERVICES"] = restore
         env.update(extra_env or {})
         if os.name != "posix" or not shutil.which("bash"):
             raise unittest.SkipTest("build-and-install.sh is a POSIX script; it needs bash")
@@ -295,76 +225,6 @@ class MinSdkGuardTest(unittest.TestCase):
         self.assertTrue(self.marker.exists())
         self.assertTrue(any("pm install" in c for c in state["commands"]))
 
-    def assertGrantedCleanly(self, result, state):
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("secure-settings-granted", result.stdout.splitlines())
-        self.assertNotIn("WARNING", result.stderr)
-        self.assertIn("Installed.", result.stdout)
-        self.assertEqual(state["secure"], "granted")
-        self.assertEqual(state["home"], NEW_HOME)
-        self.assertFalse([c for c in state["commands"] if "pm revoke" in c])
-
-    def assertWarnedAndFinished(self, result):
-        # The launcher is installed and is Home by then: the install ends normally, with a warning.
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("WARNING: WRITE_SECURE_SETTINGS was not granted (secure-settings-granted missing)",
-                      result.stderr)
-        self.assertIn("cannot take over the TV's screensaver", result.stderr)
-        self.assertIn("Check by hand", result.stderr)
-        self.assertIn("Installed.", result.stdout)
-
-    def test_a_tv_that_had_it_revoked_gets_it(self):
-        result, state = self.install(secure="denied")
-        self.assertGrantedCleanly(result, state)
-
-    def test_a_tv_that_holds_it_keeps_it(self):
-        result, state = self.install(secure="granted")
-        self.assertGrantedCleanly(result, state)
-
-    def test_the_retired_flag_is_accepted_and_ignored(self):
-        # Old command lines still work, and change nothing: the same commands reach the TV with the flag
-        # unset, 0 or 1, and the permission is granted each time.
-        if os.name != "posix" or not shutil.which("bash"):
-            raise unittest.SkipTest("build-and-install.sh is a POSIX script; it needs bash")
-        sent = {}
-        for value in (None, "0", "1"):
-            with self.subTest(RESTORE_KEY_SERVICES=value):
-                result, state = self.install(restore=value)
-                self.assertGrantedCleanly(result, state)
-                sent[value] = state["commands"]
-        self.assertEqual(sent[None], sent["0"])
-        self.assertEqual(sent[None], sent["1"])
-
-    def test_the_grant_is_the_last_step_after_home_is_confirmed(self):
-        # Nothing else about the install moved: the grant runs once, after the Home check, as the old step did.
-        _, state = self.install()
-        commands = state["commands"]
-        grants = [i for i, c in enumerate(commands) if "WRITE_SECURE_SETTINGS" in c]
-        self.assertEqual(len(grants), 1, commands)
-        self.assertEqual(grants[0], len(commands) - 1, commands)
-        self.assertTrue(commands[grants[0]].startswith(
-            "pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS && "))
-        last_home_check = max(i for i, c in enumerate(commands)
-                              if "resolve-activity" in c and "set-home-activity" not in c)
-        self.assertLess(last_home_check, grants[0])
-
-    def test_a_refused_grant_warns_and_the_install_ends(self):
-        result, state = self.install(grant_works=False)
-        self.assertWarnedAndFinished(result)
-        self.assertEqual(state["secure"], "denied")
-        self.assertEqual(state["home"], NEW_HOME)
-
-    def test_a_grant_whose_readback_fails_or_times_out_warns(self):
-        for readback in ("fail", "timeout"):
-            with self.subTest(readback=readback):
-                result, _ = self.install(readback=readback)
-                self.assertWarnedAndFinished(result)
-
-    def test_a_tv_that_cannot_be_reached_gets_the_warning(self):
-        # tv.py exits non-zero for this step only; set -e must not stop the script before the warning.
-        result, _ = self.install(link_fails=True)
-        self.assertWarnedAndFinished(result)
-
     def test_the_number_comes_from_the_build_file(self):
         # What #608 (minSdk 24) changes: the guard has to follow the build file, not a copy of it.
         self.gradle.write_text("android {\n    defaultConfig {\n        minSdk 24\n    }\n}\n")
@@ -392,8 +252,8 @@ class MinSdkGuardTest(unittest.TestCase):
         self.assertEqual(state["home"], community_home)
         commands = state["commands"]
         self.assertIn(f"cmd package set-home-activity --user 0 {community_home}", commands)
-        self.assertTrue(any(c.startswith(f"pm grant {COMMUNITY} android.permission.WRITE_SECURE_SETTINGS && ")
-                            for c in commands), commands)
+        self.assertIn(f"pm grant {COMMUNITY} android.permission.WRITE_SECURE_SETTINGS && echo secure-settings-granted",
+                      commands)
         self.assertTrue(any(c.startswith(f"appops set {COMMUNITY} REQUEST_INSTALL_PACKAGES") for c in commands))
         self.assertFalse([c for c in commands if re.search(r"com\.ownyourtv\.launcher(?![.\w])", c)],
                          "nothing may name the official app when the APK is the community build")

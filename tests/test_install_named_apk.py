@@ -71,8 +71,6 @@ def answer(command):
         return "sample_tv\n"
     if "pm install" in command:
         return "Success\n"
-    if "pm grant" in command and "WRITE_SECURE_SETTINGS" in command:
-        return "secure-settings-granted\n"
     if "am start" in command:
         return "Status: ok\n"
     if "set-home-activity" in command:

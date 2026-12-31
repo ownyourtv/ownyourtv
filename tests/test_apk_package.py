@@ -278,7 +278,10 @@ class InstallScriptsTest(unittest.TestCase):
             for variable, word in variables:
                 sentence = sentence.replace(variable, word)
             said.append(sentence)
-            self.assertNotIn("com.ownyourtv.launcher", text, f"{name} assumes no ID")
+            # The word the start check says to the launcher holds our name whatever the app's ID is.
+            self.assertEqual(text.count("com.ownyourtv.launcher.COMPUTER_INSTALL"), 1, name)
+            self.assertNotIn("com.ownyourtv.launcher", text.replace("com.ownyourtv.launcher.COMPUTER_INSTALL", ""),
+                             f"{name} assumes no ID")
         self.assertEqual(said[0], said[1])
         self.assertIn("Another app's NAME", said[0])
         self.assertIn("has to be switched off first", said[0])

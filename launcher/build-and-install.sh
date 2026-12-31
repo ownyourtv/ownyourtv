@@ -192,10 +192,13 @@ esac
 # With STOCK_LAUNCHER=none the stock launcher stays enabled (stock_home_redirect): a MAIN+HOME start would
 # make this launcher the home process until a restart, and Android then blocks the stock launcher's
 # remote-button launches (BAL_BLOCK, #1274). The component alone still proves the activity comes up.
+# OwnYourTV: the extra tells the launcher that a computer is installing it, so that it does not offer its own setup on
+# the TV before it is Home. Its name is the same for every application ID; a release before 161 ignores it.
+COMPUTER_INSTALL="--ez com.ownyourtv.launcher.COMPUTER_INSTALL true"
 if [ "$STOCK_LAUNCHER" = none ]; then
-  START_CMD="am start -W -n $LAUNCHER_HOME"
+  START_CMD="am start -W -n $LAUNCHER_HOME $COMPUTER_INSTALL"
 else
-  START_CMD="am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $LAUNCHER_HOME"
+  START_CMD="am start -W -a android.intent.action.MAIN -c android.intent.category.HOME -n $LAUNCHER_HOME $COMPUTER_INSTALL"
 fi
 START_OUT=$("$PY" -I ../tools/tv.py "$START_CMD")
 echo "$START_OUT"
@@ -206,10 +209,11 @@ if ! printf '%s' "$START_OUT" | grep -q '^Status: ok[[:space:]]*$' || printf '%s
   exit 1
 fi
 # OwnYourTV: "install unknown apps" allowed for the launcher (the appops line), so that it may install its own
-# updates without asking (Android 12+; contract section 8).
+# updates without asking (Android 12+; contract section 8). A command the TV refuses prints nothing here; what the TV
+# really gave is read back at the end.
 printf '%s\n' \
-  "pm grant $LAUNCHER_PKG android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted" \
-  "appops set $LAUNCHER_PKG REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed" \
+  "pm grant $LAUNCHER_PKG android.permission.ACCESS_FINE_LOCATION 2>/dev/null && echo location-granted" \
+  "appops set $LAUNCHER_PKG REQUEST_INSTALL_PACKAGES allow 2>/dev/null && echo install-allowed" \
   "cmd package compile -m speed -f $LAUNCHER_PKG" \
   "$DISABLE_STOCK" \
   "cmd package set-home-activity --user 0 $LAUNCHER_HOME" \
@@ -311,24 +315,81 @@ if [ "${HOME_KEY_SERVICE:-0}" = 1 ]; then enable_service HomeKeyService; fi
 # and its start delay with it, and with restore_key_services (config.xml or a theme) Home puts these helpers back after
 # a force stop. Only ADB can grant it, and ADB is there only at install. It opens every secure and global setting, not
 # only these.
-# tv.py does not hand back the TV shell's exit status, so the step prints its marker only once dumpsys shows the
-# permission granted. A dumpsys that does not list it, fails, or ran out of time (it says DUMP TIMEOUT and still exits
-# 0, cut off before the granted line) prints nothing. A missing marker is a warning, not an error: the launcher is
-# installed and is Home, and checks for itself whether it holds the permission.
+# A refusal prints the TV's own reason here. A tv.py that cannot reach the TV fails, and must not stop the script bare.
 SECURE=android.permission.WRITE_SECURE_SETTINGS
-READ="s=\$(dumpsys package $LAUNCHER_PKG) && case \"\$s\" in *\"DUMP TIMEOUT\"*) ;; *\"$SECURE: granted=true\"*)"
-MARK=secure-settings-granted
-STEP="pm grant $LAUNCHER_PKG $SECURE && $READ echo $MARK ;; esac"
-# A tv.py that cannot reach the TV fails here too, and gets the same warning instead of stopping the script bare.
-OUT=$("$PY" -I ../tools/tv.py "$STEP") || OUT=""
-echo "$OUT"
-# Only a line that is the marker and nothing else counts: the step's own text contains it too.
-ACK_FOUND=0
-while IFS= read -r line; do
-  if [ "${line%$'\r'}" = "$MARK" ]; then ACK_FOUND=1; break; fi
-done <<< "$OUT"
-if [ "$ACK_FOUND" != 1 ]; then
-  echo "WARNING: WRITE_SECURE_SETTINGS was not granted ($MARK missing). The launcher is installed and is Home; without the" >&2
-  echo "permission it cannot take over the TV's screensaver nor put the key helpers back. Check by hand: tools/tv.py 'dumpsys package $LAUNCHER_PKG' | grep $SECURE" >&2
+STEP="pm grant $LAUNCHER_PKG $SECURE && echo secure-settings-granted"
+"$PY" -I ../tools/tv.py "$STEP" || true
+
+# OwnYourTV: what the TV really gave, read back for all three permissions, because a grant that is answered without an
+# error is not proof. Only Android user 0 counts: a TV can have a second user, whose lines are in the same dump. It is
+# one command with one line per permission, so a lost connection leaves no line at all and cannot pass for a refusal.
+# user0 says that the dump got as far as the app's state: a dumpsys that failed or ran out of time (DUMP TIMEOUT, exit
+# status 0) counts nothing either. build-and-install.ps1 sends the same text (tests/test_install_permissions.py).
+READ_BACK="echo user0=\$(dumpsys package $LAUNCHER_PKG | grep -c '^ *User 0:'); echo ACCESS_FINE_LOCATION=\$(dumpsys package $LAUNCHER_PKG | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'); echo WRITE_SECURE_SETTINGS=\$(dumpsys package $LAUNCHER_PKG | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'); echo REQUEST_INSTALL_PACKAGES=\$(appops get $LAUNCHER_PKG REQUEST_INSTALL_PACKAGES)"
+# What an answer to it says of one permission: given, missing, or unread when the answer does not tell.
+permission_state() {   # $1 = the answer, $2 = the permission
+  dumped=0; value=""
+  while IFS= read -r line; do
+    line=${line%$'\r'}
+    case "$line" in
+      user0=[1-9]*) dumped=1 ;;
+      "$2="*) value=${line#"$2="} ;;
+    esac
+  done <<< "$1"
+  if [ "$2" = REQUEST_INSTALL_PACKAGES ]; then
+    case "$value" in
+      *"REQUEST_INSTALL_PACKAGES: allow"*) echo given ;;
+      "") echo unread ;;
+      *) echo missing ;;
+    esac
+  else
+    case "$value" in
+      [1-9]*) echo given ;;
+      0) if [ "$dumped" = 1 ]; then echo missing; else echo unread; fi ;;
+      *) echo unread ;;
+    esac
+  fi
+}
+PERMISSIONS="ACCESS_FINE_LOCATION REQUEST_INSTALL_PACKAGES WRITE_SECURE_SETTINGS"
+FIRST=$("$PY" -I ../tools/tv.py "$READ_BACK") || FIRST=""
+AGAIN=""
+for p in $PERMISSIONS; do
+  if [ "$(permission_state "$FIRST" "$p")" = missing ]; then
+    case "$p" in
+      REQUEST_INSTALL_PACKAGES) AGAIN="${AGAIN}appops set $LAUNCHER_PKG $p allow"$'\n' ;;
+      *) AGAIN="${AGAIN}pm grant $LAUNCHER_PKG android.permission.$p"$'\n' ;;
+    esac
+  fi
+done
+# A missing one is given once more, with the TV's own reason on screen when it refuses, and read again.
+SECOND=""
+if [ -n "$AGAIN" ]; then
+  echo "Not every permission was given; trying the missing ones once more."
+  printf '%s' "$AGAIN" | "$PY" -I ../tools/tv.py --batch || true
+  SECOND=$("$PY" -I ../tools/tv.py "$READ_BACK") || SECOND=""
+fi
+# The report. Neither a missing permission nor one that could not be checked is an error: the launcher is installed and
+# is Home, and checks for itself what it holds.
+GIVEN=""; MISSING=""; UNREAD=""
+for p in $PERMISSIONS; do
+  state=$(permission_state "$FIRST" "$p")
+  if [ "$state" = missing ]; then state=$(permission_state "$SECOND" "$p"); fi
+  case "$state" in
+    given) GIVEN="$GIVEN${GIVEN:+, }$p" ;;
+    missing) MISSING="$MISSING${MISSING:+ }$p" ;;
+    *) UNREAD="$UNREAD${UNREAD:+, }$p" ;;
+  esac
+done
+if [ -n "$GIVEN" ]; then echo "Permissions given, read back from the TV: $GIVEN."; fi
+for p in $MISSING; do
+  case "$p" in
+    ACCESS_FINE_LOCATION) without="Home cannot show the name of the Wi-Fi network" ;;
+    REQUEST_INSTALL_PACKAGES) without="the launcher cannot install its own updates without asking on the TV" ;;
+    *) without="the launcher cannot take over the TV's screensaver nor put the key helpers back" ;;
+  esac
+  echo "WARNING: the TV did not give $p, also on a second try. The launcher is installed and is Home; without this permission $without." >&2
+done
+if [ -n "$UNREAD" ]; then
+  echo "WARNING: could not be checked, because the TV did not answer in full: $UNREAD. The launcher is installed and is Home. Check by hand once the TV answers: tools/tv.py 'dumpsys package $LAUNCHER_PKG' and tools/tv.py 'appops get $LAUNCHER_PKG REQUEST_INSTALL_PACKAGES'" >&2
 fi
 echo "Installed. Press Home on the remote to see it."

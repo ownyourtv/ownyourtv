@@ -13,7 +13,7 @@ suites; their .ps1 twins were only read as text, so a change to the twin alone p
   * theme.ps1 against a TV whose answer to "which OwnYourTV is here" failed, was refused or was cut off: exit 2,
     nothing pushed; and against one that answers, the push goes to the app it named (the official one for none).
 
-PowerShell is `pwsh`, or Windows PowerShell on Windows; without either these skip, as test_launcher_secure_ack's do.
+PowerShell is `pwsh`, or Windows PowerShell on Windows; without either these skip, as test_install_permissions' twins do.
 The two scripts themselves run on Windows only: their paths are Windows paths (`..\\tools\\apk_package.py`,
 `venv\\Scripts\\python.exe`), which pwsh on Linux hands to Python unchanged. The Enable-Service step is only built
 by PowerShell and runs in sh, so it runs wherever both exist (CI's Linux runner).
