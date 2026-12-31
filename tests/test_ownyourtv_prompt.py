@@ -255,7 +255,7 @@ class OneInstallerTest(unittest.TestCase):
                 self.assertIn(f"black or shows the setup wizard, do not restart the TV: {put_back}", body)
                 self.assertEqual(2, body.count(put_back), "a black screen, and a failed start after the restart")
                 self.assertIn("\nThen put the stock Home back:\n", block(TYPED, "typed", "put-back-" + name))
-                self.assertIn("on every TV, with or without a setup wizard, run one of the two blocks below", body)
+                self.assertIn("on every TV, with or without a setup wizard, look once more who is Home", body)
         self.assertIn("on every TV, also one without a setup wizard and one where OwnYourTV is already Home", step)
 
 
@@ -644,6 +644,37 @@ class ScriptsAgreeTest(unittest.TestCase):
                 self.assertIn("boot_count", body[off - 200:back])
                 self.assertIn("boot_count", body[back:body.index(stock_off)])
                 self.assertLess(body.index(stock_off), body.rindex("settings put global adb_enabled 0"))
+
+    def test_home_is_read_again_right_before_the_stock_launcher_goes(self):
+        # Another setup, or the restart, can have changed Home since it was first read: the switch-off never rests on
+        # what was read before.
+        install = block(PROMPT, "prompt", "install")
+        again = install.index("read the Home query and `pm list packages -d --user 0` once more, right before you switch")
+        self.assertLess(install.index("Then do c once more"), again)
+        self.assertLess(again, install.index("pm disable-user --user 0 STOCK_LAUNCHER"))
+        self.assertIn("It names OwnYourTV and did not in a: another setup got there first. Switch nothing else off", install)
+        for name, query, stock in (("windows", "adb shell $homeQuery", "$stock"),
+                                   ("macos", 'adb shell "$HOME_QUERY"', "$STOCK"),
+                                   ("linux", 'adb shell "$HOME_QUERY"', "$STOCK")):
+            with self.subTest(typed=name):
+                body = block(TYPED, "typed", name)
+                look = body.index("look once more who is Home, right before anything is switched off")
+                off = body.index("pm disable-user --user 0 " + stock)
+                self.assertLess(look, body.index(query, look))
+                self.assertLess(body.index(query, look), off)
+                self.assertLess(body.rindex("COMPUTER_INSTALL true", 0, off), look)
+
+    def test_nothing_reconnects_once_debugging_is_switched_off(self):
+        install = block(PROMPT, "prompt", "install")
+        self.assertIn("This exception ends when you switch debugging off in step 7", install)
+        self.assertIn("never ask me to switch debugging on again", install)
+        self.assertLess(install.index("The rule about reconnecting ends here"),
+                        install.rindex("settings put global adb_enabled 0"))
+        for name in ("windows", "macos", "linux"):
+            with self.subTest(typed=name):
+                body = block(TYPED, "typed", name)
+                self.assertIn("do not run `reconnect` again: the connection is meant to be gone", body)
+                self.assertNotRegex(body[body.rindex("settings put global adb_enabled 0"):], r"(?m)^reconnect")
 
     def test_home_is_set_after_the_disables(self):
         install = block(PROMPT, "prompt", "install")

@@ -167,7 +167,7 @@ function reconnect($port = 5555) {
 ```
 
 What you should see each time you run `reconnect`: a list with the TV's address followed by `device`.
-If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers.
+If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers. Once you have switched debugging off in step 7, do not run `reconnect` again: the connection is meant to be gone.
 
 **If the TV restarts without your asking, or the connection drops,** during this step, change nothing yet (after the restart that this page asks for, simply go on). Reconnect and look at how the TV is:
 
@@ -259,7 +259,16 @@ adb shell am force-stop com.ownyourtv.launcher
 What you should see: the same as in the start check. If OwnYourTV was on this TV before step 4, look at its remote-button helpers again too.
 If not: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Now, on every TV, with or without a setup wizard, run one of the two blocks below. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
+Now, on every TV, with or without a setup wizard, look once more who is Home, right before anything is switched off. It can have changed, above all over a restart:
+
+```powershell
+adb shell $homeQuery
+```
+
+What you should see: a last line that starts with your stock launcher: run the first of the two blocks below. If it starts with `com.ownyourtv.launcher/`, OwnYourTV is Home already: run only the second block, "OwnYourTV already Home".
+If not: with anything else, run the put-back commands below, and stop.
+
+Run one of the two blocks. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
 
 Switch the stock launcher off:
 
@@ -364,7 +373,7 @@ adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
 What you should see: the same as in step 5.
 If not: ask again as in step 5, and run the permission check once more.
 
-**Switch debugging off.** After this the computer cannot reach the TV. If you used Wireless debugging, run this:
+**Switch debugging off.** After this the computer cannot reach the TV, and it is not meant to: do not run `reconnect` again, and leave debugging off. If you used Wireless debugging, run this:
 
 ```powershell
 Start-Sleep -Seconds 15
@@ -525,7 +534,7 @@ reconnect() {
 ```
 
 What you should see each time you run `reconnect`: a list with the TV's address followed by `device`.
-If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers.
+If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers. Once you have switched debugging off in step 7, do not run `reconnect` again: the connection is meant to be gone.
 
 **If the TV restarts without your asking, or the connection drops,** during this step, change nothing yet (after the restart that this page asks for, simply go on). Reconnect and look at how the TV is:
 
@@ -617,7 +626,16 @@ adb shell am force-stop com.ownyourtv.launcher
 What you should see: the same as in the start check. If OwnYourTV was on this TV before step 4, look at its remote-button helpers again too.
 If not: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Now, on every TV, with or without a setup wizard, run one of the two blocks below. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
+Now, on every TV, with or without a setup wizard, look once more who is Home, right before anything is switched off. It can have changed, above all over a restart:
+
+```bash
+adb shell "$HOME_QUERY"
+```
+
+What you should see: a last line that starts with your stock launcher: run the first of the two blocks below. If it starts with `com.ownyourtv.launcher/`, OwnYourTV is Home already: run only the second block, "OwnYourTV already Home".
+If not: with anything else, run the put-back commands below, and stop.
+
+Run one of the two blocks. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
 
 Switch the stock launcher off:
 
@@ -722,7 +740,7 @@ adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
 What you should see: the same as in step 5.
 If not: ask again as in step 5, and run the permission check once more.
 
-**Switch debugging off.** After this the computer cannot reach the TV. If you used Wireless debugging, run this:
+**Switch debugging off.** After this the computer cannot reach the TV, and it is not meant to: do not run `reconnect` again, and leave debugging off. If you used Wireless debugging, run this:
 
 ```bash
 sleep 15
@@ -883,7 +901,7 @@ reconnect() {
 ```
 
 What you should see each time you run `reconnect`: a list with the TV's address followed by `device`.
-If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers.
+If not (`NOT CONNECTED`): look at the TV. Is it on? Does it ask "Allow USB debugging?" again (`unauthorized`)? Then choose Allow. In Developer options, is USB debugging still on? With Wireless debugging, switch it on again and run `reconnect PORT` with the port the TV shows now: it has a new port after every restart. If the TV still cannot be reached, stop. If your stock launcher is off by then, run the put-back commands below as soon as the TV answers. Once you have switched debugging off in step 7, do not run `reconnect` again: the connection is meant to be gone.
 
 **If the TV restarts without your asking, or the connection drops,** during this step, change nothing yet (after the restart that this page asks for, simply go on). Reconnect and look at how the TV is:
 
@@ -975,7 +993,16 @@ adb shell am force-stop com.ownyourtv.launcher
 What you should see: the same as in the start check. If OwnYourTV was on this TV before step 4, look at its remote-button helpers again too.
 If not: run the put-back commands below, from "Then put the stock Home back", and stop.
 
-Now, on every TV, with or without a setup wizard, run one of the two blocks below. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
+Now, on every TV, with or without a setup wizard, look once more who is Home, right before anything is switched off. It can have changed, above all over a restart:
+
+```bash
+adb shell "$HOME_QUERY"
+```
+
+What you should see: a last line that starts with your stock launcher: run the first of the two blocks below. If it starts with `com.ownyourtv.launcher/`, OwnYourTV is Home already: run only the second block, "OwnYourTV already Home".
+If not: with anything else, run the put-back commands below, and stop.
+
+Run one of the two blocks. Each also asks the TV to give OwnYourTV the permission `WRITE_SECURE_SETTINGS`. It lets OwnYourTV change every secure and global setting of the TV; OwnYourTV uses it for the TV's screensaver choice and the delay before it starts, and to switch its remote-button helpers back on. If the TV refuses it, the install goes on without it.
 
 Switch the stock launcher off:
 
@@ -1080,7 +1107,7 @@ adb shell appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES
 What you should see: the same as in step 5.
 If not: ask again as in step 5, and run the permission check once more.
 
-**Switch debugging off.** After this the computer cannot reach the TV. If you used Wireless debugging, run this:
+**Switch debugging off.** After this the computer cannot reach the TV, and it is not meant to: do not run `reconnect` again, and leave debugging off. If you used Wireless debugging, run this:
 
 ```bash
 sleep 15

@@ -26,7 +26,7 @@ Download information: https://ownyourtv.com/download.json
 Rules for the whole session
 - Ask me before every step that changes anything on the TV, and wait for my yes.
 - If something is not as this prompt describes, or a command answers in a way you did not expect, stop, tell me plainly what you saw, and wait. Do not look for a way around it, and do not repeat a failing command in a loop.
-- One exception, to reconnect: whenever the TV restarts or the connection drops, tell me, run `adb disconnect TV_IP:PORT`, then try `adb connect TV_IP:PORT` every 10 seconds for at most two minutes, until `adb devices` shows the TV as `device`. `unauthorized` means that the TV asks "Allow USB debugging?" again: ask me to choose Allow. If it does not come back, ask me whether the TV is on, and to look in Developer options whether USB debugging is still on. With Wireless debugging, ask me to switch it on again and to read you the new port. If the TV still cannot be reached, stop and tell me.
+- One exception, to reconnect: whenever the TV restarts or the connection drops, tell me, run `adb disconnect TV_IP:PORT`, then try `adb connect TV_IP:PORT` every 10 seconds for at most two minutes, until `adb devices` shows the TV as `device`. `unauthorized` means that the TV asks "Allow USB debugging?" again: ask me to choose Allow. If it does not come back, ask me whether the TV is on, and to look in Developer options whether USB debugging is still on. With Wireless debugging, ask me to switch it on again and to read you the new port. If the TV still cannot be reached, stop and tell me. This exception ends when you switch debugging off in step 7: from then on the connection is meant to be gone. Do not reconnect, and never ask me to switch debugging on again.
 - If you have to stop for good, first offer to switch debugging off, as step 7 describes.
 - Never uninstall anything from the TV. Never use root. Never try to get around a warning or a protection the TV shows.
 - Never take a screenshot or a recording of the TV's screen. Ask me what I see instead.
@@ -118,9 +118,13 @@ f. First, only when d says that the setup wizard has to be switched off, or need
    - Read `settings get global boot_count`. Ask me, then: `pm disable-user --user 0 com.google.android.tungsten.setupwraith` (not when it is off already). `pm list packages -d --user 0` must list it now; if not, stop.
    - Wait 15 seconds: Android writes package changes to storage a few seconds later. Ask me to press Home. If I see a black screen or the setup wizard, do not restart the TV: do h.
    - Ask me to restart the TV (Settings > System > Restart, or its power menu). Then reconnect as the rules say. `boot_count` must be higher than before: if not, the TV did not really restart, and I try again.
-   - One minute after Home is back, read `pm list packages -d --user 0`. If the setup wizard is not in it, this TV switches it on again at every start: stop. Tell me that OwnYourTV cannot be the Home screen of this TV and that its own Home is as it was. Go to step 7.
+   - One minute after Home is back, read `pm list packages -d --user 0`. If the setup wizard is not in it, this TV switches it on again at every start: if the Home query does not name STOCK_LAUNCHER any more, do h; otherwise stop. Tell me that OwnYourTV cannot be the Home screen of this TV and that its own Home is as it was. Go to step 7.
    - Then do c once more, closing it again included.
-   Then, on every TV, also one without a setup wizard and one where OwnYourTV is already Home: ask me, then send these as one `adb shell` call, in this order (one per line, or joined with `;`):
+   Then, on every TV, also one without a setup wizard and one where OwnYourTV is already Home: read the Home query and `pm list packages -d --user 0` once more, right before you switch anything off, because both can have changed since a, above all over a restart.
+   - The Home query names STOCK_LAUNCHER, or OwnYourTV as it did in a: go on.
+   - It names OwnYourTV and did not in a: another setup got there first. Switch nothing else off, and treat this TV from here on as one where OwnYourTV was already Home. If STOCK_LAUNCHER is still on, tell me, and switch it off only if I say yes.
+   - It names anything else: do h.
+   Then ask me, and send these as one `adb shell` call, in this order (one per line, or joined with `;`):
    pm grant com.ownyourtv.launcher android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-asked
    appops set com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-asked
    pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo secure-settings-asked
@@ -159,7 +163,7 @@ h. If a check in g fails, a step above sends you here, or the TV cannot be reach
 - Wait 15 seconds after the last change: Android writes package changes to storage a few seconds later. Read `settings get global boot_count`.
 - Ask me to restart the TV once from its power menu and to tell you whether OwnYourTV comes up as Home. Reconnect as the rules say; `boot_count` must be higher than before.
 - Check that all of it held: the Home query's last line starts with `com.ownyourtv.launcher/`; every package in the undo record is still in `pm list packages -d --user 0`; and the permission check of step 5 f. If OwnYourTV is not Home, or the stock launcher or the setup wizard is on again, do step 5 h. If another app is on again, tell me which. If a permission is gone, give it once more, check it, and wait 15 seconds.
-- Tell me that you are about to switch debugging off and cannot reach the TV after that.
+- Tell me that you are about to switch debugging off and cannot reach the TV after that. The rule about reconnecting ends here.
 - Read `settings get global adb_wifi_enabled`. Then, in one TV command: `settings put global adb_wifi_enabled 0; settings put global adb_enabled 0` (leave out the first part if the answer was not 1).
 - Check that the TV now refuses connections: `adb disconnect`, then `adb connect TV_IP:5555`, and the same for the last Wireless debugging port if one was used. Only an answer that the connection was refused shows the port is closed. If it connects, debugging is still on: ask me to switch USB debugging, Network debugging and Wireless debugging off in Developer options, then check again. A timeout, "no route to host" or no answer proves nothing (the TV may be asleep or out of reach): say so.
 - Ask me to look in Developer options, the next time I restart the TV, that debugging is still off.
