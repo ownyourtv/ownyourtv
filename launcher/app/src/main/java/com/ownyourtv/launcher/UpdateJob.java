@@ -49,7 +49,7 @@ import java.util.Set;
  * one is under way. A stopped job is let go without stopping its run, and asks for no reschedule.
  */
 public final class UpdateJob extends JobService {
-    /** The jobs' ids in this app. The ad SDK's fetch job takes 0x0a24, and 0x0a1f is retired: neither is used here. */
+    /** The jobs' ids in this app. The ad SDK's fetch job takes 0x0a24, and 0x0a1f is retired: neither is used here. {@link SetupResumeJob} takes 0x0a27. */
     static final int DAILY_ID = 0x0a20;
     static final int BOOT_ID = 0x0a21;
     static final int RETRY_ID = 0x0a22;

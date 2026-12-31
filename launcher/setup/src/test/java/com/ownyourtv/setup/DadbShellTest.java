@@ -148,6 +148,47 @@ public class DadbShellTest {
     }
 
     @Test
+    public void aRememberedKeyIsLetInByItsSignatureAlone() throws Exception {
+        tv.start(Scenario.ACCEPT);
+        DadbShell shell = shell(5000);
+        shell.openRemembered();
+        assertEquals("the connection works as any other", 3, shell.run("echo second").exitCode());
+        assertEquals("a long command too", 0, shell.run("echo " + new String(new char[20_000]).replace('\0', 'x'))
+                .exitCode());
+        assertEquals(null, tv.publicKey.get());
+        shell.close();
+    }
+
+    @Test
+    public void aTvThatWouldAskIsLeftBeforeThePublicHalfIsSent() throws Exception {
+        tv.start(Scenario.ASK_AGAIN_THEN_SILENT);
+        DadbShell shell = shell(30_000);
+        try {
+            shell.openRemembered();
+            fail("connected with a key the TV does not remember");
+        } catch (DadbShell.NotRemembered expected) {
+            assertEquals("connect: the TV does not remember the key", expected.getMessage());
+        }
+        assertTrue("signed", tv.signed.await(5, TimeUnit.SECONDS));
+        assertTrue("and gone at once", tv.disconnected.await(5, TimeUnit.SECONDS));
+        assertEquals("not a byte of the message that makes the TV ask", 0, tv.afterTheSecondToken.get());
+        assertEquals(1, tv.keyOffered.getCount());
+        assertTrue(shell.cancelled());
+    }
+
+    @Test
+    public void withoutAKeyNothingIsConnected() throws IOException {
+        DadbShell shell = new DadbShell("127.0.0.1", tv.port(), new AdbKey(temp.newFolder("no-key")), 2000, 5000);
+        try {
+            shell.openRemembered();
+            fail("opened without a key");
+        } catch (DadbShell.NotRemembered expected) {
+            assertEquals("key: none", expected.getMessage());
+        }
+        assertTrue(shell.cancelled());
+    }
+
+    @Test
     public void aLateAnswerToAGivenUpAttemptIsThrownAway() throws Exception {
         tv.start(Scenario.ACCEPT_LATE);
         DadbShell shell = shell(30_000);
@@ -297,6 +338,9 @@ public class DadbShellTest {
         final List<String> opened = new CopyOnWriteArrayList<>();
         final AtomicReference<byte[]> publicKey = new AtomicReference<>();
         final AtomicReference<Integer> signatureLength = new AtomicReference<>(0);
+        /** 1 once anything came after the TV asked for more than the signature. */
+        final java.util.concurrent.atomic.AtomicInteger afterTheSecondToken =
+                new java.util.concurrent.atomic.AtomicInteger();
         final CountDownLatch keyOffered = new CountDownLatch(1);
         final CountDownLatch signed = new CountDownLatch(1);
         final CountDownLatch answerNow = new CountDownLatch(1);
@@ -336,7 +380,11 @@ public class DadbShellTest {
             switch (scenario) {
                 case ASK_AGAIN_THEN_SILENT: {
                     write(out, AUTH, AUTH_TOKEN, 0, new byte[20]);
-                    Message key = read(in);
+                    int first = in.read();
+                    if (first < 0) return; // the client left without a word
+                    afterTheSecondToken.incrementAndGet();
+                    Message key = read(new DataInputStream(new java.io.SequenceInputStream(
+                            new java.io.ByteArrayInputStream(new byte[]{(byte) first}), in)));
                     if (key.command != AUTH || key.arg0 != AUTH_RSA_PUBLIC) throw new IOException("expected a key");
                     publicKey.set(key.payload);
                     keyOffered.countDown();

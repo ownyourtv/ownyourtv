@@ -37,7 +37,9 @@ public class HomeSetupCommandsTest {
                 HomeSetupCommands.startCheck(OURS_HOME));
         assertEquals("pm grant " + OURS + " android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted",
                 HomeSetupCommands.grantLocation(OURS));
-        assertEquals("appops set " + OURS + " REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo install-allowed",
+        // Written to storage at once: a restart lost it on a TV.
+        assertEquals("appops set " + OURS + " REQUEST_INSTALL_PACKAGES allow 2>/dev/null; "
+                        + "appops write-settings >/dev/null 2>&1; echo install-allowed",
                 HomeSetupCommands.allowInstall(OURS));
         // PROMPT.md 5f's third line, word for word.
         assertEquals("pm grant com.ownyourtv.launcher android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; "

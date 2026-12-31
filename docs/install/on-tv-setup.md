@@ -23,10 +23,11 @@ The TV tells the app nothing when the viewer chooses Cancel. The app notices it 
 got it back, and no answer came) and gives the attempt up by closing its own connection. Every attempt has a
 number: an answer from an attempt that was given up is thrown away.
 
-Every connection is made while the viewer has the assistant open, and always with the whole key: if the TV has
-forgotten the key, it asks again and the viewer is there to answer. The app never connects with nobody at the
-screen, and has no part that runs at start-up or in the background. (A connection that offers no public key, so that
-the TV could not ask, was tried on a box: the TV showed no question, but its debugging service crashed.)
+Every connection but one is made while the viewer has the assistant open, and with the whole key: if the TV has
+forgotten the key, it asks again and the viewer is there to answer. The one exception is the start after the restart
+(step 7), when nobody may be at the screen. It offers only the key's signature, which is enough for a TV that remembers
+the key, and closes the connection if the TV wants more, so the TV never asks a question then. (Sending an empty public
+key instead was tried on a box: the TV showed no question, but its debugging service crashed.)
 
 ## The sequence
 
@@ -75,8 +76,15 @@ the TV could not ask, was tried on a box: the TV showed no question, but its deb
      the permissions of step 6, to storage a few seconds later, and a restart before that could lose them. Then it
      notes the setup helper as off, with the TV's boot count. The stock launcher is still on.
    - The viewer presses "Restart now" (refused while the setup helper's screen is in front). The TV comes up on
-     its own Home, whatever its firmware does with the setup helper. The viewer opens OwnYourTV again. Only a start with a higher boot count counts as a restart, so an app
-     that crashed and came back still shows "Restart".
+     its own Home, whatever its firmware does with the setup helper. Only a start with a higher boot count counts as a
+     restart, so an app that crashed and came back still shows "Restart".
+   - **OwnYourTV then opens by itself.** Android lets no app open a screen from the background, but a start through the
+     TV's debugging connection is allowed. When the TV has started and the note says that a setup waits for this
+     restart, the app connects with the remembered key and sends one command: start OwnYourTV as Home. It reads and
+     changes nothing else; the setup goes on in its dialog, with the viewer watching. The debugging connection comes up
+     late, so the app tries up to six times in about a minute. It gives up when debugging is off, when the TV does not
+     remember the key, or when nothing answers, and sends nothing when OwnYourTV was opened by hand meanwhile. If it
+     does not open within a minute, the viewer opens it. On a TV where no setup waits, the app only looks for the note.
    - After the restart, the app connects again (the key is remembered) and reads the TV. **The setup helper still
      off**: on to step 8. **The setup helper on again**: this TV switches it back on at every start, so the
      assistant says it cannot, remembers that for this TV, and nothing else was ever changed. If the TV cannot tell
@@ -155,6 +163,7 @@ The app looks at what the TV says first; its record says only what was intended.
 | The record cannot be read | Nothing is changed and nothing is guessed. Only when the app is connected and the TV's Home is one of the four stock launchers, enabled, and the setup helper is not switched off (nothing of ours to undo), the record is deleted and the run starts over. Otherwise the assistant names the two ways back: the TV's own Settings (Apps, show system apps, the TV's launcher, Enable) and the computer route |
 
 Nothing is repaired with nobody at the screen, and nothing has to be: no step leaves the TV without a working Home.
+(After the restart of step 7 the app opens OwnYourTV by itself; the rest waits for its dialog.)
 While a run is unfinished, opening OwnYourTV opens the assistant on "Working"; the app connects with the remembered
 key and does what the table says. If debugging was switched off, or the TV asks "Allow USB debugging?" again, those
 steps come first. After "Done" the key is gone and debugging is off, so a TV whose firmware later switches the setup

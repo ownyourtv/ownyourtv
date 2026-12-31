@@ -203,9 +203,13 @@ public final class HomeSetupCommands {
                 + LOCATION_GRANTED;
     }
 
-    /** PROMPT.md 5f, second line: "install unknown apps" for the launcher's own updates. */
+    /**
+     * PROMPT.md 5f, second line: "install unknown apps" for the launcher's own updates. Android writes this one to
+     * storage late and {@link #REBOOT} does not wait for it (lost over a restart on a TV), so it is written at once.
+     */
     public static String allowInstall(String ours) {
-        return "appops set " + pkg(ours) + " REQUEST_INSTALL_PACKAGES allow 2>/dev/null; echo " + INSTALL_ALLOWED;
+        return "appops set " + pkg(ours) + " REQUEST_INSTALL_PACKAGES allow 2>/dev/null; "
+                + "appops write-settings >/dev/null 2>&1; echo " + INSTALL_ALLOWED;
     }
 
     /**

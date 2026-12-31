@@ -31,8 +31,9 @@
     <!-- OwnYourTV: on Android 12+, asks Android to install the launcher's own update without the viewer's
          confirmation where Android allows that; elsewhere Android asks, over the update dialog. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <!-- OwnYourTV: the update check at start-up of the TV (com.ownyourtv.launcher.UpdateReceiver), and the daily
-         update job kept across reboots, which Android allows only with this permission. -->
+    <!-- OwnYourTV: the update check at start-up of the TV (com.ownyourtv.launcher.UpdateReceiver), a setup that goes on
+         after its restart, and the daily update job kept across reboots, which Android allows only with this
+         permission. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- OwnYourTV: a permission of the app's own, signature level, so no other app can hold it: the update process's
          word that the viewer's update check ended is taken only from a sender that holds it
@@ -176,6 +177,13 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- OwnYourTV: after the restart in the middle of "Set up as Home", OwnYourTV is opened again once
+             (UpdateReceiver schedules this job, and only when such a setup waits). In the main process, where it is
+             known whether the viewer opened it by hand. -->
+        <service
+            android:name="com.ownyourtv.launcher.SetupResumeJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- The system input switcher (com.android.tv.action.VIEW_INPUTS), which is what the remote's Input
              button becomes through the TV's Live TV app or InputKeyService. Disabled here and switched on by
              MainActivity only while handle_view_inputs is true (config.xml or a theme), for sets whose stock

@@ -13,7 +13,8 @@ import com.ownyourtv.update.Updater;
  *
  * <ul>
  *   <li><b>Start-up of the TV</b> ({@code BOOT_COMPLETED}): schedules the boot run, and the daily job if none is
- *       pending. In a build with no updater it cancels whatever an earlier build left.</li>
+ *       pending. In a build with no updater it cancels whatever an earlier build left. Before that, in every build, a
+ *       setup that waits for this restart is taken up again ({@link SetupResumeJob#atBoot}).</li>
  *   <li><b>The installer's status</b> (the explicit intent the update module made for each attempt): handed to
  *       {@link Updater#installerStatus}, which acts on it (for the viewer's attempt it opens Android's confirmation
  *       while the dialog, or the Launcher settings page, is still on screen); then, for the viewer's attempt, whoever
@@ -27,6 +28,7 @@ public final class UpdateReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
         if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+            SetupResumeJob.atBoot(context);
             if (!HomeUpdate.enabled(context)) {
                 UpdateJob.cancelAll(context);
                 return;

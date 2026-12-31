@@ -5,8 +5,8 @@ same four stock launchers, the same setup helper, the same Home component. The m
 the library dadb, a Kotlin library whose class AdbConnection is not an API it promises to keep: so only DadbShell
 may import it, the version is pinned exactly, and THIRD_PARTY_NOTICES.md names every library it links. The
 OwnYourTV modules (update, setup) never import one another or the ad SDK's face; only the app depends on them and on
-the SDK (a published library file). And Setup runs only with the viewer at its dialog: no boot receiver and no job,
-in the module or in the app.
+the SDK (a published library file). And Setup runs only with the viewer at its dialog: no boot receiver, and one job in
+the app (SetupResumeJob), which only brings OwnYourTV to the front after the setup's own restart.
 
 The module has no Home component of its own (the launcher passes its own); the component the script sets is held
 equal to the app's Home activity here, and the module's JVM tests use that same component. The script reads the
@@ -30,6 +30,8 @@ JAVA = MODULE / "src/main/java/com/ownyourtv/setup"
 SCRIPT = LAUNCHER / "build-and-install.sh"
 NOTICES = ROOT / "THIRD_PARTY_NOTICES.md"
 A = "{http://schemas.android.com/apk/res/android}"
+# The app's one job for Setup.
+RESUME_JOB = "com.ownyourtv.launcher.SetupResumeJob"
 # The OwnYourTV modules and the Java packages of each.
 MODULES = {"update": ("update",), "setup": ("setup",)}
 # The ad SDK's face (com.ownyourtv.sdk), which only the app may import: the SDK is a library file, not a module here.
@@ -94,9 +96,10 @@ class HomeSetupModuleTest(unittest.TestCase):
             with self.subTest(test=name):
                 self.assertEqual(java_strings(tests / name, "OURS_HOME"), [home])
 
-    def test_no_boot_receiver_and_no_job_for_setup(self):
-        # Every connection is made with the viewer at the dialog: nothing of Setup runs at start-up or in the
-        # background (a connection with nobody at the screen crashed the TV's ADB service).
+    def test_no_boot_receiver_for_setup_and_one_job_that_only_opens_ownyourtv(self):
+        # The setup itself runs with the viewer at the dialog. The one thing done without: after the setup's restart
+        # SetupResumeJob starts OwnYourTV once. The update process's receiver schedules it, so no process starts with
+        # the TV for it.
         module_manifest = ET.parse(MODULE / "src/main/AndroidManifest.xml").getroot()
         self.assertIsNone(module_manifest.find("application"), "the module declares no component")
         for path in java_files(MODULE / "src/main"):
@@ -113,8 +116,8 @@ class HomeSetupModuleTest(unittest.TestCase):
                     self.assertNotRegex(name, r"(?i)setup", "a boot receiver for Setup")
 
     def test_the_dialog_is_not_a_home_and_starts_nothing_by_itself(self):
-        # The launcher side (D.b step 2) adds one dialog: it never answers Home, and Setup still has no receiver,
-        # service or job in the app.
+        # The launcher side (D.b step 2) adds one dialog: it never answers Home. Setup has no receiver in the app, and
+        # its one service is the job that opens OwnYourTV after the restart.
         app = ET.parse(LAUNCHER / "app/src/main/AndroidManifest.xml").getroot()
         dialogs = [a for a in app.iter("activity") if a.get(A + "name") == "com.ownyourtv.launcher.HomeSetupActivity"]
         self.assertEqual(len(dialogs), 1)
@@ -123,7 +126,15 @@ class HomeSetupModuleTest(unittest.TestCase):
         categories = {c.get(A + "name") for c in dialogs[0].iter("category")}
         self.assertNotIn("android.intent.category.HOME", categories)
         names = [c.get(A + "name") or "" for c in list(app.iter("receiver")) + list(app.iter("service"))]
-        self.assertFalse([n for n in names if "Setup" in n], names)
+        self.assertEqual([RESUME_JOB], [n for n in names if "Setup" in n])
+        job = [s for s in app.iter("service") if s.get(A + "name") == RESUME_JOB][0]
+        self.assertEqual("false", job.get(A + "exported"))
+        self.assertEqual("android.permission.BIND_JOB_SERVICE", job.get(A + "permission"))
+        self.assertIsNone(job.get(A + "process"), "the main process knows whether the viewer opened the setup")
+        self.assertEqual([], list(job.iter("intent-filter")))
+        java = (LAUNCHER / "app/src/main/java/com/ownyourtv/launcher/SetupResumeJob.java").read_text(encoding="utf-8")
+        self.assertIn("shell.openRemembered();", java, "the TV never asks with nobody at the screen")
+        self.assertNotRegex(java, r"HomeSetupRun\b|startActivity|\.open\(\)", "it runs no part of the setup itself")
         app_java = LAUNCHER / "app/src/main/java/com/ownyourtv/launcher"
         for path in sorted(app_java.glob("HomeSetup*.java")):
             with self.subTest(file=path.name):

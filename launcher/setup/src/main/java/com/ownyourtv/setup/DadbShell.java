@@ -2,6 +2,7 @@ package com.ownyourtv.setup;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 
@@ -29,9 +30,10 @@ import dadb.AdbStream;
  * {@code DadbShellTest} and the box check run again. Commands run as {@code shell,v2,raw:<command>}, read whole with
  * {@code AdbShellStream.readAll()}: the exit code and both outputs, as {@code adb shell} gives them.
  *
- * <p>The connection always offers the whole key: the TV may ask "Allow USB debugging?" and shows the public half's
- * fingerprint, so every connection is made with the viewer at the dialog. (A connection that offers the private half
- * only, with an empty public key, was tried on the box and crashed the TV's ADB service: there is no such mode.)
+ * <p>{@link #open()} offers the whole key: the TV may ask "Allow USB debugging?" and shows the public half's
+ * fingerprint, so it is called with the viewer at the dialog. {@link #openRemembered()} never makes the TV ask: a TV
+ * that remembers the key lets it in by its signature, and when it does not, the connection is closed before the public
+ * half is sent. (Sending an empty public half instead was tried on a TV and crashed its ADB service: never do that.)
  *
  * <p>Errors are reported as {@link IOException}s whose message says where it happened and what the library said;
  * never a class name (the release build merges classes). One thread uses a shell; only {@link #cancel()} and
@@ -44,6 +46,13 @@ public final class DadbShell implements Shell {
     /** A write that does not go through in this time is a failure (dadb's own limit). */
     static final long WRITE_TIMEOUT_MS = 10_000;
     private static final String SHELL_V2 = "shell,v2,raw:";
+
+    /** {@link #openRemembered()}: the TV does not remember the key, or there is none. */
+    public static final class NotRemembered extends IOException {
+        NotRemembered(String message) {
+            super(message);
+        }
+    }
 
     private final String host;
     private final int port;
@@ -83,7 +92,30 @@ public final class DadbShell implements Shell {
      *                     read, the shell was cancelled or opened already
      */
     public void open() throws IOException {
-        Socket fresh = new Socket();
+        open(new Socket());
+    }
+
+    /**
+     * As {@link #open()}, but the TV never asks the viewer anything: for a moment when nobody may be at the screen.
+     *
+     * @throws NotRemembered when there is no key, or the TV would have asked about it
+     * @throws IOException   as {@link #open()} throws it
+     */
+    public void openRemembered() throws IOException {
+        if (!key.exists()) {
+            cancel();
+            throw new NotRemembered("key: none");
+        }
+        SignatureOnlySocket only = new SignatureOnlySocket();
+        try {
+            open(only);
+        } catch (IOException failed) {
+            if (only.refused) throw new NotRemembered("connect: the TV does not remember the key");
+            throw failed;
+        }
+    }
+
+    private void open(Socket fresh) throws IOException {
         synchronized (lock) {
             if (cancelled) throw new IOException("connect: cancelled");
             if (socket != null) throw new IOException("connect: opened already");
@@ -174,6 +206,73 @@ public final class DadbShell implements Shell {
     private boolean cancelledAlready() {
         synchronized (lock) {
             return cancelled;
+        }
+    }
+
+    /**
+     * A socket that never sends the public half of a key. In ADB's handshake the client signs the TV's token; only
+     * when the TV asks for more does it send the public half, and that message is what makes the TV ask the viewer.
+     * The library sends it by itself, so it is stopped here, before its first byte: the write fails, and so does every
+     * later one. ADB's messages have a header of 24 bytes, little-endian: command, two arguments, the payload's length,
+     * its sum, and the command inverted.
+     */
+    private static final class SignatureOnlySocket extends Socket {
+        private static final int HEADER = 24;
+        private static final int AUTH = 0x48545541;
+        private static final int AUTH_PUBLIC_KEY = 3;
+
+        volatile boolean refused;
+
+        @Override
+        public OutputStream getOutputStream() throws IOException {
+            OutputStream out = super.getOutputStream();
+            return new OutputStream() {
+                private final byte[] header = new byte[HEADER];
+                private int have;
+                private long payloadLeft;
+
+                @Override
+                public void write(int b) throws IOException {
+                    write(new byte[]{(byte) b}, 0, 1);
+                }
+
+                @Override
+                public void write(byte[] bytes, int offset, int length) throws IOException {
+                    if (refused) throw new IOException("the key's public half is not sent");
+                    for (int i = offset, end = offset + length; i < end; ) {
+                        if (payloadLeft > 0) {
+                            int skipped = (int) Math.min(payloadLeft, end - i);
+                            payloadLeft -= skipped;
+                            i += skipped;
+                            continue;
+                        }
+                        header[have++] = bytes[i++];
+                        if (have < HEADER) continue;
+                        have = 0;
+                        payloadLeft = number(12) & 0xffffffffL;
+                        if (number(0) == AUTH && number(4) == AUTH_PUBLIC_KEY) {
+                            refused = true;
+                            throw new IOException("the key's public half is not sent");
+                        }
+                    }
+                    out.write(bytes, offset, length);
+                }
+
+                @Override
+                public void flush() throws IOException {
+                    out.flush();
+                }
+
+                @Override
+                public void close() throws IOException {
+                    out.close();
+                }
+
+                private int number(int at) {
+                    return header[at] & 0xff | (header[at + 1] & 0xff) << 8 | (header[at + 2] & 0xff) << 16
+                            | (header[at + 3] & 0xff) << 24;
+                }
+            };
         }
     }
 

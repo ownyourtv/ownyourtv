@@ -343,6 +343,22 @@ public final class HomeSetup {
         return instance;
     }
 
+    /** The record's and the key's folder. */
+    static File dir(Context context) {
+        return new File(context.getNoBackupFilesDir(), DIR);
+    }
+
+    /** The record's store. This class's worker is its one writer; everything else only reads. */
+    static HomeSetupStore store(Context context) {
+        return new HomeSetupStore(dir(context));
+    }
+
+    /** {@code Settings.Global.BOOT_COUNT}, or {@link HomeSetupState#NONE}. */
+    static long bootCount(Context context) {
+        int count = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        return count < 0 ? HomeSetupState.NONE : count;
+    }
+
     // ---- Home and the settings row ----
 
     /** Whether Home opens the dialog by itself now ({@link HomeSetupDue}); asked at every Home resume. */
@@ -376,6 +392,15 @@ public final class HomeSetup {
      */
     public boolean holdsHome() {
         return HomeSetupDue.holdsHome(steps != null, running, record(), cleanupRecord(), tv.model());
+    }
+
+    /**
+     * Whether the setup may be opened by itself after the TV's restart ({@link SetupResumeJob}): nobody opened its
+     * dialog in this process, also not to close it again, no run is in flight, and OwnYourTV is not the TV's Home (it
+     * then comes up by itself).
+     */
+    boolean mayGoOnByItself() {
+        return session == 0 && !running && !ours.equals(tv.homePackage());
     }
 
     /** True while a run is in flight: no page of ours opens by itself. */
@@ -1408,8 +1433,8 @@ public final class HomeSetup {
             this.app = app;
             this.ours = ours;
             this.oursHome = oursHome;
-            File dir = new File(app.getNoBackupFilesDir(), DIR);
-            store = new HomeSetupStore(dir);
+            File dir = dir(app);
+            store = store(app);
             cleanups = new CleanupStore(dir);
             key = new AdbKey(dir);
             keyHelper = ours + "/" + InputKeyService.class.getName();
@@ -1488,8 +1513,7 @@ public final class HomeSetup {
 
         @Override
         public long bootCount() {
-            int count = Settings.Global.getInt(app.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
-            return count < 0 ? HomeSetupState.NONE : count;
+            return HomeSetup.bootCount(app);
         }
 
         @Override

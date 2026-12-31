@@ -236,7 +236,7 @@
     <string name="oytv_home_setup_keep_on" translatable="false">Keep the TV on.</string>
     <string name="oytv_home_setup_putting_back" translatable="false">Putting the TV\'s home screen back…</string>
     <string name="oytv_home_setup_restart_title" translatable="false">Restart the TV once</string>
-    <string name="oytv_home_setup_restart_text" translatable="false">The setup helper is switched off. The TV now has to restart once. Afterwards its own home screen comes up: open OwnYourTV again to finish.</string>
+    <string name="oytv_home_setup_restart_text" translatable="false">The setup helper is switched off. The TV now has to restart once. Afterwards its own home screen comes up for a moment, and OwnYourTV goes on by itself. If it does not within a minute, open OwnYourTV.</string>
     <string name="oytv_home_setup_restart_now" translatable="false">Restart now</string>
     <string name="oytv_home_setup_restarting" translatable="false">Restarting…</string>
     <string name="oytv_home_setup_restart_not_done" translatable="false">The TV did not restart. Choose Restart now again.</string>

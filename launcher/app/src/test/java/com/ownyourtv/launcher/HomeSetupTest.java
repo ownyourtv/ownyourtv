@@ -717,6 +717,27 @@ public class HomeSetupTest {
         assertTrue(next.page().lines.isEmpty());
     }
 
+    @Test public void theSetupGoesOnByItselfOnlyWhileNobodyOpenedItInThisProcess() throws InterruptedException {
+        tv.record = TestStates.of(HomeSetupState.Journal.HELPER_OFF, true);
+        tv.boot = 6;
+        tv.home = STOCK;
+        assertTrue("just started with the TV", setup.mayGoOnByItself());
+        tv.home = OURS;
+        assertFalse("OwnYourTV is Home and comes up by itself", setup.mayGoOnByItself());
+        tv.home = STOCK;
+        FakeDialog dialog = new FakeDialog();
+        setup.attach(dialog);
+        settle();
+        assertFalse("the dialog is open", setup.mayGoOnByItself());
+        setup.inFront(dialog, true);
+        setup.focus(dialog, true);
+        settle();
+        setup.press(dialog, Press.KEEP_IT_ON);
+        settle();
+        assertTrue(dialog.closed);
+        assertFalse("opened and closed again by the viewer", setup.mayGoOnByItself());
+    }
+
     @Test public void theConfirmationIsTheViewersYesAndNotNowClosesWithNoChange() throws InterruptedException {
         FakeDialog dialog = atConfirm();
         setup.press(dialog, Press.NOT_NOW);
