@@ -639,9 +639,9 @@ public class CleanupRunTest {
         assertEquals(Outcome.NOTHING, setupRun(shell()).recover(5));
         assertEquals("the put-back row stays", HomeSetupState.Journal.DONE, takeover.read().journal());
         assertEquals(HomeSetupRules.Recovery.NOTHING, HomeSetupRules.recover(takeover.read(),
-                new TvFactsReader(shell()).read(), 5, true));
+                new TvFactsReader(shell()).read(), OURS, 5, true));
         assertEquals(HomeSetupRules.Recovery.OFFER_AGAIN, HomeSetupRules.recover(takeover.read(),
-                new TvFactsReader(shell()).read(), 5, false));
+                new TvFactsReader(shell()).read(), OURS, 5, false));
     }
 
     // ---- the offer with the takeover's "done" ----

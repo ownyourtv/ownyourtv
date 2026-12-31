@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.Log;
 
 import com.ownyourtv.sdk.OwnYourTvSdk;
 
@@ -32,11 +33,24 @@ import java.lang.ref.WeakReference;
  *       before, in the same order and with the same Home.</li>
  *   <li><b>The launcher's two answers</b> to the SDK ({@link #dialogOpenOrOnItsWay}, {@link #dialogDue}), for its notice
  *       of changed conditions and its news of a detached TV.</li>
+ *   <li><b>A computer's install</b> ({@link #homeStarted}, {@link #EXTRA_COMPUTER_INSTALL}): while it lasts nothing
+ *       opens over Home by itself, so that no second setup runs beside the computer's. A press on a row of Launcher
+ *       settings opens its dialog as always.</li>
  * </ul>
  *
  * Main thread only.
  */
 public final class HomeDialogs {
+    /**
+     * The boolean extra a computer's install puts on its start check ("does OwnYourTV start?"), to keep Home from
+     * offering its own setup meanwhile: {@code am start ... --ez com.ownyourtv.launcher.COMPUTER_INSTALL true}. This
+     * literal in every build, whatever the app's id. Its senders spell it out: PROMPT.md (step 5c),
+     * docs/install/typed-commands.md, launcher/build-and-install.sh and launcher/build-and-install.ps1. Home is
+     * exported, so any app can send it: all it does is keep Home's own dialogs and jumps away until the next start
+     * without it, the end of the process, or OwnYourTV being the TV's Home.
+     */
+    static final String EXTRA_COMPUTER_INSTALL = "com.ownyourtv.launcher.COMPUTER_INSTALL";
+
     private static final HomeDialogRules rules = new HomeDialogRules(SystemClock::elapsedRealtime);
     /** The Home that is resumed now and was offered the dialogs, or none (cleared when it pauses). */
     private static WeakReference<Activity> resumedHome = new WeakReference<>(null);
@@ -53,6 +67,37 @@ public final class HomeDialogs {
     public static HomeDialogs get(Context context) {
         if (instance == null) instance = new HomeDialogs();
         return instance;
+    }
+
+    /**
+     * Home was started with {@code intent}, before the resume that follows: from its onCreate and from every
+     * onNewIntent, whatever the intent asks for. A start with {@link #EXTRA_COMPUTER_INSTALL} begins a computer's
+     * install, one without it ends it ({@link HomeDialogRules#homeStarted}).
+     *
+     * @param restored Home was made again from its saved state (a changed setting or language): {@code intent} is then
+     *                 the one Home was first started with, not a new start
+     */
+    public static void homeStarted(Intent intent, boolean restored) {
+        rules.homeStarted(restored, saysComputerInstall(intent));
+        if (!restored && rules.computerInstall()) {
+            Log.i(HomeSetup.LOG_TAG, "home: started by a computer's install, nothing opens by itself");
+        }
+    }
+
+    /**
+     * True while a computer installs OwnYourTV ({@link #homeStarted}): for what Home itself would open with no key
+     * pressed (the question about another app's card, the idle clock).
+     */
+    public static boolean computerInstall() {
+        return rules.computerInstall();
+    }
+
+    /**
+     * True while a computer's install or Set up as Home ({@link HomeSetup#holdsHome}) holds Home: MainActivity then makes
+     * neither the "open an app at start" jump (used up for that boot) nor the "on wake" one.
+     */
+    public static boolean holdsHome(Context context) {
+        return rules.computerInstall() || HomeSetup.get(context).holdsHome();
     }
 
     /**
@@ -86,7 +131,7 @@ public final class HomeDialogs {
         resumedHome = new WeakReference<>(home);
         HomeSetup setup = HomeSetup.get(home);
         setup.homeResumed();
-        switch (rules.atResume(setup.due())) {
+        switch (rules.atResume(due(setup))) {
             case HOME_SETUP:
                 // Refused when a copy is on its way; the SDK gets no turn at this resume either way.
                 start(home, HomeDialogRules.Dialog.HOME_SETUP);
@@ -107,7 +152,7 @@ public final class HomeDialogs {
      */
     static void updateWaiting(Activity home) {
         track(home);
-        if (rules.updateArrived(home, home.isFinishing() || home.isDestroyed(), () -> HomeSetup.get(home).due(),
+        if (rules.updateArrived(home, home.isFinishing() || home.isDestroyed(), () -> due(HomeSetup.get(home)),
                 sdk(home))) {
             start(home, HomeDialogRules.Dialog.UPDATE);
         }
@@ -121,10 +166,12 @@ public final class HomeDialogs {
 
     /**
      * From {@link HomeSetup} at a run's safe point: opens its dialog over the Home that is resumed now. False when no
-     * Home of ours is in front (another app, or the TV's own Home after a put-back): the dialog then waits for the next
-     * Home resume.
+     * Home of ours is in front (another app, or the TV's own Home after a put-back) or a computer's install lasts: the
+     * dialog then waits for the next Home resume. (A setup the viewer runs meanwhile, from the settings row, ends the
+     * computer's install itself: its own start check starts Home without the extra.)
      */
     static boolean openHomeSetupOverHome() {
+        if (rules.computerInstall()) return false;
         Activity home = resumedHome.get();
         if (home == null || home.isFinishing() || home.isDestroyed()) return false;
         start(home, HomeDialogRules.Dialog.HOME_SETUP);
@@ -155,10 +202,28 @@ public final class HomeDialogs {
 
     /**
      * For the SDK: true while the launcher has a dialog of its own that Home would open before the SDK's pages (Set up
-     * as Home due), or a run of its own in flight during which nothing may open by itself. Never for the update dialog.
+     * as Home due), or a run of its own in flight or a computer's install, during which nothing may open by itself.
+     * Never for the update dialog.
      */
     static boolean dialogDue(Context context) {
-        return rules.dialogDue(HomeSetup.get(context).due());
+        return rules.dialogDue(due(HomeSetup.get(context)));
+    }
+
+    /** What Set up as Home says now. The same look at who is Home ends a computer's install once OwnYourTV is. */
+    private static HomeSetupDue.Due due(HomeSetup setup) {
+        HomeSetupDue.Due due = setup.due();
+        if (setup.oursIsHome()) rules.oursBecameHome();
+        return due;
+    }
+
+    /** Whether {@code intent} carries {@link #EXTRA_COMPUTER_INSTALL} as true. */
+    private static boolean saysComputerInstall(Intent intent) {
+        try {
+            return intent != null && intent.getBooleanExtra(EXTRA_COMPUTER_INSTALL, false);
+        } catch (RuntimeException unreadable) {
+            // Any app can start Home, also with extras that cannot be read: an ordinary start.
+            return false;
+        }
     }
 
     /** The SDK's two answers for the update's arrival, through {@link OwnYourTvSdk}, each read when asked. */

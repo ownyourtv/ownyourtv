@@ -8,7 +8,8 @@ What the code and the user's decisions rely on, and what this holds:
     which a translucent activity cannot do on Android 8.0 without crashing;
   * the card is at most the screen less a 24dp margin above and below: it wraps its content, and the scroll area
     around the offer's text and rows is its only weighted part, so it alone gives up height when they do not fit;
-  * the type sizes of the mock: title 26sp, buttons 16sp; cards no wider than the screen less the margins.
+  * the type sizes of the mock: title 26sp, buttons 16sp; cards no wider than the screen less the margins;
+  * "All set" with every missing permission named fits whole, since it has no row to scroll with.
 
 It proves what is declared, not what is drawn: the box check photographs the real dialogs.
 
@@ -239,6 +240,48 @@ class GuestDialogLookTest(unittest.TestCase):
         self.assertIn("scroll = findViewById(R.id.oytv_home_setup_scroll);\n"
                       "        // ScrollView makes itself focusable; only the rows take focus.\n"
                       "        scroll.setFocusable(false);", java)
+
+    def test_all_set_with_every_missing_permission_named_fits_without_scrolling(self):
+        """HomeSetupPage's "All set" after a clean-up, all three permissions missing, on the wide card: no view but
+        the buttons takes the focus there, so nothing could be scrolled into view and all of it has to fit, at the
+        font scales of 1 and 1.3. LINE_HEIGHT and EM err too wide for that: here a line is 1.2 of its size and a
+        letter 0.48 of it. Measured with Roboto, these texts need 1.17 (a little more once per text) and 0.45 to
+        0.47."""
+        line_height, em = 1.2, 0.48
+        strings = self.res.known["string"]
+        java = HOME_SETUP_JAVA.read_text(encoding="utf-8")
+        # What HomeSetupActivity.line draws in code: 18sp with 3sp more between lines, 8dp above, an 18dp dot.
+        self.assertIn("rowParams.topMargin = dp(8);", java)
+        self.assertIn("words.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);", java)
+        self.assertIn("words.setLineSpacing(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 3,", java)
+        padding = self.res.dp(self.res.known["dimen"]["oytv_launcher_dialog_padding"])
+        inner = self.res.dp(self.res.known["dimen"]["oytv_launcher_dialog_width_code"]) - 2 * padding
+        view = lambda name: by_id(self.home_setup, name)
+        missing = [strings[name] for name in strings if name.startswith("oytv_home_setup_missing_")]
+        self.assertEqual(3, len(missing))
+
+        def height(size, extra, words, width, scale):
+            lines = sum(max(1, math.ceil(len(part) * size * scale * em / width)) for part in words.split("\\n"))
+            return lines * (size * line_height + extra) * scale
+
+        def message(name, words, scale):
+            return (self.res.dp(self.res.attribute(view(name), "layout_marginTop"))
+                    + height(self.res.sp(view(name)), self.res.size(self.res.attribute(view(name), "lineSpacingExtra"),
+                                                                    "sp"), words, inner, scale))
+
+        done = strings["oytv_cleanup_done_text"].replace(
+            "%1$s", "13 apps were switched off. 2 could not be switched off; they stay on.")
+        for scale in (1.0, LARGEST_SCALE):
+            whole = (2 * padding + height(self.res.sp(view("oytv_home_setup_title")), 0,
+                                          strings["oytv_home_setup_done_title"], inner, scale)
+                     + message("oytv_home_setup_text", done, scale)
+                     + message("oytv_home_setup_rows_label", strings["oytv_home_setup_missing"], scale)
+                     + self.res.dp(view("oytv_home_setup_lines").get(ANDROID + "layout_marginTop"))
+                     + sum(8 + height(18, 3, words, inner - 18, scale) for words in missing)
+                     + self.res.dp(self.res.attribute(view("oytv_home_setup_choices"), "layout_marginTop"))
+                     + self.res.dp(self.res.attribute(view("oytv_home_setup_action"), "layout_height")))
+            with self.subTest(scale=scale):
+                self.assertLessEqual(whole, SCREEN_HEIGHT_DP - 2 * MARGIN_DP)
 
     def test_every_string_of_the_guest_pages_is_not_translatable(self):
         for item in (item for path in VALUES for item in ET.parse(path).getroot()):

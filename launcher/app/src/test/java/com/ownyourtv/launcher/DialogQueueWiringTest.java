@@ -151,6 +151,63 @@ public class DialogQueueWiringTest {
     }
 
     /**
+     * A computer's install: MainActivity hands every start over before it does anything else with it (an intent that asks
+     * for the settings page returns early), tells a Home made again from its saved state from a start, and asks before
+     * each thing Home itself opens with no key pressed. The extra's name is what PROMPT.md, the typed commands and the
+     * install scripts send, whatever the app's id; one class knows it.
+     */
+    @Test public void aComputersInstallReachesTheQueueAndHoldsWhatHomeOpensByItself() throws IOException {
+        assertEquals("com.ownyourtv.launcher.COMPUTER_INSTALL", HomeDialogs.EXTRA_COMPUTER_INSTALL);
+        String home = new String(Files.readAllBytes(Paths.get(MAIN_ACTIVITY)), StandardCharsets.UTF_8);
+        assertFalse("read in one class", home.contains("COMPUTER_INSTALL"));
+        assertTrue("before anything can open", body(home, "protected void onCreate(Bundle savedInstanceState)").trim()
+                .startsWith("super.onCreate(savedInstanceState);\n"
+                        + "        HomeDialogs.homeStarted(getIntent(), savedInstanceState != null);"));
+        assertTrue("before the early returns", body(home, "protected void onNewIntent(Intent intent)").trim()
+                .startsWith("super.onNewIntent(intent);\n        HomeDialogs.homeStarted(intent, false);"));
+        assertTrue("the boot's app", body(home, "protected void onResume()")
+                .contains("if (HomeDialogs.holdsHome(this)) {"));
+        assertEquals("the app on wake", "if (HomeDialogs.holdsHome(this)) return",
+                firstStatement(body(home, "private void openStartAppOnWake()")));
+        assertEquals("the question about another app's card", "if (HomeDialogs.computerInstall()) return",
+                firstStatement(body(home, "private void showCardPrompt()")));
+        assertTrue("the idle clock", home.contains("showIdleClock = () -> { if (HomeDialogs.computerInstall()) "
+                + "restartIdleClock(); else startActivity(new Intent(this, ClockActivity.class)); };"));
+        assertFalse("Setup's hold is asked through the queue", home.contains("HomeSetup.get("));
+
+        String launcher = source("HomeDialogs");
+        assertEquals("a run's safe point", "if (rules.computerInstall()) return false",
+                firstStatement(body(launcher, "static boolean openHomeSetupOverHome()")));
+        assertEquals("return rules.computerInstall() || HomeSetup.get(context).holdsHome()",
+                firstStatement(body(launcher, "public static boolean holdsHome(Context context)")));
+        assertFalse("the settings row's press is never held", body(launcher,
+                "static void openHomeSetup(Activity from, boolean putBack)").contains("computerInstall"));
+        assertFalse(body(launcher, "private static void start(Activity from, HomeDialogRules.Dialog dialog)")
+                .contains("computerInstall"));
+        // Who is Home is asked once, with what is due, and every look at what is due ends the install once it is ours.
+        assertEquals("each look at what is due goes through due()", 1, launcher.split("setup\\.due\\(\\)", -1).length - 1);
+        assertTrue(body(launcher, "private static HomeSetupDue.Due due(HomeSetup setup)")
+                .contains("if (setup.oursIsHome()) rules.oursBecameHome();"));
+        assertTrue(body(launcher, "public static void showIfNeeded(Activity home)")
+                .contains("rules.atResume(due(setup))"));
+        assertTrue(body(launcher, "static void updateWaiting(Activity home)")
+                .contains("() -> due(HomeSetup.get(home))"));
+        assertEquals("return rules.dialogDue(due(HomeSetup.get(context)))",
+                firstStatement(body(launcher, "static boolean dialogDue(Context context)")));
+        try (Stream<Path> files = Files.walk(Paths.get("src/main/java"))) {
+            files.filter(path -> path.toString().endsWith(".java")).forEach(path -> {
+                try {
+                    boolean named = new String(Files.readAllBytes(path), StandardCharsets.UTF_8)
+                            .contains("\"com.ownyourtv.launcher.COMPUTER_INSTALL\"");
+                    assertEquals(path.toString(), path.endsWith("HomeDialogs.java"), named);
+                } catch (IOException e) {
+                    throw new AssertionError(e);
+                }
+            });
+        }
+    }
+
+    /**
      * Single owners: HomeDialogs alone starts the launcher's two dialogs (the SDK's test holds that no file of the SDK
      * starts them).
      */

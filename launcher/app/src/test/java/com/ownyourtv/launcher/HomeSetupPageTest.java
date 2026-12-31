@@ -4,6 +4,7 @@ import com.gathin.tvhome.R;
 import com.ownyourtv.launcher.HomeSetupPage.Focus;
 import com.ownyourtv.launcher.HomeSetupPage.Line;
 import com.ownyourtv.launcher.HomeSetupPage.Mark;
+import com.ownyourtv.launcher.HomeSetupPage.Missing;
 import com.ownyourtv.launcher.HomeSetupPage.Page;
 import com.ownyourtv.launcher.HomeSetupPage.Press;
 import com.ownyourtv.launcher.HomeSetupPage.Work;
@@ -18,8 +19,10 @@ import com.ownyourtv.setup.TvFacts;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -33,7 +36,16 @@ import static org.junit.Assert.assertTrue;
  */
 public class HomeSetupPageTest {
     private static Page page(HomeSetupSteps steps) {
-        return HomeSetupPage.of(steps, null, null);
+        return page(steps, null, null);
+    }
+
+    private static Page page(HomeSetupSteps steps, Work work, HomeSetupRun.Stage stage) {
+        return HomeSetupPage.of(steps, work, stage, Collections.emptySet());
+    }
+
+    /** With {@code missing} of the permissions not given. */
+    private static Page page(HomeSetupSteps steps, Missing... missing) {
+        return HomeSetupPage.of(steps, null, null, new HashSet<>(Arrays.asList(missing)));
     }
 
     private static HomeSetupSteps intro() {
@@ -258,7 +270,7 @@ public class HomeSetupPageTest {
     @Test public void workingBeforeTheRestart() {
         HomeSetupSteps s = decided(TestStates.decision(true));
         s.onConfirm();
-        Page first = HomeSetupPage.of(s, Work.TAKEOVER_RESTART, HomeSetupRun.Stage.START_CHECK);
+        Page first = page(s, Work.TAKEOVER_RESTART, HomeSetupRun.Stage.START_CHECK);
         assertEquals(R.string.oytv_home_setup_setting_up, first.title);
         assertEquals(Arrays.asList(new Line(Mark.NOW, 0, R.string.oytv_home_setup_line_start),
                 new Line(Mark.WAIT, 0, R.string.oytv_home_setup_line_preparing),
@@ -266,11 +278,11 @@ public class HomeSetupPageTest {
         assertEquals(R.string.oytv_home_setup_keep_on, first.textAfter);
         buttons(first, null, 0, null, 0, Focus.NONE);
         // Board 8a.
-        Page helper = HomeSetupPage.of(s, Work.TAKEOVER_RESTART, HomeSetupRun.Stage.SWITCHING_OFF_HELPER);
+        Page helper = page(s, Work.TAKEOVER_RESTART, HomeSetupRun.Stage.SWITCHING_OFF_HELPER);
         assertEquals(Arrays.asList(new Line(Mark.DONE, 0, R.string.oytv_home_setup_line_start),
                 new Line(Mark.DONE, 0, R.string.oytv_home_setup_line_preparing),
                 new Line(Mark.NOW, 0, R.string.oytv_home_setup_line_helper)), helper.lines);
-        assertEquals(1, HomeSetupPage.of(s, Work.TAKEOVER_RESTART, HomeSetupRun.Stage.COMPILE).lines.stream()
+        assertEquals(1, page(s, Work.TAKEOVER_RESTART, HomeSetupRun.Stage.COMPILE).lines.stream()
                 .filter(line -> line.mark == Mark.DONE).count());
     }
 
@@ -278,22 +290,22 @@ public class HomeSetupPageTest {
         HomeSetupSteps s = decided(TestStates.decision(false));
         s.onConfirm();
         // Board 8c.
-        Page direct = HomeSetupPage.of(s, Work.TAKEOVER, HomeSetupRun.Stage.SWITCHING);
+        Page direct = page(s, Work.TAKEOVER, HomeSetupRun.Stage.SWITCHING);
         assertEquals(R.string.oytv_home_setup_setting_up, direct.title);
         assertEquals(Arrays.asList(new Line(Mark.DONE, 0, R.string.oytv_home_setup_line_start),
                 new Line(Mark.DONE, 0, R.string.oytv_home_setup_line_preparing),
                 new Line(Mark.NOW, 0, R.string.oytv_home_setup_line_switching),
                 new Line(Mark.WAIT, 0, R.string.oytv_home_setup_line_checking)), direct.lines);
-        assertEquals(Mark.NOW, HomeSetupPage.of(s, Work.TAKEOVER, HomeSetupRun.Stage.VERIFYING).lines.get(3).mark);
+        assertEquals(Mark.NOW, page(s, Work.TAKEOVER, HomeSetupRun.Stage.VERIFYING).lines.get(3).mark);
 
         // Board 8b: after the restart.
         HomeSetupSteps after = HomeSetupSteps.resume(TestStates.of(HomeSetupState.Journal.HELPER_OFF, true), false, 6);
-        Page finishing = HomeSetupPage.of(after, Work.FINISHING, null);
+        Page finishing = page(after, Work.FINISHING, null);
         assertEquals(R.string.oytv_home_setup_finishing, finishing.title);
         assertEquals(Arrays.asList(new Line(Mark.NOW, 0, R.string.oytv_home_setup_line_switching),
                 new Line(Mark.WAIT, 0, R.string.oytv_home_setup_line_checking)), finishing.lines);
         assertEquals(R.string.oytv_home_setup_keep_on, finishing.textAfter);
-        Page checking = HomeSetupPage.of(after, Work.FINISHING, HomeSetupRun.Stage.VERIFYING);
+        Page checking = page(after, Work.FINISHING, HomeSetupRun.Stage.VERIFYING);
         assertEquals(Arrays.asList(new Line(Mark.DONE, 0, R.string.oytv_home_setup_line_switching),
                 new Line(Mark.NOW, 0, R.string.oytv_home_setup_line_checking)), checking.lines);
     }
@@ -306,7 +318,7 @@ public class HomeSetupPageTest {
         buttons(reading, null, 0, null, 0, Focus.NONE);
 
         // Board 8d.
-        Page back = HomeSetupPage.of(reading(), Work.PUTTING_BACK, HomeSetupRun.Stage.PUTTING_BACK);
+        Page back = page(reading(), Work.PUTTING_BACK, HomeSetupRun.Stage.PUTTING_BACK);
         assertEquals(R.string.oytv_home_setup_putting_back, back.title);
         assertEquals(R.string.oytv_home_setup_keep_on, back.text);
         buttons(back, null, 0, null, 0, Focus.NONE);
@@ -365,6 +377,69 @@ public class HomeSetupPageTest {
         assertEquals(R.string.oytv_home_setup_done_title, off.title);
         assertEquals(R.string.oytv_home_setup_debugging_off, off.text);
         close(off);
+    }
+
+    // ---- Done names what is missing ----
+
+    /** {@code page} is {@code whole}, the page with nothing missing, plus the label and {@code texts} as its lines. */
+    private static void names(Page whole, Page page, Integer... texts) {
+        assertEquals(R.string.oytv_home_setup_missing, page.rowsLabel);
+        List<Line> lines = new ArrayList<>();
+        for (int text : texts) lines.add(new Line(Mark.DOT, 0, text));
+        assertEquals(lines, page.lines);
+        assertTrue("the wider card", page.wide);
+        assertEquals(whole.title, page.title);
+        assertEquals(whole.text, page.text);
+        assertEquals(whole.counts, page.counts);
+        assertEquals(whole.left, page.left);
+        assertEquals(whole.right, page.right);
+        assertEquals(whole.focus, page.focus);
+        assertEquals(0, page.textAfter);
+        assertTrue(page.rows.isEmpty());
+    }
+
+    private static void showsNothingExtra(Page page) {
+        assertEquals(0, page.rowsLabel);
+        assertTrue(page.lines.isEmpty());
+        assertFalse(page.wide);
+    }
+
+    @Test public void doneNamesEachMissingPermissionAndWhatDoesNotWork() {
+        int[] texts = {R.string.oytv_home_setup_missing_location, R.string.oytv_home_setup_missing_updates,
+                R.string.oytv_home_setup_missing_secure_settings};
+        assertEquals(texts.length, Missing.values().length);
+        Page whole = page(done());
+        showsNothingExtra(whole);
+        for (int i = 0; i < texts.length; i++) names(whole, page(done(), Missing.values()[i]), texts[i]);
+        names(whole, page(done(), Missing.SECURE_SETTINGS, Missing.UPDATES, Missing.LOCATION), texts[0], texts[1],
+                texts[2]);
+    }
+
+    @Test public void doneAfterTheCleanUpNamesThemUnderItsCounts() {
+        Page whole = page(cleaned(13, 2));
+        showsNothingExtra(whole);
+        assertEquals(2, whole.counts.size());
+        names(whole, page(cleaned(13, 2), Missing.UPDATES), R.string.oytv_home_setup_missing_updates);
+    }
+
+    @Test public void theClosingPageNamesThemTooAndTheOnesBetweenDoNot() {
+        HomeSetupSteps s = done();
+        s.onSwitchItOff();
+        showsNothingExtra(page(s, Missing.values()));
+        s.onDebuggingOff(HomeSetupRules.Debugging.STILL_ON);
+        showsNothingExtra(page(s, Missing.values()));
+        s.onCheckAgain();
+        s.onDebuggingOff(HomeSetupRules.Debugging.PROVED_OFF);
+        showsNothingExtra(page(s));
+        names(page(s), page(s, Missing.LOCATION), R.string.oytv_home_setup_missing_location);
+    }
+
+    @Test public void noOtherStepNamesThem() {
+        for (HomeSetupSteps s : new HomeSetupSteps[]{intro(), debugging(), allow(), reading(), restart(), offer(),
+                decided(TestStates.decision(true)),
+                resumed(HomeSetupState.Journal.PUT_BACK, true, HomeSetupState.Reason.ASKED)}) {
+            assertEquals(page(s), page(s, Missing.values()));
+        }
     }
 
     @Test public void putBackAndItsResults() {
@@ -456,7 +531,7 @@ public class HomeSetupPageTest {
         HomeSetupSteps s = offer();
         s.onSwitchThemOff();
         for (int i = 0; i < stages.length; i++) {
-            Page page = HomeSetupPage.of(s, Work.CLEANUP, stages[i]);
+            Page page = page(s, Work.CLEANUP, stages[i]);
             assertEquals(R.string.oytv_cleanup_working, page.title);
             assertEquals(R.string.oytv_home_setup_keep_on, page.textAfter);
             assertEquals(Focus.NONE, page.focus);

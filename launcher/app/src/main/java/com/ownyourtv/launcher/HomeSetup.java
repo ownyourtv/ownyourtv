@@ -1,5 +1,6 @@
 package com.ownyourtv.launcher;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
@@ -31,6 +32,8 @@ import com.ownyourtv.setup.HomeSetupStore;
 import com.ownyourtv.setup.Shell;
 import com.ownyourtv.setup.TvFacts;
 import com.ownyourtv.setup.TvFactsReader;
+import com.ownyourtv.update.AndroidFacts;
+import com.ownyourtv.update.UpdateRules;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -43,7 +46,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
@@ -153,7 +158,8 @@ public final class HomeSetup {
 
     /**
      * The TV and the files: everything blocking runs on the worker; {@link #connection()}, {@link #bootCount()},
-     * {@link #homePackage()} and the first {@link #record()} of the process are cheap and also run on the main thread.
+     * {@link #homePackage()}, {@link #missing()} and the first {@link #record()} of the process are cheap and also run
+     * on the main thread.
      */
     interface Tv {
         /** The record from the disk; never throws. */
@@ -185,6 +191,9 @@ public final class HomeSetup {
 
         /** The package that answers Home now ({@code android} for the chooser), or null. */
         String homePackage();
+
+        /** Which of the three permissions the setup gives OwnYourTV does not have now, asked of Android itself. */
+        Set<HomeSetupPage.Missing> missing();
 
         void pause(long ms) throws InterruptedException;
 
@@ -272,6 +281,8 @@ public final class HomeSetup {
     private boolean running;
     /** A run's check holds Home. */
     private boolean reserved;
+    /** OwnYourTV was the TV's Home when {@link #due} last asked. */
+    private boolean oursIsHome;
     /**
      * A safe point was reached while the dialog instance was paused and still attached (cleared by a check, not yet
      * destroyed): it opens again when that instance lets go, unless a reservation was taken meanwhile.
@@ -336,8 +347,14 @@ public final class HomeSetup {
 
     /** Whether Home opens the dialog by itself now ({@link HomeSetupDue}); asked at every Home resume. */
     HomeSetupDue.Due due() {
-        return HomeSetupDue.due(steps != null, running, record(), cleanupRecord(), tv.model(), ours,
-                tv.homePackage());
+        String home = tv.homePackage();
+        oursIsHome = ours.equals(home);
+        return HomeSetupDue.due(steps != null, running, record(), cleanupRecord(), tv.model(), ours, home);
+    }
+
+    /** Whether OwnYourTV was the TV's Home when {@link #due} was last asked: that answer, the TV is not asked again. */
+    boolean oursIsHome() {
+        return oursIsHome;
     }
 
     /**
@@ -641,7 +658,8 @@ public final class HomeSetup {
 
     private void render() {
         if (dialog == null || steps == null) return;
-        HomeSetupPage.Page page = HomeSetupPage.of(steps, work, stage);
+        HomeSetupPage.Page page = HomeSetupPage.of(steps, work, stage,
+                steps.step() == HomeSetupSteps.Step.DONE ? tv.missing() : Collections.emptySet());
         if (page != null) dialog.show(page);
     }
 
@@ -1480,6 +1498,23 @@ public final class HomeSetup {
             ResolveInfo home = app.getPackageManager().resolveActivity(
                     new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
             return home == null || home.activityInfo == null ? null : home.activityInfo.packageName;
+        }
+
+        @Override
+        public Set<HomeSetupPage.Missing> missing() {
+            Set<HomeSetupPage.Missing> out = EnumSet.noneOf(HomeSetupPage.Missing.class);
+            if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) out.add(HomeSetupPage.Missing.LOCATION);
+            if (AndroidFacts.unknownApps(app) != UpdateRules.UnknownApps.ALLOWED) {
+                out.add(HomeSetupPage.Missing.UPDATES);
+            }
+            if (!granted(Manifest.permission.WRITE_SECURE_SETTINGS)) {
+                out.add(HomeSetupPage.Missing.SECURE_SETTINGS);
+            }
+            return out;
+        }
+
+        private boolean granted(String permission) {
+            return app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
         }
 
         @Override

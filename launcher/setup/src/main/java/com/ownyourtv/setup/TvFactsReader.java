@@ -199,6 +199,20 @@ public final class TvFactsReader {
         return null;
     }
 
+    /** {@code grep -c}'s answer: true for a count of 1 or more, false for 0 and for anything that is not a count. */
+    static boolean counted(String text) {
+        return text != null && text.trim().matches("[1-9][0-9]*");
+    }
+
+    /**
+     * {@code appops get <package> REQUEST_INSTALL_PACKAGES}: true when it is allowed ({@code
+     * REQUEST_INSTALL_PACKAGES: allow}, on some versions with {@code ; time=...} after it). Not given, it reads
+     * {@code No operations.} and {@code Default mode: default}.
+     */
+    static boolean installAllowed(String text) {
+        return text != null && text.contains("REQUEST_INSTALL_PACKAGES: allow");
+    }
+
     /**
      * {@code am start -W}'s answer, as PROMPT.md 5c and 5g read it: {@code Status: ok}, no line that starts with
      * {@code Error}, and the {@code Activity:} line. A {@code Warning: Activity not started, intent has been delivered

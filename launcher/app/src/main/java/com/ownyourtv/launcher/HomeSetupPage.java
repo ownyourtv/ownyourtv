@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * What "Set up as Home" shows for a step: title, texts, lines, buttons and the first focus, as resource ids (the
@@ -25,6 +26,9 @@ import java.util.Objects;
  * <p>D.b step 3 adds the clean-up's offer (boards 10e and 10f: rows with a tick, the texts from the asset), its
  * "Working" lines (10g), Done's counts (10h, 10i), and the put-back's two texts (11e, 11f). A count is drawn with a
  * plural ({@link Count}): a page's {@link Page#counts} fill its text's one {@code %1$s}, joined by a space.
+ *
+ * <p>Done names what the TV did not give OwnYourTV ({@link Missing}), on the wider card, and nothing extra when nothing
+ * is missing.
  */
 final class HomeSetupPage {
     /** What a "Working" step is doing, for its title and lines. */
@@ -41,6 +45,25 @@ final class HomeSetupPage {
         PUTTING_BACK,
         /** The clean-up (D.b step 3): "Switching off apps…", four lines. */
         CLEANUP
+    }
+
+    /**
+     * A permission OwnYourTV does not have after the setup, in the order the page names them, and the line that says
+     * what does not work without it. The host asks Android each time Done is drawn; nothing about it is stored.
+     */
+    enum Missing {
+        /** Location: since Android 10 needed to read the Wi-Fi network's name, its one use here. */
+        LOCATION(R.string.oytv_home_setup_missing_location),
+        /** "Install unknown apps", for OwnYourTV's own updates. */
+        UPDATES(R.string.oytv_home_setup_missing_updates),
+        /** {@code WRITE_SECURE_SETTINGS}: the TV's screensaver choice, and the remote-button helpers. */
+        SECURE_SETTINGS(R.string.oytv_home_setup_missing_secure_settings);
+
+        final int text;
+
+        Missing(int text) {
+            this.text = text;
+        }
     }
 
     /** What a button does. */
@@ -212,7 +235,7 @@ final class HomeSetupPage {
         final Focus focus;
         /** The counts that fill {@link #text}'s {@code %1$s}, joined by a space; empty for a plain text. */
         final List<Count> counts;
-        /** The text over the rows ("Also switch off:"); 0 for none. */
+        /** The text over the rows ("Also switch off:"), or on Done over the lines of what is missing; 0 for none. */
         final int rowsLabel;
         /** The clean-up offer's rows; empty on every other page. */
         final List<Row> rows;
@@ -285,10 +308,11 @@ final class HomeSetupPage {
     /**
      * The page for the step {@code steps} is on.
      *
-     * @param work  on Working, what is being done (null: reading)
-     * @param stage on Working, the run's last stage, or null before the first
+     * @param work    on Working, what is being done (null: reading)
+     * @param stage   on Working, the run's last stage, or null before the first
+     * @param missing on Done, the permissions OwnYourTV does not have; not looked at on any other step
      */
-    static Page of(HomeSetupSteps steps, Work work, HomeSetupRun.Stage stage) {
+    static Page of(HomeSetupSteps steps, Work work, HomeSetupRun.Stage stage, Set<Missing> missing) {
         switch (steps.step()) {
             case INTRO:
                 return two(R.string.oytv_home_setup_intro_title, R.string.oytv_home_setup_intro_text,
@@ -354,7 +378,7 @@ final class HomeSetupPage {
             case DONE:
                 if (steps.waiting()) return none(R.string.oytv_home_setup_done_title, R.string.oytv_home_setup_switching_off);
                 if (steps.debuggingOff()) {
-                    return one(R.string.oytv_home_setup_done_title, R.string.oytv_home_setup_debugging_off, false,
+                    return done(R.string.oytv_home_setup_debugging_off, Collections.emptyList(), missing, null,
                             button(R.string.oytv_home_setup_close, Press.CLOSE));
                 }
                 if (steps.debuggingStillOn()) {
@@ -372,11 +396,9 @@ final class HomeSetupPage {
                     if (steps.cleanupRefused() > 0) {
                         counts.add(new Count(R.plurals.oytv_cleanup_done_refused, steps.cleanupRefused()));
                     }
-                    return new Page(R.string.oytv_home_setup_done_title, R.string.oytv_cleanup_done_text, counts,
-                            NO_LINES, 0, false, false, keep, switchOff, Focus.RIGHT, 0, NO_ROWS);
+                    return done(R.string.oytv_cleanup_done_text, counts, missing, keep, switchOff);
                 }
-                return new Page(R.string.oytv_home_setup_done_title, R.string.oytv_home_setup_done_text, NO_LINES, 0,
-                        false, false, keep, switchOff, Focus.RIGHT);
+                return done(R.string.oytv_home_setup_done_text, Collections.emptyList(), missing, keep, switchOff);
             case PUT_BACK: {
                 Button close = button(R.string.oytv_home_setup_close, Press.CLOSE);
                 if (steps.putBackStopped()) {
@@ -422,6 +444,20 @@ final class HomeSetupPage {
                 button(R.string.oytv_cleanup_keep_everything, Press.KEEP_EVERYTHING),
                 button(R.string.oytv_cleanup_switch_them_off, Press.SWITCH_THEM_OFF), Focus.LEFT,
                 rows.isEmpty() ? 0 : R.string.oytv_cleanup_also, rows);
+    }
+
+    /**
+     * "All set": {@code text} with its counts, and under it what is missing, a line each, on the wider card. The focus
+     * is on the button on the right. Nothing missing: no label and no line.
+     */
+    private static Page done(int text, List<Count> counts, Set<Missing> missing, Button left, Button right) {
+        List<Line> lines = new ArrayList<>();
+        for (Missing permission : Missing.values()) {
+            if (missing.contains(permission)) lines.add(new Line(Mark.DOT, 0, permission.text));
+        }
+        boolean some = !lines.isEmpty();
+        return new Page(R.string.oytv_home_setup_done_title, text, counts, lines, 0, false, some, left, right,
+                Focus.RIGHT, some ? R.string.oytv_home_setup_missing : 0, NO_ROWS);
     }
 
     /** Cannot, by its reason. */

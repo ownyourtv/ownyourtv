@@ -51,7 +51,7 @@ public final class HomeSetupCommands {
     public static final String INSTALL_ALLOWED = "install-allowed";
     /**
      * The line of {@link #grantSecureSettings} ran. As with the other two it proves only that the line ran, not that
-     * the grant took: the launcher checks the permission itself when it needs it.
+     * the grant took: {@link #readSecureSettings} asks the TV for that.
      */
     public static final String SECURE_SETTINGS_GRANTED = "secure-settings-granted";
     /** The guarded line asked the TV to switch the stock launcher off: the helper was no longer a Home candidate. */
@@ -116,6 +116,18 @@ public final class HomeSetupCommands {
     // checked. It prints a flagged name, "HUNG <name>" or "NOCHK <name>" per line, nothing for a package that passes.
     // tv-input-template: tv-input-loop
     static final String TV_INPUT_LOOP = "s=$(getprop ro.build.version.sdk); for p in {NAMES}; do d=$(dumpsys package $p 2>/dev/null); case $d in *'requested permissions:'*) printf '%s\\n' \"$d\" | sed -n -E '/requested permissions:/,/(install|runtime) permissions:|User [0-9]+:/p' | grep -q TV_INPUT_HARDWARE && echo $p;; *'grantedPermissions:'*) printf '%s\\n' \"$d\" | sed -n -E '/grantedPermissions:/,/(install|runtime) permissions:|User [0-9]+:/p' | grep -q TV_INPUT_HARDWARE && echo $p;; *'Service Resolver Table:'*) printf '%s\\n' \"$d\" | grep -q 'android.media.tv.TvInputService' && echo $p;; *'Unable to find'*) :;; *'hung system process'*) echo \"HUNG $p\";; *\"Package [$p]\"*) [ \"${s:-0}\" -ge 23 ] 2>/dev/null || echo \"NOCHK $p\";; *) echo \"NOCHK $p\";; esac; done; true";
+
+    // ---- The three permissions read back, read-only. The lines that give them print their marker also when Android
+    // ---- refuses. Android's user 0 only: a TV can have a second user running, whose lines are in the same dump.
+    // ---- tests/test_home_setup_permission_lines.py lifts the three templates (the line after each
+    // ---- "permission-template:" comment) and runs them in a real shell, so each stays one string literal on one line.
+
+    // permission-template: location
+    static final String LOCATION_READ = "dumpsys package {OURS} | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | grep -c 'ACCESS_FINE_LOCATION: granted=true'";
+    // permission-template: secure-settings
+    static final String SECURE_SETTINGS_READ = "dumpsys package {OURS} | grep 'WRITE_SECURE_SETTINGS: granted=true' | grep -vc 'userId=[1-9]'";
+    // permission-template: install
+    static final String INSTALL_READ = "appops get {OURS} REQUEST_INSTALL_PACKAGES";
 
     private HomeSetupCommands() {
     }
@@ -204,6 +216,21 @@ public final class HomeSetupCommands {
     public static String grantSecureSettings(String ours) {
         return "pm grant " + pkg(ours) + " android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; echo "
                 + SECURE_SETTINGS_GRANTED;
+    }
+
+    /** Whether the TV gave what {@link #grantLocation} asked for: a count, 1 or more when it did. */
+    public static String readLocation(String ours) {
+        return LOCATION_READ.replace("{OURS}", pkg(ours));
+    }
+
+    /** Whether the TV gave what {@link #allowInstall} asked for: {@link TvFactsReader#installAllowed} reads it. */
+    public static String readInstall(String ours) {
+        return INSTALL_READ.replace("{OURS}", pkg(ours));
+    }
+
+    /** Whether the TV gave what {@link #grantSecureSettings} asked for: a count, 1 or more when it did. */
+    public static String readSecureSettings(String ours) {
+        return SECURE_SETTINGS_READ.replace("{OURS}", pkg(ours));
     }
 
     /** PROMPT.md 5f, fourth line. */

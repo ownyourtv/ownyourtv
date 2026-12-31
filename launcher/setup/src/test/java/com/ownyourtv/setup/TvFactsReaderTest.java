@@ -182,6 +182,24 @@ public class TvFactsReaderTest {
     }
 
     @Test
+    public void aCountIsOneOrMoreAndNothingElse() {
+        for (String given : new String[]{"1\n", "2\r\n", " 10 "}) assertTrue(given, TvFactsReader.counted(given));
+        for (String not : new String[]{null, "", "0\n", "-1", "1 file", "Can't find service: package\n"}) {
+            assertFalse(String.valueOf(not), TvFactsReader.counted(not));
+        }
+    }
+
+    @Test
+    public void installUnknownAppsIsAllowedOnlyWhenTheTvSaysSo() {
+        assertTrue(TvFactsReader.installAllowed("REQUEST_INSTALL_PACKAGES: allow\n"));
+        assertTrue(TvFactsReader.installAllowed("REQUEST_INSTALL_PACKAGES: allow; time=+3m12s345ms ago\n"));
+        for (String not : new String[]{null, "", "No operations.\nDefault mode: default\n",
+                "REQUEST_INSTALL_PACKAGES: ignore\n", "REQUEST_INSTALL_PACKAGES: default\n"}) {
+            assertFalse(String.valueOf(not), TvFactsReader.installAllowed(not));
+        }
+    }
+
+    @Test
     public void readAsksEachCommandOnceAndBuildsTheFacts() throws IOException {
         ScriptedShell shell = new ScriptedShell(command -> {
             switch (command) {

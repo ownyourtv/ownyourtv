@@ -24,6 +24,14 @@ import java.util.function.Supplier;
  * last {@link #UPDATE_HOLD_MS} of this process ({@link #updateArrived}). The SDK's "due" is asked last before the hold,
  * since asking it drops a level held for setup or an owner once the TV has one, as Home's own asking always has.
  *
+ * <p><b>A computer's install.</b> A computer that installs OwnYourTV starts Home to see that it runs, and says so on
+ * that start ({@link HomeDialogs#EXTRA_COMPUTER_INSTALL}). From then on nothing opens over Home by itself, whatever is
+ * due: no dialog of the launcher's, no page of the SDK's ({@link #atResume}, {@link #updateArrived},
+ * {@link #dialogDue}); a second setup beside the computer's would get in its way. It ends with a start that does not say
+ * so ({@link #homeStarted}), once OwnYourTV is the TV's Home ({@link #oursBecameHome}), and with the process. Nothing is
+ * remembered of it: what was due is then offered in the usual order. A dialog the viewer asks for is started as always
+ * ({@link #startNow}).
+ *
  * <p><b>One copy of a dialog.</b> A dialog is started only when none of it is on its way: asked to open and not created
  * yet, for at most {@link #STARTING_MS} ({@link #startNow}). The guard is per dialog: one on its way does not hold the
  * other back, and nothing here looks at the SDK's pages at a start.
@@ -46,7 +54,10 @@ final class HomeDialogRules {
 
     /** What a Home resume does about the dialogs over it. */
     enum Turn {
-        /** A run of Set up as Home is in flight: nothing opens by itself, and the SDK gets no turn. */
+        /**
+         * A run of Set up as Home is in flight, or a computer is installing: nothing opens by itself, and the SDK gets
+         * no turn.
+         */
         NOTHING,
         /** Set up as Home is due: it is started, and the SDK gets no turn, whether or not the start is refused. */
         HOME_SETUP,
@@ -91,6 +102,8 @@ final class HomeDialogRules {
     private boolean homeResumed;
     /** A key went down on the resumed Home since it came to the front (P13: for the update dialog). */
     private boolean keySinceResume;
+    /** A computer is installing OwnYourTV: nothing opens over Home by itself. */
+    private boolean computerInstall;
 
     /** With a clock that never moves: a dialog on its way stays so until its activity is created (tests). */
     HomeDialogRules() {
@@ -103,11 +116,34 @@ final class HomeDialogRules {
     }
 
     /**
-     * A Home resume: nothing while a run is in flight; Set up as Home when it is due ({@link #homeSetupDue}); else the
-     * SDK's turn. The update dialog is never the answer.
+     * Home was started: created, or reached by an intent while it was there. The last start decides: a computer's
+     * install lasts from a start that says so to the next one that does not. A Home resume alone changes nothing, and
+     * neither does a Home made again from its saved state ({@code restored}): Android hands that one its first intent
+     * once more, which may be older than the start that counts. In a new process that is an install that is over.
+     *
+     * @param restored        the Home was made again from its saved state, not started
+     * @param computerInstall the start says that a computer is installing
+     */
+    void homeStarted(boolean restored, boolean computerInstall) {
+        if (!restored) this.computerInstall = computerInstall;
+    }
+
+    /** OwnYourTV is the TV's Home: a computer's install has done its part, and the usual order follows. */
+    void oursBecameHome() {
+        computerInstall = false;
+    }
+
+    /** True while a computer is installing OwnYourTV: nothing opens by itself, over Home or from it. */
+    boolean computerInstall() {
+        return computerInstall;
+    }
+
+    /**
+     * A Home resume: nothing while a computer is installing or a run is in flight; Set up as Home when it is due
+     * ({@link #homeSetupDue}); else the SDK's turn. The update dialog is never the answer.
      */
     Turn atResume(HomeSetupDue.Due setup) {
-        if (setup == HomeSetupDue.Due.RUN_IN_FLIGHT) return Turn.NOTHING;
+        if (computerInstall || setup == HomeSetupDue.Due.RUN_IN_FLIGHT) return Turn.NOTHING;
         if (homeSetupDue(setup)) return Turn.HOME_SETUP;
         return Turn.SDK;
     }
@@ -134,10 +170,11 @@ final class HomeDialogRules {
     /**
      * The read of the update note found a version waiting for the viewer, after {@code home}'s resume: whether the
      * update dialog opens now. In this order: {@code home} is still there ({@code homeGone} false), the resumed one,
-     * with no key pressed on it since; none of the launcher's dialogs is open or on its way, nor any of the SDK's; no
-     * run is in flight and Set up as Home is not due ({@code setup}, read only past the first checks, as before); no
-     * page of the SDK is due over Home; and the dialog was not left in the last {@link #UPDATE_HOLD_MS}. In a build
-     * with no ad server the SDK answers no to both of its questions, so only the hold counts.
+     * with no key pressed on it since; no computer is installing; none of the launcher's dialogs is open or on its way,
+     * nor any of the SDK's; no run is in flight and Set up as Home is not due ({@code setup}, read only past the first
+     * checks, as before, and before the computer's install is looked at, which that read may end); no page of the SDK is
+     * due over Home; and the dialog was not left in the last {@link #UPDATE_HOLD_MS}. In a build with no ad server the
+     * SDK answers no to both of its questions, so only the hold counts.
      *
      * @param home     the Home whose resume started the read
      * @param homeGone whether that Home is finishing or destroyed
@@ -147,6 +184,7 @@ final class HomeDialogRules {
     boolean updateArrived(Object home, boolean homeGone, Supplier<HomeSetupDue.Due> setup, Sdk sdk) {
         if (homeGone || !untouched(home)) return false;
         HomeSetupDue.Due due = setup.get();
+        if (computerInstall) return false;
         if (openOrOnItsWay() || sdk.pageOpenOrOnItsWay()) return false;
         if (due == HomeSetupDue.Due.RUN_IN_FLIGHT || homeSetupDue(due)) return false;
         if (sdk.pageDueOverHome()) return false;
@@ -155,10 +193,11 @@ final class HomeDialogRules {
 
     /**
      * For the SDK's notice of changed conditions: whether the launcher has something of its own due before the SDK's
-     * pages, or a run in flight during which nothing may open by itself. Never true for the update dialog.
+     * pages, or a run in flight or a computer's install during which nothing may open by itself. Never true for the
+     * update dialog.
      */
     boolean dialogDue(HomeSetupDue.Due setup) {
-        return setup == HomeSetupDue.Due.RUN_IN_FLIGHT || homeSetupDue(setup);
+        return computerInstall || setup == HomeSetupDue.Due.RUN_IN_FLIGHT || homeSetupDue(setup);
     }
 
     /**

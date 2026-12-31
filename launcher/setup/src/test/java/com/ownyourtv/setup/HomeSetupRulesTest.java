@@ -253,9 +253,9 @@ public class HomeSetupRulesTest {
         // FallbackHome as the answer itself (nothing else to resolve): not a launcher this assistant takes over from.
         assertEquals(Cannot.UNKNOWN_HOME, decide(new Tv().home(FALLBACK)).cannot());
         // After the takeover on this box, recovery reads it as done; it is not offered again.
-        assertEquals(Recovery.NOTHING, HomeSetupRules.recover(state(Journal.DONE, 5), boxNow, 6));
+        assertEquals(Recovery.NOTHING, recover(state(Journal.DONE, 5), boxNow, 6));
         // A switch interrupted on this box (both off, ours Home): finished.
-        assertEquals(Recovery.FINISH, HomeSetupRules.recover(state(Journal.SWITCHING_OFF, 5), boxNow, 6));
+        assertEquals(Recovery.FINISH, recover(state(Journal.SWITCHING_OFF, 5), boxNow, 6));
         assertFalse(HomeSetupRules.mayDiscardUnreadable(boxNow));
     }
 
@@ -274,8 +274,12 @@ public class HomeSetupRulesTest {
                 HomeSetupState.NONE, false, null, false);
     }
 
+    private static Recovery recover(HomeSetupState state, TvFacts facts, long bootCount) {
+        return HomeSetupRules.recover(state, facts, OURS, bootCount, false);
+    }
+
     private static Recovery recover(Journal journal, Tv tv) {
-        return HomeSetupRules.recover(state(journal, 5), tv.facts(), 5);
+        return recover(state(journal, 5), tv.facts(), 5);
     }
 
     /** The TV as the takeover leaves it: both off, ours Home. */
@@ -285,13 +289,13 @@ public class HomeSetupRulesTest {
 
     @Test
     public void anUnreadableRecordChangesNothing() {
-        assertEquals(Recovery.UNREADABLE, HomeSetupRules.recover(HomeSetupState.UNREADABLE,
+        assertEquals(Recovery.UNREADABLE, recover(HomeSetupState.UNREADABLE,
                 new Tv().off(LAUNCHERX).facts(), 9));
     }
 
     @Test
     public void noRunAndAFinishedPutBackNeedNothing() {
-        assertEquals(Recovery.NOTHING, HomeSetupRules.recover(HomeSetupState.EMPTY, new Tv().facts(), 1));
+        assertEquals(Recovery.NOTHING, recover(HomeSetupState.EMPTY, new Tv().facts(), 1));
         assertEquals(Recovery.NOTHING, recover(Journal.PUT_BACK, new Tv()));
         assertEquals(Recovery.NOTHING, recover(Journal.PUT_BACK, new Tv().off(LAUNCHERX)));
     }
@@ -303,7 +307,7 @@ public class HomeSetupRulesTest {
                 Journal.PUTTING_BACK}) {
             assertEquals(journal.name(), Recovery.STOCK_ON_AT_ONCE, recover(journal, dangerous));
             assertEquals(journal.name(), Recovery.STOCK_ON_AT_ONCE,
-                    HomeSetupRules.recover(state(journal, 5), dangerous.facts(), 6));
+                    recover(state(journal, 5), dangerous.facts(), 6));
         }
     }
 
@@ -316,7 +320,7 @@ public class HomeSetupRulesTest {
     public void preparedWithSomethingSwitchedOffPutsBack() {
         // The journal behind the TV (stopped between the helper's switch-off and its entry): the helper is off.
         assertEquals(Recovery.PUT_BACK, recover(Journal.PREPARED, new Tv().off(HELPER)));
-        assertEquals(Recovery.PUT_BACK, HomeSetupRules.recover(state(Journal.PREPARED, HomeSetupState.NONE),
+        assertEquals(Recovery.PUT_BACK, recover(state(Journal.PREPARED, HomeSetupState.NONE),
                 new Tv().off(HELPER).facts(), 6));
     }
 
@@ -329,40 +333,62 @@ public class HomeSetupRulesTest {
     public void helperOffInTheSameBootWaitsForTheRestart() {
         assertEquals(Recovery.RESTART_PENDING, recover(Journal.HELPER_OFF, helperOff()));
         assertEquals("a crash and a new process is not a restart", Recovery.RESTART_PENDING,
-                HomeSetupRules.recover(state(Journal.HELPER_OFF, 5), helperOff().facts(), 5));
+                recover(state(Journal.HELPER_OFF, 5), helperOff().facts(), 5));
         assertEquals("an unknown count never counts", Recovery.RESTART_PENDING,
-                HomeSetupRules.recover(state(Journal.HELPER_OFF, 5), helperOff().facts(), HomeSetupState.NONE));
+                recover(state(Journal.HELPER_OFF, 5), helperOff().facts(), HomeSetupState.NONE));
         assertEquals(Recovery.RESTART_PENDING,
-                HomeSetupRules.recover(state(Journal.HELPER_OFF, HomeSetupState.NONE), helperOff().facts(), 9));
+                recover(state(Journal.HELPER_OFF, HomeSetupState.NONE), helperOff().facts(), 9));
     }
 
     @Test
     public void helperOffAndOnAgainInTheSameBootResets() {
         assertEquals(Recovery.RESET, recover(Journal.HELPER_OFF, new Tv()));
         assertEquals(Recovery.RESET,
-                HomeSetupRules.recover(state(Journal.HELPER_OFF, 5), new Tv().facts(), HomeSetupState.NONE));
+                recover(state(Journal.HELPER_OFF, 5), new Tv().facts(), HomeSetupState.NONE));
     }
 
     @Test
     public void helperOffAfterARealRestartGoesOnWhileTheHelperStaysOff() {
-        assertEquals(Recovery.CONTINUE, HomeSetupRules.recover(state(Journal.HELPER_OFF, 5), helperOff().facts(), 6));
+        assertEquals(Recovery.CONTINUE, recover(state(Journal.HELPER_OFF, 5), helperOff().facts(), 6));
     }
 
     @Test
     public void helperOffAfterARealRestartWithTheHelperOnAgainIsAHelperThatCameBack() {
         // On and a Home candidate again (the firmware switched it on at boot); the stock launcher still Home.
         assertEquals(Recovery.HELPER_CAME_BACK,
-                HomeSetupRules.recover(state(Journal.HELPER_OFF, 5), new Tv().facts(), 6));
+                recover(state(Journal.HELPER_OFF, 5), new Tv().facts(), 6));
         // On again but not listed as a Home candidate: still not off, so the same.
-        assertEquals(Recovery.HELPER_CAME_BACK, HomeSetupRules.recover(state(Journal.HELPER_OFF, 5),
+        assertEquals(Recovery.HELPER_CAME_BACK, recover(state(Journal.HELPER_OFF, 5),
                 new Tv().candidates(LAUNCHERX_HOME, OURS_HOME).facts(), 6));
     }
 
     @Test
-    public void helperOffWithTheStockLauncherOffPutsBack() {
-        // The stock launcher is never switched off in this phase; with the helper off it is not dangerous, put back.
-        assertEquals(Recovery.PUT_BACK, recover(Journal.HELPER_OFF, takenOver()));
-        assertEquals(Recovery.PUT_BACK, HomeSetupRules.recover(state(Journal.HELPER_OFF, 5), takenOver().facts(), 6));
+    public void helperOffFinishesWhatAnInstallFromAComputerDidAfterARealRestart() {
+        assertEquals(Recovery.FINISH, recover(state(Journal.HELPER_OFF, 5), takenOver().facts(), 6));
+        // The helper on, but not a Home candidate: it cannot take Home either.
+        Tv notACandidate = takenOver();
+        notACandidate.on(HELPER);
+        assertEquals(Recovery.FINISH, recover(state(Journal.HELPER_OFF, 5), notACandidate.facts(), 6));
+    }
+
+    @Test
+    public void helperOffWithTheStockLauncherOffOtherwisePutsBack() {
+        // This setup never switches the stock launcher off in this phase; with the helper off it is not dangerous.
+        assertEquals("the same boot", Recovery.PUT_BACK, recover(Journal.HELPER_OFF, takenOver()));
+        assertEquals("an unknown count never counts", Recovery.PUT_BACK,
+                recover(state(Journal.HELPER_OFF, 5), takenOver().facts(), HomeSetupState.NONE));
+        assertEquals(Recovery.PUT_BACK,
+                recover(state(Journal.HELPER_OFF, HomeSetupState.NONE), takenOver().facts(), 9));
+        for (String home : new String[]{TVLAUNCHER_HOME, CHOOSER, FALLBACK, null,
+                "com.ownyourtv.launcher.community/.Main"}) {
+            assertEquals("Home is " + home, Recovery.PUT_BACK,
+                    recover(state(Journal.HELPER_OFF, 5), takenOver().home(home).facts(), 6));
+        }
+        // The helper able to take Home: the stock launcher first, whoever answers Home now.
+        assertEquals(Recovery.STOCK_ON_AT_ONCE,
+                recover(state(Journal.HELPER_OFF, 5), new Tv().off(LAUNCHERX).home(OURS_HOME).facts(), 6));
+        // "Prepared" is not touched by this: something switched off since is put back.
+        assertEquals(Recovery.PUT_BACK, recover(state(Journal.PREPARED, 5), takenOver().facts(), 6));
     }
 
     @Test
@@ -380,7 +406,7 @@ public class HomeSetupRulesTest {
         original.put(HELPER, PackageState.ABSENT);
         HomeSetupState state = new HomeSetupState(true, Journal.SWITCHING_OFF, LAUNCHERX, LAUNCHERX_HOME,
                 LAUNCHERX_HOME, false, original, HomeSetupState.NONE, HomeSetupState.NONE, false, null, false);
-        assertEquals(Recovery.FINISH, HomeSetupRules.recover(state, noHelper.facts(), 5));
+        assertEquals(Recovery.FINISH, recover(state, noHelper.facts(), 5));
     }
 
     @Test
@@ -390,9 +416,9 @@ public class HomeSetupRulesTest {
         Tv helperUnlisted = new Tv();
         helperUnlisted.enabled.remove(HELPER);
         assertEquals(Recovery.UNKNOWN,
-                HomeSetupRules.recover(state(Journal.HELPER_OFF, 5), helperUnlisted.facts(), 6));
+                recover(state(Journal.HELPER_OFF, 5), helperUnlisted.facts(), 6));
         assertEquals(Recovery.UNKNOWN,
-                HomeSetupRules.recover(state(Journal.HELPER_OFF, 5), helperUnlisted.facts(), 5));
+                recover(state(Journal.HELPER_OFF, 5), helperUnlisted.facts(), 5));
         assertEquals(Recovery.UNKNOWN, recover(Journal.PREPARED, helperUnlisted));
         // The same for the stock launcher of the run, in every unfinished state.
         Tv stockUnlisted = new Tv();

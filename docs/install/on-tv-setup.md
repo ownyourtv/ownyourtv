@@ -2,7 +2,7 @@
 
 How the setup assistant inside OwnYourTV makes it the TV's Home screen without a computer, and what it leaves
 behind. It does what the "Install OwnYourTV" prompt in [PROMPT.md](../../PROMPT.md) steps 5 and 7 does from a
-computer, with the same commands and the same checks, in the same order. The code is the `setup` module
+computer, with the same commands in the same order, but no restart at the end. The code is the `setup` module
 (`launcher/setup`, package `com.ownyourtv.setup`); this page is its rules in plain words. The dialog that leads the
 viewer through it is part of the launcher.
 
@@ -51,19 +51,29 @@ the TV could not ask, was tried on a box: the TV showed no question, but its deb
    kept; a later run only adds to it.
 5. **OwnYourTV is started as Home**, and must answer `Status: ok`, no `Error` line and its own activity. If not,
    the run stops, nothing changed.
-6. The location permission and "install unknown apps" (for the launcher's own updates), one command each, each
-   answer checked; `WRITE_SECURE_SETTINGS` (it opens every secure and global setting; OwnYourTV uses it for the
-   TV's screensaver choice and its start delay), whose refusal does not stop the run; then the ahead-of-time
-   compile, whose failure is only noted (it is an optimisation).
+6. **The three permissions**, one command each: location (OwnYourTV reads the Wi-Fi network's name with it), "install
+   unknown apps" (for its own updates), and `WRITE_SECURE_SETTINGS` (it opens every secure and global setting;
+   OwnYourTV uses it for the TV's screensaver choice and its start delay, and to switch its remote-button helpers
+   back on).
+   - Each command prints a word of its own at the end, also when Android refuses the permission. That word only shows
+     that the command ran: without it for one of the first two, the run stops, nothing changed.
+   - So the app then asks the TV which of the three OwnYourTV really has. It counts only what the TV's first user has:
+     some TVs have a second Android user, listed in the same answer. A missing permission is given once more and read
+     again. One that is still missing is noted in the log by its name and never stops the run.
+   - The last page, "All set", names each permission OwnYourTV still does not have and what does not work without it.
+     The app asks Android itself when it draws the page and stores nothing about it. When nothing is missing, the
+     page shows nothing extra.
+
+   Then the ahead-of-time compile, whose failure is only noted (it is an optimisation).
 7. **The setup helper first, alone, then a restart.** Only on a TV where the setup helper has to be proved to stay
    off: step 2 said to switch it off, or it is installed and switched off already (nothing shows that it stays off).
    A TV without the setup helper, or with one that is on and cannot be Home, goes straight to step 8.
    - The setup helper is switched off (when step 2 said so), and the app reads back that it is off. If the TV
      lists it as still on, the run stops and nothing is changed. If the TV does not say either way (a list it did
      not answer), the record is kept as it is and settled when the assistant is opened again.
-   - The app waits 15 seconds (Android writes such a change to storage a few seconds later; a restart before that
-     could lose it) and then notes the setup helper as off, with the TV's boot count. The stock launcher is still
-     on.
+   - The app waits 15 seconds, also when the setup helper was switched off already: Android writes such a change, and
+     the permissions of step 6, to storage a few seconds later, and a restart before that could lose them. Then it
+     notes the setup helper as off, with the TV's boot count. The stock launcher is still on.
    - The viewer presses "Restart now" (refused while the setup helper's screen is in front). The TV comes up on
      its own Home, whatever its firmware does with the setup helper. The viewer opens OwnYourTV again. Only a start with a higher boot count counts as a restart, so an app
      that crashed and came back still shows "Restart".
@@ -71,7 +81,8 @@ the TV could not ask, was tried on a box: the TV showed no question, but its deb
      off**: on to step 8. **The setup helper on again**: this TV switches it back on at every start, so the
      assistant says it cannot, remembers that for this TV, and nothing else was ever changed. If the TV cannot tell
      its boot count, the run does not start at all.
-8. **One guarded command line** (after the restart, step 5's start check runs once more first): the TV is asked
+8. **One guarded command line.** After the restart, step 5's start check runs once more first, and the permissions are
+   read back as in step 6: one that is missing is given again, and none stops the run. The line itself: the TV is asked
    again which apps can be Home, and the stock launcher is switched off only if the setup helper is not among them
    and OwnYourTV is; then OwnYourTV is set as Home. Wherever this line stops, the TV still has a working Home:
    nothing changed (the stock launcher is still Home), or the stock launcher off with the setup helper unable to
@@ -134,8 +145,9 @@ The app looks at what the TV says first; its record says only what was intended.
 | "Setup helper off", same boot, the setup helper on again | The record goes back to "no run"; the assistant starts over |
 | "Setup helper off", after a restart, the setup helper still off | Step 8 |
 | "Setup helper off", after a restart, the setup helper on again | The assistant says it cannot, remembered for this TV; the record goes back to "no run" |
-| "Setup helper off", the stock launcher off | Put back, and checked |
-| "Switching off", the stock launcher off and the setup helper unable to take Home | Finished: Home set, the checks, "done" |
+| "Setup helper off", after a restart, the stock launcher off, the setup helper unable to take Home, and OwnYourTV the TV's Home (an install from a computer did the rest) | Finished: Home set, the permissions read back as in step 6, the checks, "done" |
+| "Setup helper off", the stock launcher off, anything else | Put back, and checked |
+| "Switching off", the stock launcher off and the setup helper unable to take Home | Finished: Home set, the permissions read back as in step 6, the checks, "done" |
 | "Switching off", anything else | Put back, and checked |
 | "Putting back" | Put back again, and checked |
 | The TV's lists do not say whether the stock launcher or the setup helper is on or off (a list it did not answer) | Nothing is decided and the record stays as it is; the app tries again when the assistant is opened |

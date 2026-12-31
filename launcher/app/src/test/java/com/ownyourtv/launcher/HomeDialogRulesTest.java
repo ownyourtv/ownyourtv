@@ -16,8 +16,8 @@ import static org.junit.Assert.assertTrue;
 /**
  * The launcher's dialogs over Home (Set up as Home, D.b step 2; the update dialog, P13), with the SDK played by a
  * stand-in: whose turn a resume gives, when the update dialog opens on its arrival and in which order it asks, its
- * hold, one copy of each dialog, the launcher's two answers to the SDK, and the "no key since Home came to the front"
- * flag, and behaviour 4 (every way one of its dialogs arrives). The SDK's own rules have their own tests in the SDK's
+ * hold, one copy of each dialog, the launcher's two answers to the SDK, a computer's install, the "no key since Home
+ * came to the front" flag, and behaviour 4 (every way one of its dialogs arrives). The SDK's own rules have their own tests in the SDK's
  * library, with the launcher played by plain values there.
  */
 public class HomeDialogRulesTest {
@@ -352,6 +352,125 @@ public class HomeDialogRulesTest {
     @Test public void theSdksWindowIsNoLongerThanTheLaunchers() {
         assertEquals(5_000, OwnYourTvSdk.PAGE_ON_ITS_WAY_MS);
         assertTrue(OwnYourTvSdk.PAGE_ON_ITS_WAY_MS <= HomeDialogRules.STARTING_MS);
+    }
+
+    // --- A computer's install --------------------------------------------------------------------------------------
+
+    /** Rules with a computer's install under way: Home was created by a start that says so. */
+    private static HomeDialogRules computerInstall() {
+        HomeDialogRules rules = new HomeDialogRules();
+        rules.homeStarted(false, true);
+        return rules;
+    }
+
+    /** That nothing opens by itself over a Home left alone, whatever is due. */
+    private void assertSilent(String why, HomeDialogRules rules) {
+        rules.homeResumed(HOME);
+        assertTrue(why, rules.computerInstall());
+        for (HomeSetupDue.Due due : HomeSetupDue.Due.values()) {
+            assertSame(why + ": no dialog and no turn for the SDK, " + due, Turn.NOTHING, rules.atResume(due));
+            assertFalse(why + ": no update dialog, " + due, update(rules, due));
+            assertTrue(why + ": the SDK's own news waits, " + due, rules.dialogDue(due));
+        }
+    }
+
+    /** That the usual order holds: the offer first; with nothing of the launcher's due, the SDK's turn (the welcome). */
+    private void assertUsual(String why, HomeDialogRules rules) {
+        rules.homeResumed(HOME);
+        assertFalse(why, rules.computerInstall());
+        assertSame(why, Turn.HOME_SETUP, rules.atResume(OFFER));
+        assertSame(why, Turn.HOME_SETUP, rules.atResume(RECORD));
+        assertSame(why, Turn.SDK, rules.atResume(NOTHING));
+        assertFalse(why, rules.dialogDue(NOTHING));
+        assertTrue(why, update(rules, NOTHING));
+    }
+
+    @Test public void nothingOpensByItselfDuringAComputersInstall() {
+        assertUsual("an ordinary first start", new HomeDialogRules());
+        int asked = sdk.openAsked + sdk.dueAsked;
+        assertSilent("the start check created Home", computerInstall());
+        assertEquals("the SDK is not even asked", asked, sdk.openAsked + sdk.dueAsked);
+        HomeDialogRules rules = new HomeDialogRules();
+        rules.homeStarted(false, false);
+        assertUsual("an ordinary start", rules);
+        rules.homeStarted(false, true);
+        assertSilent("the start check reached the Home that was there", rules);
+    }
+
+    /** Back at Home from an app, a dialog or the TV's own Home: resumes and pauses with no new intent. */
+    @Test public void aResumeWithNoNewStartKeepsTheComputersInstall() {
+        HomeDialogRules rules = computerInstall();
+        for (int i = 0; i < 3; i++) {
+            assertSilent("resume " + i, rules);
+            rules.keyPressed(HOME);
+            rules.homePaused(HOME);
+        }
+        assertSilent("a key on Home does not end it", rules);
+    }
+
+    @Test public void aStartThatDoesNotSaySoEndsTheComputersInstall() {
+        HomeDialogRules rules = computerInstall();
+        assertSilent("the start check", rules);
+        rules.homeStarted(false, false);
+        assertUsual("opened from the TV's own Home: what was due is offered, nothing counts as left", rules);
+        rules.homeStarted(false, true);
+        assertSilent("and a later start check begins it again", rules);
+    }
+
+    /**
+     * A Home made again from its saved state (a changed setting or language) still holds the intent it was first
+     * started with. That is no start: it neither begins an install that is over nor ends one that lasts.
+     */
+    @Test public void aHomeMadeAgainFromItsSavedStateChangesNothing() {
+        HomeDialogRules lasting = new HomeDialogRules();
+        lasting.homeStarted(false, false);
+        lasting.homeStarted(false, true);
+        lasting.homeStarted(true, false);
+        assertSilent("first started by a person, then the start check: the old intent does not end it", lasting);
+
+        HomeDialogRules over = computerInstall();
+        over.homeStarted(false, false);
+        over.homeStarted(true, true);
+        assertUsual("first started by the start check, then by a person: the old intent does not begin it again", over);
+
+        HomeDialogRules newProcess = new HomeDialogRules();
+        newProcess.homeStarted(true, true);
+        assertUsual("it ended with the process it lived in", newProcess);
+        newProcess.homeStarted(false, true);
+        assertSilent("a start check that reaches such a Home counts: its intent comes after the saved state", newProcess);
+    }
+
+    @Test public void oursBeingTheTvsHomeEndsTheComputersInstall() {
+        HomeDialogRules rules = computerInstall();
+        rules.homeResumed(HOME);
+        assertSame(Turn.NOTHING, rules.atResume(OFFER));
+        rules.oursBecameHome();
+        assertSame("at that same resume the SDK's turn, the welcome", Turn.SDK, rules.atResume(NOTHING));
+        assertUsual("and it does not come back when Home changes back", rules);
+    }
+
+    /** The read that tells the update's arrival what is due may be the one that finds OwnYourTV to be Home. */
+    @Test public void theUpdatesArrivalMayFindOutThatOursIsHome() {
+        HomeDialogRules rules = resumed(computerInstall());
+        sdk.due = true;
+        assertFalse("the welcome is due: it comes first", rules.updateArrived(HOME, false, () -> {
+            rules.oursBecameHome();
+            return NOTHING;
+        }, sdk));
+        assertEquals("asked, since the install is over", 1, sdk.dueAsked);
+        sdk.due = false;
+        assertTrue(update(rules, NOTHING));
+    }
+
+    /** The settings row's press: a start on request ({@link HomeDialogs#openHomeSetup}), whatever is held. */
+    @Test public void aDialogTheViewerAsksForOpensDuringAComputersInstall() {
+        HomeDialogRules rules = computerInstall();
+        assertTrue(rules.startNow(Dialog.HOME_SETUP));
+        rules.created(Dialog.HOME_SETUP);
+        assertTrue(rules.openOrOnItsWay());
+        rules.left(Dialog.HOME_SETUP);
+        rules.destroyed(Dialog.HOME_SETUP);
+        assertSilent("and asking for it does not end the install", rules);
     }
 
     // --- The "no key since Home came to the front" flag ------------------------------------------------------------

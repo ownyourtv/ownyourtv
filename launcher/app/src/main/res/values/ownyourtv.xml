@@ -243,6 +243,10 @@
     <string name="oytv_home_setup_restart_refused" translatable="false">OwnYourTV did not restart the TV, to be safe: the TV\'s setup screen is in front. Press Home, then open OwnYourTV again.</string>
     <string name="oytv_home_setup_done_title" translatable="false">All set</string>
     <string name="oytv_home_setup_done_text" translatable="false">OwnYourTV is your home screen. USB debugging is no longer needed: switch it off now.</string>
+    <string name="oytv_home_setup_missing" translatable="false">The TV did not give OwnYourTV these permissions:</string>
+    <string name="oytv_home_setup_missing_location" translatable="false">Location: your Wi-Fi network\'s name is not shown.</string>
+    <string name="oytv_home_setup_missing_updates" translatable="false">Installing apps: OwnYourTV updates ask you first.</string>
+    <string name="oytv_home_setup_missing_secure_settings" translatable="false">TV settings: no sponsored screensaver, and remote-button helpers cannot be switched back on.</string>
     <string name="oytv_home_setup_keep_it_on" translatable="false">Keep it on</string>
     <string name="oytv_home_setup_switch_it_off" translatable="false">Switch it off</string>
     <string name="oytv_home_setup_debugging_off" translatable="false">USB debugging is off.</string>

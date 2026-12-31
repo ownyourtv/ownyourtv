@@ -261,7 +261,11 @@ public final class HomeSetupRules {
          * back to "none"; Setup starts over.
          */
         RESET,
-        /** "Switching off", the stock launcher off and the setup helper unable to take Home: set Home, verify, done. */
+        /**
+         * "Switching off", the stock launcher off and the setup helper unable to take Home: set Home, verify, done. The
+         * same for "helper off" after a real restart when OwnYourTV is Home already: an install from a computer
+         * finished what this setup began.
+         */
         FINISH,
         /** Put the TV's own Home back from the saved state, and verify. */
         PUT_BACK,
@@ -285,19 +289,16 @@ public final class HomeSetupRules {
      * never counts as a restart. "The setup helper off" means its state on the TV is
      * {@link HomeSetupState.PackageState#DISABLED}.
      *
+     * <p>With {@code cleanedUp} "done" never becomes {@link Recovery#OFFER_AGAIN}: the record stays "done", so the
+     * put-back, which switches the clean-up's apps on again, stays offered.
+     *
+     * @param ours      OwnYourTV's package
      * @param bootCount the TV's boot count now ({@code Settings.Global.BOOT_COUNT}), or NONE
+     * @param cleanedUp the clean-up's record holds apps it switched off, or cannot be read
+     *                  ({@link CleanupState#cleanedUp()})
      */
-    public static Recovery recover(HomeSetupState state, TvFacts facts, long bootCount) {
-        return recover(state, facts, bootCount, false);
-    }
-
-    /**
-     * As {@link #recover(HomeSetupState, TvFacts, long)}; with {@code cleanedUp} (the clean-up's record holds apps it
-     * switched off, or cannot be read: {@link CleanupState#cleanedUp()}) "done" never becomes
-     * {@link Recovery#OFFER_AGAIN}: the record stays "done", so the put-back, which switches those apps on again, stays
-     * offered.
-     */
-    public static Recovery recover(HomeSetupState state, TvFacts facts, long bootCount, boolean cleanedUp) {
+    public static Recovery recover(HomeSetupState state, TvFacts facts, String ours, long bootCount,
+                                   boolean cleanedUp) {
         if (!state.readable()) return Recovery.UNREADABLE;
         HomeSetupState.Journal journal = state.journal();
         if (journal == HomeSetupState.Journal.NONE || journal == HomeSetupState.Journal.PUT_BACK) {
@@ -314,10 +315,16 @@ public final class HomeSetupRules {
             case PREPARED:
                 return changedSincePrepared(state, facts) ? Recovery.PUT_BACK : Recovery.RESET;
             case HELPER_OFF: {
-                // The stock launcher is never switched off in this phase: if it is off, the TV is put back.
-                if (stockOff) return Recovery.PUT_BACK;
+                boolean restarted = restarted(state.bootCount(), bootCount);
+                if (stockOff) {
+                    // This setup never switches the stock launcher off in this phase. An install from a computer did,
+                    // when the TV has restarted and OwnYourTV is its Home: a good install, finished and not undone. In
+                    // every other case the TV is put back.
+                    return restarted && helperSafe(facts) && ours.equals(facts.homePackage()) ? Recovery.FINISH
+                            : Recovery.PUT_BACK;
+                }
                 boolean helperOff = facts.stateOf(StockLaunchers.SETUP_HELPER) == HomeSetupState.PackageState.DISABLED;
-                if (!restarted(state.bootCount(), bootCount)) {
+                if (!restarted) {
                     return helperOff ? Recovery.RESTART_PENDING : Recovery.RESET;
                 }
                 return helperOff ? Recovery.CONTINUE : Recovery.HELPER_CAME_BACK;

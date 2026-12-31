@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -226,6 +227,8 @@ public class HomeSetupTest {
         volatile boolean settingOff;
         volatile long boot = 5;
         volatile String home = STOCK;
+        volatile Set<HomeSetupPage.Missing> missing = Collections.emptySet();
+        final AtomicInteger missingAsked = new AtomicInteger();
         volatile boolean seenFails;
         volatile TvFacts readFacts = facts(true);
         volatile boolean readFails;
@@ -248,6 +251,7 @@ public class HomeSetupTest {
         final List<List<String>> cleanUps = new CopyOnWriteArrayList<>();
         final AtomicInteger kept = new AtomicInteger();
         final AtomicInteger screensaverBacks = new AtomicInteger();
+        final AtomicInteger homeAsks = new AtomicInteger();
 
         @Override
         public HomeSetupState record() {
@@ -310,7 +314,14 @@ public class HomeSetupTest {
 
         @Override
         public String homePackage() {
+            homeAsks.incrementAndGet();
             return home;
+        }
+
+        @Override
+        public Set<HomeSetupPage.Missing> missing() {
+            missingAsked.incrementAndGet();
+            return missing;
         }
 
         @Override
@@ -671,6 +682,39 @@ public class HomeSetupTest {
         settle();
         assertTrue(dialog.closed);
         assertEquals(1, pages.left);
+    }
+
+    @Test public void doneNamesWhatIsMissingAsAndroidSaysItWhenThePageIsDrawn() throws InterruptedException {
+        tv.record = TestStates.of(HomeSetupState.Journal.HELPER_OFF, true);
+        tv.boot = 6;
+        tv.missing = Collections.singleton(HomeSetupPage.Missing.LOCATION);
+        tv.recover = listener -> {
+            listener.stage(HomeSetupRun.Stage.START_CHECK);
+            listener.stage(HomeSetupRun.Stage.PERMISSIONS);
+            listener.stage(HomeSetupRun.Stage.SWITCHING);
+            listener.stage(HomeSetupRun.Stage.VERIFYING);
+            tv.record = TestStates.of(HomeSetupState.Journal.DONE, true);
+            return HomeSetupRun.Outcome.DONE;
+        };
+        FakeDialog dialog = new FakeDialog();
+        setup.attach(dialog);
+        settle();
+        assertEquals("asked on Done only", 0, tv.missingAsked.get());
+        setup.inFront(dialog, true);
+        setup.focus(dialog, true);
+        settle();
+        assertEquals(R.string.oytv_home_setup_done_text, dialog.page().text);
+        assertEquals(1, dialog.page().lines.size());
+        assertEquals(R.string.oytv_home_setup_missing_location, dialog.page().lines.get(0).text);
+        assertTrue(tv.missingAsked.get() >= 1);
+
+        // Given meanwhile (from a computer, or in the TV's Settings): the next drawing says so. Nothing was stored.
+        tv.missing = Collections.emptySet();
+        FakeDialog next = new FakeDialog();
+        setup.attach(next);
+        settle();
+        assertEquals(R.string.oytv_home_setup_done_text, next.page().text);
+        assertTrue(next.page().lines.isEmpty());
     }
 
     @Test public void theConfirmationIsTheViewersYesAndNotNowClosesWithNoChange() throws InterruptedException {
@@ -1129,6 +1173,26 @@ public class HomeSetupTest {
     }
 
     // ---- An install from a computer: OwnYourTV is started first and made Home after ----
+
+    /** What ends a computer's install ({@link HomeDialogs}): the answer due() got, with no second question to the TV. */
+    @Test public void whoIsHomeIsKnownFromTheSameQuestionAsWhatIsDue() {
+        String[][] homes = {{STOCK, "no"}, {OURS, "yes"}, {StockLaunchers.CHOOSER, "no"}, {null, "no"}, {OURS, "yes"},
+                {STOCK, "no"}};
+        assertFalse("before it was asked", setup.oursIsHome());
+        for (String[] home : homes) {
+            tv.home = home[0];
+            int asks = tv.homeAsks.get();
+            setup.due();
+            assertEquals(home[0], home[1].equals("yes"), setup.oursIsHome());
+            assertEquals("one question for both: " + home[0], asks + 1, tv.homeAsks.get());
+        }
+        // Whatever due() answers: with a run unfinished the dialog is due, and OwnYourTV is Home all the same.
+        tv.home = OURS;
+        tv.record = TestStates.of(HomeSetupState.Journal.HELPER_OFF, false);
+        setup = newSetup();
+        assertEquals(HomeSetupDue.Due.RECORD, setup.due());
+        assertTrue(setup.oursIsHome());
+    }
 
     @Test public void anOfferNobodyBeganIsDroppedOnceOwnYourTvIsHome() throws InterruptedException {
         assertEquals("started before it is Home: offered", HomeSetupDue.Due.OFFER, setup.due());

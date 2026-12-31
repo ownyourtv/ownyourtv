@@ -3,9 +3,14 @@ package com.ownyourtv.setup;
 import android.util.Log;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Carries the assistant's sequence out on the TV, through a {@link Shell} the caller opened (it never opens a
@@ -15,14 +20,14 @@ import java.util.function.Consumer;
  * {@link HomeSetupCommands}'s. Every run has the viewer at the dialog.
  *
  * <ul>
- *   <li>{@link #takeOver}: save the TV's state ("prepared"), the start check, the permissions and the compile. Then,
- *       on a TV where the setup helper has to be proved off across a restart ({@link HomeSetupRules.Go#restartFirst}),
- *       the setup helper alone: switched off, read back, a wait, "helper off" with the boot count, and the restart is
- *       pending (the stock launcher is still on). On every other TV the switch at once: "switching off", the guarded
- *       line, the checks, "done". A failure before the guarded line switches nothing off for good; any failure from
- *       it on puts the TV's own Home back.</li>
+ *   <li>{@link #takeOver}: save the TV's state ("prepared"), the start check, the permissions (given, and read back)
+ *       and the compile. Then, on a TV where the setup helper has to be proved off across a restart
+ *       ({@link HomeSetupRules.Go#restartFirst}), the setup helper alone: switched off, read back, a wait, "helper
+ *       off" with the boot count, and the restart is pending (the stock launcher is still on). On every other TV the
+ *       switch at once: "switching off", the guarded line, the checks, "done". A failure before the guarded line
+ *       switches nothing off for good; any failure from it on puts the TV's own Home back.</li>
  *   <li>{@link #recover}: an interrupted run, and the switch after the restart, as {@link HomeSetupRules#recover}
- *       says.</li>
+ *       says. The permissions are read back here too, so every "done" has checked them.</li>
  *   <li>{@link #putBack}: the stock launcher on and set as Home, <b>verified before the setup helper is switched on
  *       again</b> (otherwise the run stops with the helper still off, a working TV), then the helper on and Home set
  *       again, and the checks.</li>
@@ -44,9 +49,9 @@ public final class HomeSetupRun {
     /** The log tag of every line about the setup assistant. */
     public static final String LOG_TAG = "oytv-setup";
     /**
-     * PROMPT.md step 7: Android writes package changes to storage a few seconds after the last one. Waited after the
-     * setup helper's switch-off (a restart before that could lose it), and by the host before debugging is switched
-     * off.
+     * PROMPT.md step 7: Android writes package changes to storage a few seconds after the last one. Waited before the
+     * restart is pending (a restart before that could lose the setup helper's switch-off, and the permissions), and by
+     * the host before debugging is switched off.
      */
     public static final long WAIT_FOR_PACKAGE_WRITES_MS = 15_000;
 
@@ -83,6 +88,29 @@ public final class HomeSetupRun {
     /** Hears the run's progress, on the run's thread. */
     public interface Listener {
         void stage(Stage stage);
+    }
+
+    /**
+     * OwnYourTV's three permissions, in the order they are given: the line that gives each, the line that asks the TV
+     * whether it took, and how the answer reads. The constants' names are Android's, and the log's.
+     */
+    private enum Permission {
+        ACCESS_FINE_LOCATION(HomeSetupCommands::grantLocation, HomeSetupCommands::readLocation,
+                TvFactsReader::counted),
+        REQUEST_INSTALL_PACKAGES(HomeSetupCommands::allowInstall, HomeSetupCommands::readInstall,
+                TvFactsReader::installAllowed),
+        WRITE_SECURE_SETTINGS(HomeSetupCommands::grantSecureSettings, HomeSetupCommands::readSecureSettings,
+                TvFactsReader::counted);
+
+        final Function<String, String> give;
+        final Function<String, String> read;
+        final Predicate<String> given;
+
+        Permission(Function<String, String> give, Function<String, String> read, Predicate<String> given) {
+            this.give = give;
+            this.read = read;
+            this.given = given;
+        }
     }
 
     /** Waits; the run's one pause ({@link #WAIT_FOR_PACKAGE_WRITES_MS}). Tests give one that does not sleep. */
@@ -233,7 +261,10 @@ public final class HomeSetupRun {
         return switchAndVerify(go.stock(), "takeover");
     }
 
-    /** Steps 6 and 7: the start check, the permissions and the compile. Null when all passed, else why not. */
+    /**
+     * Steps 6 and 7: the start check, the permissions and the compile. Null when the run may go on, else why not: a
+     * permission the TV refuses never stops it, a line that did not run does (the first two).
+     */
     private String beforeSwitching() throws IOException {
         if (!startCheck()) return "the start check failed";
         stage(Stage.PERMISSIONS);
@@ -249,12 +280,48 @@ public final class HomeSetupRun {
                 .contains(HomeSetupCommands.SECURE_SETTINGS_GRANTED)) {
             log.accept("secure settings: the permission line did not answer, going on");
         }
+        checkPermissions();
         stage(Stage.COMPILE);
         // Only an optimisation, and the computer route does not check it either: a failure is logged, never a stop.
         if (!shell.run(HomeSetupCommands.compile(ours)).output().contains("Success")) {
             log.accept("compile: did not succeed, going on");
         }
         return null;
+    }
+
+    /**
+     * Reads the three permissions back from the TV; a missing one is given once more and read again. What is missing
+     * then is logged by name and the run goes on: the dialog's last page names it, from what the app itself holds
+     * (docs/install/on-tv-setup.md step 6). An answer that cannot be read counts as missing.
+     *
+     * @throws IOException when the connection failed
+     */
+    private void checkPermissions() throws IOException {
+        List<Permission> missing = missing(Arrays.asList(Permission.values()));
+        if (missing.isEmpty()) {
+            log.accept("permissions: all given");
+            return;
+        }
+        log.accept("permissions: missing, given once more: " + names(missing));
+        for (Permission permission : missing) shell.run(permission.give.apply(ours));
+        missing = missing(missing);
+        log.accept(missing.isEmpty() ? "permissions: all given at the second try"
+                : "permissions: still missing, going on: " + names(missing));
+    }
+
+    /** Those of {@code asked} the TV does not say OwnYourTV has. */
+    private List<Permission> missing(List<Permission> asked) throws IOException {
+        List<Permission> out = new ArrayList<>();
+        for (Permission permission : asked) {
+            if (!permission.given.test(shell.run(permission.read.apply(ours)).output())) out.add(permission);
+        }
+        return out;
+    }
+
+    private static String names(List<Permission> permissions) {
+        StringBuilder out = new StringBuilder();
+        for (Permission permission : permissions) out.append(out.length() == 0 ? "" : ", ").append(permission.name());
+        return out.toString();
     }
 
     /** Step 6's check: OwnYourTV started as Home answers {@code Status: ok}, no error, and names our Home. */
@@ -278,7 +345,7 @@ public final class HomeSetupRun {
      * Step 8: the setup helper alone. Switched off (when the rules said so) and read back; not off → stopped, nothing
      * switched off. Then the wait for Android's write to storage, and "helper off" with the boot count, written only
      * after the switch-off was seen. The stock launcher stays on. A helper that was switched off already needs no
-     * command and no wait.
+     * command, but the same wait: the permissions given a moment ago are written to storage as late.
      */
     private Outcome helperOff(HomeSetupRules.Go go, long bootCount) {
         if (go.helperOff()) {
@@ -302,13 +369,23 @@ public final class HomeSetupRun {
                 log.accept("takeover: interrupted, the setup helper's state could not be read after its switch-off");
                 return Outcome.INTERRUPTED;
             }
-            try {
-                waiter.waitFor(WAIT_FOR_PACKAGE_WRITES_MS);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
+        }
+        try {
+            waiter.waitFor(WAIT_FOR_PACKAGE_WRITES_MS);
+        } catch (InterruptedException interrupted) {
+            Outcome out;
+            if (go.helperOff()) {
+                // "Prepared" with the helper off: recovery puts it back.
                 log.accept("takeover: interrupted while waiting after the setup helper's switch-off");
-                return Outcome.INTERRUPTED;
+                out = Outcome.INTERRUPTED;
+            } else {
+                // This run switched nothing off, so the record goes back to "no run". Left at "prepared", a helper that
+                // an earlier run had switched off would pass for this one's work, and recovery would switch it on.
+                out = stop("interrupted while waiting before the restart");
             }
+            // Only now: on a thread marked as interrupted, reading or writing the record's file can fail.
+            Thread.currentThread().interrupt();
+            return out;
         }
         try {
             store.helperSeenOff(bootCount);
@@ -494,7 +571,7 @@ public final class HomeSetupRun {
             return Outcome.INTERRUPTED;
         }
         readFacts = facts;
-        HomeSetupRules.Recovery action = HomeSetupRules.recover(state, facts, bootCount, cleaned.cleanedUp());
+        HomeSetupRules.Recovery action = HomeSetupRules.recover(state, facts, ours, bootCount, cleaned.cleanedUp());
         log.accept("recovery: " + state.journal() + ", " + action);
         switch (action) {
             case UNKNOWN:
@@ -534,7 +611,8 @@ public final class HomeSetupRun {
 
     /**
      * After the restart, the setup helper still off: the start check once more (a failure puts the TV's own Home
-     * back), then "switching off" and the switch, as without a restart.
+     * back), the permissions read back (one that the restart lost is given again; none stops the run), then "switching
+     * off" and the switch, as without a restart.
      */
     private Outcome continueAfterRestart(String stock) {
         String what = "after the restart";
@@ -549,6 +627,14 @@ public final class HomeSetupRun {
             log.accept(what + ": the start check failed");
             return putBack(HomeSetupState.Reason.NOT_VERIFIED, false);
         }
+        stage(Stage.PERMISSIONS);
+        try {
+            checkPermissions();
+        } catch (IOException lost) {
+            // Still "helper off", nothing switched since: recovery goes on from there.
+            log.accept(what + ": interrupted while checking the permissions (" + LogText.of(lost) + ")");
+            return Outcome.INTERRUPTED;
+        }
         try {
             store.journal(HomeSetupState.Journal.SWITCHING_OFF);
         } catch (IOException notWritten) {
@@ -560,8 +646,9 @@ public final class HomeSetupRun {
     }
 
     /**
-     * "Switching off" with the stock launcher off and the helper unable to take Home: the line's last part, then
-     * step 10.
+     * "Switching off" with the stock launcher off and the helper unable to take Home, or "helper off" when an install
+     * from a computer did the rest ({@link HomeSetupRules.Recovery#FINISH}): the line's last part, the permissions read
+     * back, then step 10.
      */
     private Outcome finish() {
         stage(Stage.SWITCHING);
@@ -569,6 +656,14 @@ public final class HomeSetupRun {
             shell.run(HomeSetupCommands.setHome(oursHome));
         } catch (IOException lost) {
             log.accept("recovery: interrupted while setting Home (" + LogText.of(lost) + ")");
+            return Outcome.INTERRUPTED;
+        }
+        stage(Stage.PERMISSIONS);
+        try {
+            checkPermissions();
+        } catch (IOException lost) {
+            // The record stays as it is: recovery finishes it.
+            log.accept("recovery: interrupted while checking the permissions (" + LogText.of(lost) + ")");
             return Outcome.INTERRUPTED;
         }
         return verifyAndRecord("recovery");

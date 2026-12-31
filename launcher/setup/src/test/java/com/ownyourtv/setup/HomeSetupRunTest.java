@@ -12,11 +12,14 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static com.ownyourtv.setup.HomeSetupRun.Outcome;
 import static com.ownyourtv.setup.HomeSetupState.Journal;
@@ -41,13 +44,25 @@ public class HomeSetupRunTest {
     static final String HELPER_HOME = HELPER + "/.MainActivity";
     static final String HELPER_RECOVERY = HELPER + "/.RecoveryActivity";
 
-    /** The start check, the permissions and the compile, in order. */
-    static final List<String> BEFORE = Arrays.asList(
-            HomeSetupCommands.startCheck(OURS_HOME),
+    static final String LOCATION = "ACCESS_FINE_LOCATION";
+    static final String INSTALL = "REQUEST_INSTALL_PACKAGES";
+    static final String SECURE = "WRITE_SECURE_SETTINGS";
+    static final List<String> PERMISSIONS = Arrays.asList(LOCATION, INSTALL, SECURE);
+
+    /** The three permissions given. */
+    static final List<String> GIVE = Arrays.asList(
             HomeSetupCommands.grantLocation(OURS),
             HomeSetupCommands.allowInstall(OURS),
-            HomeSetupCommands.grantSecureSettings(OURS),
-            HomeSetupCommands.compile(OURS));
+            HomeSetupCommands.grantSecureSettings(OURS));
+    /** The three permissions read back. */
+    static final List<String> READ_BACK = Arrays.asList(
+            HomeSetupCommands.readLocation(OURS),
+            HomeSetupCommands.readInstall(OURS),
+            HomeSetupCommands.readSecureSettings(OURS));
+    /** The start check, the permissions given and read back, and the compile, in order. */
+    static final List<String> BEFORE = join(join(join(
+            Collections.singletonList(HomeSetupCommands.startCheck(OURS_HOME)), GIVE), READ_BACK),
+            Collections.singletonList(HomeSetupCommands.compile(OURS)));
     /** The first phase on a TV with the setup helper on: then the restart. */
     static final List<String> HELPER_PHASE = join(BEFORE, Arrays.asList(
             HomeSetupCommands.HELPER_SWITCH_OFF,
@@ -63,9 +78,9 @@ public class HomeSetupRunTest {
             HomeSetupCommands.HOME_QUERY,
             HomeSetupCommands.HOME_START,
             HomeSetupCommands.FOCUSED_APP);
-    /** The second phase, after the restart: the TV read, the start check once more, the switch. */
-    static final List<String> AFTER_RESTART = join(join(READ,
-            Collections.singletonList(HomeSetupCommands.startCheck(OURS_HOME))), SWITCH);
+    /** The second phase, after the restart: the TV read, the start check and the read-back once more, the switch. */
+    static final List<String> AFTER_RESTART = join(join(join(READ,
+            Collections.singletonList(HomeSetupCommands.startCheck(OURS_HOME))), READ_BACK), SWITCH);
     /** A TV where no restart comes first: one phase. */
     static final List<String> ONE_PHASE = join(BEFORE, SWITCH);
 
@@ -107,6 +122,47 @@ public class HomeSetupRunTest {
         /** The guarded line stops after this many of its parts (1 or 2): a shell killed inside it. */
         int guardedPartsRun = 2;
         boolean helperInstalled = true;
+        /** The permissions OwnYourTV has, by Android's names, for the TV's user 0. */
+        final Set<String> given = new HashSet<>();
+        /** Those a second Android user of the TV has. */
+        final Set<String> givenToUser10 = new HashSet<>();
+        /** How many more times the TV refuses a permission. Its line still prints its marker, as on a real TV. */
+        final Map<String, Integer> refusals = new HashMap<>();
+
+        void give(String permission) {
+            int left = refusals.getOrDefault(permission, 0);
+            if (left > 0) {
+                refusals.put(permission, left - 1);
+            } else {
+                given.add(permission);
+            }
+        }
+
+        /** {@code dumpsys package} of OwnYourTV, as a Google TV on Android 14 with a second user prints it. */
+        String dump() {
+            return "Activity Resolver Table:\n"
+                    + "Preferred Activities User 0:\n"
+                    + "  Non-Data Actions:\n"
+                    + "Packages:\n"
+                    + "  Package [" + OURS + "] (8e7f1b4):\n"
+                    + "    requested permissions:\n"
+                    + "      android.permission.ACCESS_FINE_LOCATION\n"
+                    + "      android.permission.WRITE_SECURE_SETTINGS\n"
+                    + "    install permissions:\n"
+                    + "      android.permission.WRITE_SECURE_SETTINGS: granted=" + given.contains(SECURE) + "\n"
+                    + "      android.permission.WRITE_SECURE_SETTINGS: granted=" + givenToUser10.contains(SECURE)
+                    + ", userId=10\n"
+                    + "    User 0: ceDataInode=26628 installed=true hidden=false\n"
+                    + "      runtime permissions:\n"
+                    + "        android.permission.ACCESS_FINE_LOCATION: granted=" + given.contains(LOCATION)
+                    + ", flags=[ USER_SENSITIVE_WHEN_GRANTED]\n"
+                    + "    User 10: ceDataInode=0 installed=true hidden=false\n"
+                    + "      runtime permissions:\n"
+                    + "        android.permission.ACCESS_FINE_LOCATION: granted=" + givenToUser10.contains(LOCATION)
+                    + "\n"
+                    + "Queries:\n"
+                    + "    User 0:\n";
+        }
 
         List<String> candidates() {
             List<String> out = new ArrayList<>();
@@ -154,9 +210,26 @@ public class HomeSetupRunTest {
                 return startCheckFails ? "Error: Activity not started\n"
                         : "Status: ok\nActivity: " + OURS_HOME + "\nComplete\n";
             }
-            if (command.equals(HomeSetupCommands.grantLocation(OURS))) return "location-granted\n";
-            if (command.equals(HomeSetupCommands.allowInstall(OURS))) return "install-allowed\n";
-            if (command.equals(HomeSetupCommands.grantSecureSettings(OURS))) return "secure-settings-granted\n";
+            if (command.equals(HomeSetupCommands.grantLocation(OURS))) {
+                give(LOCATION);
+                return "location-granted\n";
+            }
+            if (command.equals(HomeSetupCommands.allowInstall(OURS))) {
+                give(INSTALL);
+                return "install-allowed\n";
+            }
+            if (command.equals(HomeSetupCommands.grantSecureSettings(OURS))) {
+                give(SECURE);
+                return "secure-settings-granted\n";
+            }
+            if (command.equals(HomeSetupCommands.readLocation(OURS))
+                    || command.equals(HomeSetupCommands.readSecureSettings(OURS))) {
+                return filtered(command, dump());
+            }
+            if (command.equals(HomeSetupCommands.readInstall(OURS))) {
+                return given.contains(INSTALL) ? "REQUEST_INSTALL_PACKAGES: allow; time=+3s120ms ago\n"
+                        : "No operations.\nDefault mode: default\n";
+            }
             if (command.equals(HomeSetupCommands.compile(OURS))) return compileFails ? "Failure\n" : "Success\n";
             if (command.equals(HomeSetupCommands.HELPER_SWITCH_OFF)) {
                 if (refusesDisable.contains(HELPER)) return "";
@@ -229,6 +302,43 @@ public class HomeSetupRunTest {
             out.append("home-asked\n");
             return out.toString();
         }
+    }
+
+    /**
+     * {@code command}, a {@code dumpsys} and its filters, over {@code dump}: the patterns are the command's own, so a
+     * filter that let another user's line pass would be seen here. Only the forms the read-back uses;
+     * tests/test_home_setup_permission_lines.py runs the real text in a real shell.
+     */
+    static String filtered(String command, String dump) {
+        String[] parts = command.split(" \\| ");
+        assertEquals("dumpsys package " + OURS, parts[0]);
+        List<String> lines = Arrays.asList(dump.split("\n"));
+        for (int i = 1; i < parts.length; i++) {
+            Matcher range = Pattern.compile("sed -n '/(.*)/,/(.*)/p'").matcher(parts[i]);
+            Matcher grep = Pattern.compile("grep (-c|-vc)? ?'(.*)'").matcher(parts[i]);
+            List<String> kept = new ArrayList<>();
+            if (range.matches()) {
+                boolean in = false;
+                for (String line : lines) {
+                    boolean starts = !in && Pattern.compile(range.group(1)).matcher(line).find();
+                    if (in || starts) kept.add(line);
+                    in = starts || in && !Pattern.compile(range.group(2)).matcher(line).find();
+                }
+            } else if (grep.matches()) {
+                boolean without = "-vc".equals(grep.group(1));
+                for (String line : lines) {
+                    if (Pattern.compile(grep.group(2)).matcher(line).find() != without) kept.add(line);
+                }
+                if (grep.group(1) != null) {
+                    assertEquals("the count is the last filter", parts.length - 1, i);
+                    return kept.size() + "\n";
+                }
+            } else {
+                throw new AssertionError("a filter this does not know: " + parts[i]);
+            }
+            lines = kept;
+        }
+        throw new AssertionError("no count: " + command);
     }
 
     /**
@@ -345,8 +455,10 @@ public class HomeSetupRunTest {
         assertEquals(Journal.DONE, done.journal());
         assertTrue(done.unseen());
         assertFalse(done.unfinished());
-        assertEquals(Arrays.asList(HomeSetupRun.Stage.START_CHECK, HomeSetupRun.Stage.SWITCHING,
-                HomeSetupRun.Stage.VERIFYING), stages);
+        assertEquals(Arrays.asList(HomeSetupRun.Stage.START_CHECK, HomeSetupRun.Stage.PERMISSIONS,
+                HomeSetupRun.Stage.SWITCHING, HomeSetupRun.Stage.VERIFYING), stages);
+        assertEquals("read back before the restart and after it", 2,
+                Collections.frequency(log, "permissions: all given"));
         assertTrue(log.contains("recovery: HELPER_OFF, CONTINUE"));
         assertTrue(log.contains("after the restart: switched (stock-asked, home-asked)"));
         assertTrue(log.contains("after the restart: done"));
@@ -354,7 +466,7 @@ public class HomeSetupRunTest {
     }
 
     @Test
-    public void aHelperOffAlreadyNeedsNoCommandAndNoWaitButStillTheRestart() throws IOException {
+    public void aHelperOffAlreadyNeedsNoCommandButTheWaitAndTheRestart() throws IOException {
         tv.disabled.add(HELPER);
         HomeSetupRules.Go go = go();
         assertFalse(go.helperOff());
@@ -362,7 +474,7 @@ public class HomeSetupRunTest {
         ScriptedShell first = shell();
         assertEquals(Outcome.RESTART_PENDING, run(first).takeOver(go, facts(), 5));
         assertEquals(BEFORE, first.commands);
-        assertTrue(waits.isEmpty());
+        assertEquals("the permissions are written to storage late too", Collections.singletonList(15_000L), waits);
         assertFalse(stages.contains(HomeSetupRun.Stage.SWITCHING_OFF_HELPER));
         assertEquals(Journal.HELPER_OFF, store.read().journal());
         assertEquals(5, store.read().bootCount());
@@ -372,6 +484,7 @@ public class HomeSetupRunTest {
         ScriptedShell second = shell();
         assertEquals(Outcome.DONE, run(second).recover(6));
         assertEquals(AFTER_RESTART, second.commands);
+        assertEquals("no second wait", 1, waits.size());
         assertTakenOver();
     }
 
@@ -584,6 +697,255 @@ public class HomeSetupRunTest {
         assertEquals(Reason.INTERRUPTED, store.read().reason());
     }
 
+    @Test
+    public void theWaitInterruptedWithTheHelperOffAlreadyStopsWithNothingSwitchedOff() throws IOException {
+        for (boolean anEarlierRun : new boolean[]{false, true}) {
+            make();
+            log.clear();
+            if (anEarlierRun) {
+                // An earlier run switched the helper off, and a TV update brought the stock launcher back.
+                helperPhase();
+                assertEquals(Outcome.DONE, run(shell()).recover(6));
+                tv.disabled.remove(STOCK);
+                assertEquals(Outcome.OFFER_AGAIN, run(shell()).recover(7));
+            } else {
+                tv.disabled.add(HELPER);
+            }
+            HomeSetupRules.Go go = go();
+            assertFalse(go.helperOff());
+            HomeSetupRun interrupted = new HomeSetupRun(shell(), store, OURS, OURS_HOME, null, log::add, ms -> {
+                throw new InterruptedException();
+            });
+            assertEquals(Outcome.STOPPED, interrupted.takeOver(go, facts(), 8));
+            assertTrue("the interrupt is kept", Thread.interrupted());
+            assertEquals("no run is left behind", Journal.NONE, store.read().journal());
+            assertTrue(log.contains(
+                    "takeover: stopped, nothing switched off: interrupted while waiting before the restart"));
+            // This run did not switch the helper off, so nothing switches it on.
+            assertEquals(Outcome.NOTHING, run(shell()).recover(8));
+            assertHelperOffStockHome();
+        }
+    }
+
+    // ---- the permissions, read back ----
+
+    /** The commands of a second try for {@code permission}: given once more, read again. */
+    private static List<String> secondTry(String permission) {
+        int which = PERMISSIONS.indexOf(permission);
+        return Arrays.asList(GIVE.get(which), READ_BACK.get(which));
+    }
+
+    /** {@code commands} with {@code more} put in after the last read-back. */
+    private static List<String> afterReadBack(List<String> commands, List<String> more) {
+        int at = commands.indexOf(READ_BACK.get(READ_BACK.size() - 1)) + 1;
+        return join(join(commands.subList(0, at), more), commands.subList(at, commands.size()));
+    }
+
+    @Test
+    public void aPermissionRefusedOnceIsGivenAtTheSecondTry() throws IOException {
+        for (String permission : PERMISSIONS) {
+            make();
+            log.clear();
+            tv.refusals.put(permission, 1);
+            ScriptedShell shell = shell();
+            assertEquals(permission, Outcome.RESTART_PENDING, run(shell).takeOver(go(), facts(), 5));
+            assertEquals("only the missing one again", afterReadBack(HELPER_PHASE, secondTry(permission)),
+                    shell.commands);
+            assertEquals(new HashSet<>(PERMISSIONS), tv.given);
+            assertTrue(log.contains("permissions: missing, given once more: " + permission));
+            assertTrue(log.contains("permissions: all given at the second try"));
+        }
+    }
+
+    @Test
+    public void aPermissionRefusedForGoodIsLoggedByNameAndNeverStopsTheSetup() throws IOException {
+        for (String permission : PERMISSIONS) {
+            make();
+            log.clear();
+            tv.refusals.put(permission, Integer.MAX_VALUE);
+            ScriptedShell first = shell();
+            assertEquals(permission, Outcome.RESTART_PENDING, run(first).takeOver(go(), facts(), 5));
+            assertEquals(afterReadBack(HELPER_PHASE, secondTry(permission)), first.commands);
+            assertTrue(log.contains("permissions: still missing, going on: " + permission));
+            log.clear();
+            ScriptedShell second = shell();
+            assertEquals(permission, Outcome.DONE, run(second).recover(6));
+            assertEquals("tried again after the restart", afterReadBack(AFTER_RESTART, secondTry(permission)),
+                    second.commands);
+            assertTrue(log.contains("permissions: still missing, going on: " + permission));
+            assertFalse(tv.given.contains(permission));
+            assertTakenOver();
+            assertEquals(Journal.DONE, store.read().journal());
+        }
+    }
+
+    @Test
+    public void allThreeRefusedAreAllNamedOnATvWithoutTheRestartToo() throws IOException {
+        tv.helperInstalled = false;
+        for (String permission : PERMISSIONS) tv.refusals.put(permission, Integer.MAX_VALUE);
+        ScriptedShell shell = shell();
+        assertEquals(Outcome.DONE, run(shell).takeOver(go(), facts(), 5));
+        assertEquals(afterReadBack(ONE_PHASE, join(GIVE, READ_BACK)), shell.commands);
+        assertTrue(log.contains("permissions: still missing, going on: "
+                + "ACCESS_FINE_LOCATION, REQUEST_INSTALL_PACKAGES, WRITE_SECURE_SETTINGS"));
+    }
+
+    @Test
+    public void whatTheTvsSecondUserHasDoesNotCountAsOurs() throws IOException {
+        tv.givenToUser10.addAll(PERMISSIONS);
+        tv.refusals.put(LOCATION, Integer.MAX_VALUE);
+        tv.refusals.put(SECURE, Integer.MAX_VALUE);
+        assertEquals(Outcome.RESTART_PENDING, run(shell()).takeOver(go(), facts(), 5));
+        assertTrue(log.contains("permissions: still missing, going on: ACCESS_FINE_LOCATION, WRITE_SECURE_SETTINGS"));
+        // The other way round: ours given, the second user's not.
+        make();
+        log.clear();
+        assertEquals(Outcome.RESTART_PENDING, run(shell()).takeOver(go(), facts(), 5));
+        assertTrue(log.contains("permissions: all given"));
+    }
+
+    @Test
+    public void whatTheRestartLostIsGivenAgainBeforeTheSwitch() throws IOException {
+        helperPhase();
+        tv.given.clear(); // the TV went down before Android had written them
+        log.clear();
+        ScriptedShell shell = shell();
+        assertEquals(Outcome.DONE, run(shell).recover(6));
+        assertEquals(afterReadBack(AFTER_RESTART, join(GIVE, READ_BACK)), shell.commands);
+        assertEquals(new HashSet<>(PERMISSIONS), tv.given);
+        assertTrue(log.contains("permissions: all given at the second try"));
+        assertTakenOver();
+    }
+
+    @Test
+    public void anAnswerThatCannotBeReadAfterTheRestartCountsAsMissingAndStopsNothing() throws IOException {
+        helperPhase();
+        log.clear();
+        ScriptedShell shell = shell();
+        shell.answers(command -> READ_BACK.contains(command) || GIVE.contains(command) ? "" : tv.answer(command));
+        assertEquals(Outcome.DONE, run(shell).recover(6));
+        assertTrue(log.contains("permissions: still missing, going on: "
+                + "ACCESS_FINE_LOCATION, REQUEST_INSTALL_PACKAGES, WRITE_SECURE_SETTINGS"));
+        assertTakenOver();
+    }
+
+    /** Stopped after the guarded line, before the checks: "switching off", both packages off. */
+    private void stoppedAfterTheSwitch() throws IOException {
+        helperPhase();
+        int line = AFTER_RESTART.indexOf(HomeSetupCommands.guardedTakeover(STOCK, OURS_HOME));
+        assertEquals(Outcome.INTERRUPTED, run(new Breaking(tv, line, true)).recover(6));
+        assertEquals(Journal.SWITCHING_OFF, store.read().journal());
+        assertTakenOver();
+    }
+
+    @Test
+    public void anInterruptedSwitchReadsThePermissionsBackBeforeItIsDone() throws IOException {
+        stoppedAfterTheSwitch();
+        tv.given.remove(SECURE);
+        stages.clear();
+        ScriptedShell shell = shell();
+        assertEquals(Outcome.DONE, run(shell).recover(6));
+        List<String> expected = join(READ, Collections.singletonList(HomeSetupCommands.setHome(OURS_HOME)));
+        expected = join(join(join(expected, READ_BACK), secondTry(SECURE)), SWITCH.subList(1, SWITCH.size()));
+        assertEquals("Home first, then the permissions, then the checks", expected, shell.commands);
+        assertTrue(tv.given.contains(SECURE));
+        assertEquals(Arrays.asList(HomeSetupRun.Stage.SWITCHING, HomeSetupRun.Stage.PERMISSIONS,
+                HomeSetupRun.Stage.VERIFYING), stages);
+    }
+
+    /** The setup stopped at the restart, and an install from a computer did the rest after it. */
+    private void finishedFromAComputer() throws IOException {
+        helperPhase();
+        tv.disabled.add(STOCK);
+        tv.preferred = OURS_HOME;
+        assertTakenOver();
+    }
+
+    @Test
+    public void whatAnInstallFromAComputerFinishedIsRecordedAndNotPutBack() throws IOException {
+        finishedFromAComputer();
+        stages.clear();
+        ScriptedShell shell = shell();
+        assertEquals(Outcome.DONE, run(shell).recover(6));
+        List<String> expected = join(READ, Collections.singletonList(HomeSetupCommands.setHome(OURS_HOME)));
+        assertEquals(join(join(expected, READ_BACK), SWITCH.subList(1, SWITCH.size())), shell.commands);
+        assertTakenOver();
+        HomeSetupState state = store.read();
+        assertEquals(Journal.DONE, state.journal());
+        assertEquals("what the put-back restores is kept", HomeSetupState.PackageState.ENABLED,
+                state.originalOf(HELPER));
+        assertTrue(log.contains("recovery: HELPER_OFF, FINISH"));
+        assertTrue(log.contains("recovery: done"));
+        assertFalse(stages.contains(HomeSetupRun.Stage.PUTTING_BACK));
+        assertEquals(Outcome.NOTHING, run(shell()).recover(7));
+        assertEquals(Outcome.PUT_BACK, run(shell()).putBack(Reason.ASKED, false));
+        assertTheTvsOwnHome();
+    }
+
+    @Test
+    public void aConnectionLostWhileThatIsRecordedChangesNothingAndItIsTakenUpAgain() throws IOException {
+        int commands = READ.size() + 1 + READ_BACK.size() + SWITCH.size() - 1;
+        for (int index = 0; index < commands; index++) {
+            for (boolean afterRunning : new boolean[]{false, true}) {
+                String where = "command " + index + (afterRunning ? " ran, its answer lost" : " not sent");
+                make();
+                finishedFromAComputer();
+                assertEquals(where, Outcome.INTERRUPTED, run(new Breaking(tv, index, afterRunning)).recover(6));
+                assertEquals(where, Journal.HELPER_OFF, store.read().journal());
+                assertTakenOver();
+                assertEquals(where, Outcome.DONE, run(shell()).recover(6));
+                assertTakenOver();
+            }
+        }
+    }
+
+    @Test
+    public void aConnectionLostAtEveryCommandOfTheSecondTryEndsAsItsPathDoes() throws IOException {
+        List<String> again = join(GIVE, READ_BACK);
+        for (int index = 0; index < READ_BACK.size() + again.size(); index++) {
+            for (boolean afterRunning : new boolean[]{false, true}) {
+                String where = "read-back command " + index + (afterRunning ? " ran, its answer lost" : " not sent");
+                // Before the restart: stopped, nothing switched off.
+                make();
+                for (String permission : PERMISSIONS) tv.refusals.put(permission, 1);
+                int first = BEFORE.indexOf(READ_BACK.get(0));
+                Outcome before = run(new Breaking(tv, first + index, afterRunning)).takeOver(go(), facts(), 5);
+                assertEquals(where, Outcome.STOPPED, before);
+                assertEquals(where, Journal.NONE, store.read().journal());
+                assertTheTvsOwnHome();
+
+                // After the restart: interrupted, still "helper off"; opened again, it finishes.
+                make();
+                helperPhase();
+                tv.given.clear();
+                log.clear();
+                int second = AFTER_RESTART.indexOf(READ_BACK.get(0));
+                assertEquals(where, Outcome.INTERRUPTED, run(new Breaking(tv, second + index, afterRunning)).recover(6));
+                assertEquals(where, Journal.HELPER_OFF, store.read().journal());
+                assertHelperOffStockHome();
+                assertTrue(where, log.contains(
+                        "after the restart: interrupted while checking the permissions (connection lost)"));
+                assertEquals(where, Outcome.DONE, run(shell()).recover(6));
+                assertEquals(where, new HashSet<>(PERMISSIONS), tv.given);
+                assertTakenOver();
+
+                // Finishing an interrupted switch: interrupted, still "switching off"; opened again, it finishes.
+                make();
+                stoppedAfterTheSwitch();
+                tv.given.clear();
+                log.clear();
+                int third = READ.size() + 1;
+                assertEquals(where, Outcome.INTERRUPTED, run(new Breaking(tv, third + index, afterRunning)).recover(6));
+                assertEquals(where, Journal.SWITCHING_OFF, store.read().journal());
+                assertTrue(where, log.contains(
+                        "recovery: interrupted while checking the permissions (connection lost)"));
+                assertEquals(where, Outcome.DONE, run(shell()).recover(6));
+                assertEquals(where, new HashSet<>(PERMISSIONS), tv.given);
+                assertTakenOver();
+            }
+        }
+    }
+
     // ---- the takeover's other failures ----
 
     @Test
@@ -605,14 +967,15 @@ public class HomeSetupRunTest {
 
     @Test
     public void aSecureSettingsLineThatDoesNotAnswerIsLoggedAndTheTakeoverGoesOn() throws IOException {
-        // The marker proves only that the line ran; without the permission there is no sponsored screensaver and
-        // nothing else changes, so the run never stops for it (docs/install/on-tv-setup.md step 6).
+        // The run never stops for this permission, not even when its line did not run (docs/install/on-tv-setup.md
+        // step 6).
         ScriptedShell shell = shell();
         String secure = HomeSetupCommands.grantSecureSettings(OURS);
         shell.answers(command -> command.equals(secure) ? "" : tv.answer(command));
         assertEquals(Outcome.RESTART_PENDING, run(shell).takeOver(go(), facts(), 5));
-        assertEquals(HELPER_PHASE, shell.commands);
+        assertEquals(afterReadBack(HELPER_PHASE, secondTry(SECURE)), shell.commands);
         assertTrue(log.contains("secure settings: the permission line did not answer, going on"));
+        assertTrue(log.contains("permissions: still missing, going on: WRITE_SECURE_SETTINGS"));
     }
 
     @Test
@@ -823,13 +1186,13 @@ public class HomeSetupRunTest {
         assertTheTvsOwnHome();
         assertTrue(log.contains("put back: the stock launcher switched on at once"));
 
-        // HELPER_OFF with both off (not by this assistant): put back.
+        // HELPER_OFF with both off (not by this assistant) in the same boot: put back.
         make();
         store.prepare(STOCK, STOCK_HOME, STOCK_HOME, true, originals());
         store.helperSeenOff(5);
         tv.disabled.add(STOCK);
         tv.disabled.add(HELPER);
-        assertEquals(Outcome.PUT_BACK, run(shell()).recover(6));
+        assertEquals(Outcome.PUT_BACK, run(shell()).recover(5));
         assertTheTvsOwnHome();
 
         // SWITCHING_OFF, the line not run: put back (the helper off, the stock launcher on).

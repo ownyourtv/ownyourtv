@@ -132,7 +132,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private long idleClockMs;
     /** Back on Home opens ClockActivity (config.xml, back_opens_clock). */
     private boolean backOpensClock;
-    private final Runnable showIdleClock = () -> startActivity(new Intent(this, ClockActivity.class));
+    private final Runnable showIdleClock = () -> { if (HomeDialogs.computerInstall()) restartIdleClock(); else startActivity(new Intent(this, ClockActivity.class)); };   // OwnYourTV: later while a computer installs
     private String liveTvAction;
     private String liveTvInputId;
     /** The app library is on (config.xml, app_library): only then can the tile menu take an app off Home. */
@@ -460,6 +460,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        HomeDialogs.homeStarted(getIntent(), savedInstanceState != null);   // OwnYourTV: a computer's start check
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
@@ -1064,6 +1065,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        HomeDialogs.homeStarted(intent, false);   // OwnYourTV: a computer's start check, or an ordinary start that ends it
         if (openLauncherSettingsIfAsked(intent)) return;
         if (openLibraryIfAsked(intent)) return;
         if (openInputsIfAsked(intent)) return;
@@ -1129,8 +1131,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 break;
         }
         adHost.atHome();   // OwnYourTV: the fetch order, also when the boot's app opens next
-        // OwnYourTV: while "Set up as Home" holds Home, the boot's app jump is not made, and is used up for this boot.
-        if (com.ownyourtv.launcher.HomeSetup.get(this).holdsHome()) {
+        // OwnYourTV: while "Set up as Home" or a computer's install holds Home, the boot's app jump is not made, and is
+        // used up for this boot.
+        if (HomeDialogs.holdsHome(this)) {
             if ((bootToLiveTv || openOnStartChoice) && getSharedPreferences(OpenOnStart.BOOT_PREFS, MODE_PRIVATE)
                     .getInt(OpenOnStart.BOOT_KEY, -1) != OpenOnStart.boot(this)) OpenOnStart.skipThisBoot(this);
         } else if (openLiveTvAfterBoot()) return;
@@ -3275,7 +3278,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** open_on_start_on_wake: the remote's power button is a light sleep on some sets, with no boot for
      *  openLiveTvAfterBoot to catch. */
     private void openStartAppOnWake() {
-        if (com.ownyourtv.launcher.HomeSetup.get(this).holdsHome()) return;   // OwnYourTV: Setup holds Home
+        if (HomeDialogs.holdsHome(this)) return;   // OwnYourTV: Setup or a computer's install holds Home
         String app = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE).getString(OpenOnStart.KEY, "");
         if (app.isEmpty() || app.equals(getPackageName())) return;
         Intent i = OpenOnStart.intent(getPackageManager(), app);
@@ -3939,6 +3942,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * the next one follows as soon as this one is answered. Nothing is shown until the owner says Show.
      */
     private void showCardPrompt() {
+        if (HomeDialogs.computerInstall()) return;   // OwnYourTV: nothing opens by itself while a computer installs
         if (!moduleCards || !tilesReady || promptsPaused || cardPrompt != null || !hasWindowFocus() || isFinishing()
                 || reordering) return;
         if (cards.isEmpty() || !CardFeature.working()) return;

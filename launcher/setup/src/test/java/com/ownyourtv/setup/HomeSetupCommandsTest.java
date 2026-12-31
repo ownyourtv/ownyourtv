@@ -57,6 +57,16 @@ public class HomeSetupCommandsTest {
     }
 
     @Test
+    public void thePermissionsAreReadBackForTheTvsFirstUserOnly() {
+        assertEquals("dumpsys package com.ownyourtv.launcher | sed -n '/^ *User 0:/,/^ *User [1-9]/p' | "
+                + "grep -c 'ACCESS_FINE_LOCATION: granted=true'", HomeSetupCommands.readLocation(OURS));
+        assertEquals("dumpsys package com.ownyourtv.launcher | grep 'WRITE_SECURE_SETTINGS: granted=true' | "
+                + "grep -vc 'userId=[1-9]'", HomeSetupCommands.readSecureSettings(OURS));
+        assertEquals("appops get com.ownyourtv.launcher REQUEST_INSTALL_PACKAGES",
+                HomeSetupCommands.readInstall(OURS));
+    }
+
+    @Test
     public void theGuardedLineHasItsTwoPartsInOrder() {
         String line = HomeSetupCommands.guardedTakeover(STOCK, OURS_HOME);
         int query = line.indexOf("if q=$(cmd package query-activities --brief");
@@ -94,6 +104,9 @@ public class HomeSetupCommandsTest {
             refused(() -> HomeSetupCommands.grantLocation(bad), bad);
             refused(() -> HomeSetupCommands.allowInstall(bad), bad);
             refused(() -> HomeSetupCommands.grantSecureSettings(bad), bad);
+            refused(() -> HomeSetupCommands.readLocation(bad), bad);
+            refused(() -> HomeSetupCommands.readInstall(bad), bad);
+            refused(() -> HomeSetupCommands.readSecureSettings(bad), bad);
         }
         refused(() -> HomeSetupCommands.compile(null), "null");
         String[] badComponents = {"com.x", "com.x/", "/y", "com.x/y/z", "com.x/y$Inner", "com.x/y z", "com.x/'y'",
